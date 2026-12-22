@@ -25,6 +25,7 @@ Universal Download Manager (UDM) is an open-source download manager built with R
 
 - **Concurrent transfers** over HTTP/1.1, HTTP/2, and HTTP/3 (QUIC).
 - **Safe pause and resume**: saves partial data to `<filename>.udm.part` and reuses saved bytes only when strong server validators confirm the file is unchanged.
+- **Media**: saves HLS and DASH streams as one MP4, with a choice of quality, audio only or subtitles. Live streams, DRM and YouTube are not downloaded.
 - **Integrity checks**: verifies SHA-256, SHA-512, SHA-1, MD5, or BLAKE3 checksums before marking a download complete.
 - **Browser handoff**: connects Chromium and Gecko browsers to the local app through `UDM-host.exe`.
 - **Private and local-only**: no account, no ads, and no telemetry or download history sent to the developer.
@@ -121,7 +122,7 @@ Queue state (`udm.redb`), logs (`logs\udm.log`), and browser handoff over Native
 - **Why do downloads fail on some sites that work in the browser?**
   Version 0.6.2 addresses two common causes: (1) if another task's `.udm.part` already occupies the target filename, UDM treats it as occupied and applies your conflict policy rather than colliding; (2) browser handoff now carries the referring-page URL (`Referer`) when supplied by the browser so servers requiring `Referer` accept probes and segment requests. In 0.7.0, cookies and `Authorization` headers are forwarded when the context switch is on; if it is off, downloads tied to a browser login session may still need the browser itself.
 - **Behind a corporate HTTP proxy?**
-  In **Settings > TRANSPORT**, keep **Use the system proxy for HTTP/1.1-2** on and select **Never HTTP/3** (QUIC uses UDP and bypasses HTTP proxies).
+  In **Settings > TRANSPORT**, keep **Use the system proxy for HTTP/1.1-2** on. HTTP/3 turns itself off for addresses that go through the proxy; don't select the HTTP/3-only choice.
 - **Zen Browser cannot pair with the extension?**
   Zen Browser 1.21.15b and later has an upstream Native Messaging regression (Zen issue #15432) that can make pairing fail even though UDM is registered correctly; that is a Zen bug, not a UDM registration fault. UDM shows this notice in **Settings > BROWSER INTEGRATION** when it detects the case.
 - **`UDM-cli` cannot open the database?**

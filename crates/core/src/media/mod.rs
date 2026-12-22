@@ -7,6 +7,10 @@
 
 mod dash;
 mod hls;
+pub(crate) mod join;
+mod mp4;
+pub(crate) mod resolve;
+mod ts;
 
 use crate::{AddRequest, Engine};
 use std::path::Path;
@@ -21,6 +25,8 @@ pub use hls::{
     HlsPlaylistSelection, HlsRendition, HlsRenditionKind, HlsSegment, HlsVariant, Resolution,
 };
 
+pub use resolve::{inspect, suggested_name, MediaChoice, MediaInfo, MediaQuality, MediaSubtitle};
+
 /// Largest segment list the resolver expands from one manifest. This is a
 /// malformed-input guard, not a product limit users are expected to reach.
 pub const MAX_MEDIA_SEGMENTS: usize = 20_000;
@@ -33,12 +39,15 @@ pub enum MediaError {
     Malformed(String),
     #[error("unsupported media manifest feature: {0}")]
     Unsupported(String),
-    #[error("the media is DRM-protected ({0}); UDM will not download protected media")]
+    /// The detail is for logs; people get the plain reason.
+    #[error("this media is protected (DRM), UDM does not download it")]
     DrmProtected(String),
-    #[error("the media segments are encrypted ({0}); UDM will not download encrypted media")]
+    #[error("this media is encrypted, UDM does not download it")]
     EncryptedMedia(String),
     #[error("a media URL expired at Unix time {expiry}: {url}")]
     ExpiredUrl { url: String, expiry: u64 },
+    #[error("this is a live stream, try again once a recording is available")]
+    Live,
     #[error("no complete media segments are available for the selected rendition")]
     NoCompleteSegments,
     #[error("the requested rendition or subtitle track was not found")]
@@ -135,6 +144,14 @@ pub fn enqueue_download_plan(
         ids.push(engine.add(request)?);
     }
     Ok(ids)
+}
+
+/// True when a URL names a playlist by its ending.
+pub fn is_playlist_url(url: &str) -> bool {
+    url::Url::parse(url).is_ok_and(|url| {
+        let path = url.path().to_ascii_lowercase();
+        path.ends_with(".m3u8") || path.ends_with(".mpd")
+    })
 }
 
 /// True when a URL path is a direct subtitle sidecar format UDM recognizes.

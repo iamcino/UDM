@@ -194,6 +194,9 @@ pub struct AddRequest {
     /// on add, deleted on completion/removal; never stored in the task
     /// record itself.
     pub capture: Option<crate::capture::CaptureContext>,
+    /// What to take when the address is a playlist. A `.m3u8` or `.mpd`
+    /// address is always treated as one.
+    pub media: Option<crate::media::MediaChoice>,
 }
 
 impl AddRequest {
@@ -211,6 +214,7 @@ impl AddRequest {
             integration_tx: None,
             context: None,
             capture: None,
+            media: None,
         }
     }
 
@@ -278,6 +282,11 @@ pub(crate) enum Command {
     Resume(u64),
     Cancel(u64),
     Retry(u64),
+    ReplaceUrl {
+        id: u64,
+        url: String,
+        reply: std::sync::mpsc::Sender<Result<()>>,
+    },
     Remove(u64, bool),
     Move {
         id: u64,
@@ -422,7 +431,10 @@ impl TaskCell {
         let received: u64 = if record.state == TaskState::Completed {
             record.total_size.unwrap_or(0)
         } else {
-            segments.iter().map(|s| s.done).sum()
+            match &record.media {
+                Some(media) => media.received,
+                None => segments.iter().map(|s| s.done).sum(),
+            }
         };
         Arc::new(TaskCell {
             id: record.id,
@@ -1632,7 +1644,8 @@ impl EngineBuilder {
             } in store.list_tasks()?
             {
                 let id = record.id;
-                if !segments.is_empty()
+                let claimed = record.media.as_ref().is_some_and(|media| media.claimed);
+                if (claimed || !segments.is_empty())
                     && !record.filename.is_empty()
                     && record.state != TaskState::Completed
                 {
@@ -1962,6 +1975,18 @@ impl Engine {
             .filter(|c| !c.is_empty())
             .and_then(|c| c.seal());
         record.integration_tx = request.integration_tx.clone();
+        let has_body = request.capture.as_ref().is_some_and(|c| c.post_body.is_some())
+            || request.context.as_ref().is_some_and(|c| c.post.is_some());
+        record.media = request
+            .media
+            .clone()
+            .or_else(|| crate::media::is_playlist_url(&url).then(Default::default))
+            .filter(|_| !has_body)
+            .map(|choice| crate::store::records::MediaTask {
+                choice,
+                claimed: false,
+                received: 0,
+            });
         record.segments_planned = request.segments.unwrap_or(settings.segments_per_task);
         record.state = if request.start_paused {
             TaskState::Paused
@@ -2011,6 +2036,32 @@ impl Engine {
         self.require(id)?;
         let _ = self.cmd.send(Command::Retry(id));
         Ok(())
+    }
+
+    /// Continue a stopped download from another link, for example when the
+    /// first one expired. Coverage is kept only if the new link serves the
+    /// same strong ETag and length; a different file fails the task with
+    /// [`Error::DifferentFile`] and leaves the partial alone. An origin
+    /// without a strong ETag starts again from zero, as any resume does.
+    pub fn replace_url(&self, id: u64, url: &str) -> Result<()> {
+        self.require(id)?;
+        let url = crate::net::stack::validate(url)?.to_string();
+        // A row reads Paused or Failed a moment before its worker is gone.
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while self
+            .state
+            .cell(id)
+            .is_some_and(|cell| cell.state().is_resumable() && cell.running.load(Ordering::Acquire))
+            && std::time::Instant::now() < deadline
+        {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.cmd
+            .send(Command::ReplaceUrl { id, url, reply: tx })
+            .map_err(|_| Error::Other("engine has stopped".into()))?;
+        rx.recv()
+            .map_err(|_| Error::Other("engine dropped the link change".into()))?
     }
 
     /// Queues as currently hydrated. Empty when managed queues are off.
@@ -2800,6 +2851,14 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
             state.auto_retry.lock().forget(id);
             resume_task(state, id, true);
         }
+        Command::ReplaceUrl { id, url, reply } => {
+            let result = replace_url(state, id, url);
+            if result.is_ok() {
+                state.auto_retry.lock().forget(id);
+                resume_task(state, id, true);
+            }
+            let _ = reply.send(result);
+        }
         Command::Cancel(id) => {
             state.auto_retry.lock().forget(id);
             managed::user_veto(state, id);
@@ -3036,6 +3095,65 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
     false
 }
 
+/// Point a stopped task at `url`. The caller resumes it.
+fn replace_url(state: &Arc<SharedState>, id: u64, url: String) -> Result<()> {
+    if state.pending_removals.lock().contains_key(&id) {
+        return Err(Error::NotFound(id));
+    }
+    let cell = state.cell(id).ok_or(Error::NotFound(id))?;
+    let previous = cell.record.read().clone();
+    if !previous.state.is_resumable()
+        || cell.running.load(Ordering::Acquire)
+        || previous.finalization.is_some()
+    {
+        return Err(Error::BadState(previous.state.as_str().into()));
+    }
+    let sealed_post = previous
+        .context_sealed
+        .as_deref()
+        .and_then(crate::request_context::RequestContext::unseal)
+        .is_some_and(|context| context.post.is_some());
+    // An unreadable capture context may hold a POST body: refuse it too.
+    let captured_post = state
+        .capture
+        .get(id)?
+        .is_some_and(|capture| capture.post_body.is_some());
+    if sealed_post || captured_post {
+        return Err(Error::Unsupported(
+            "a form download has no link to replace".into(),
+        ));
+    }
+    // The captured cookies belong to the old site. Never send them elsewhere.
+    let same_origin = matches!(
+        (url::Url::parse(&previous.url), url::Url::parse(&url)),
+        (Ok(old), Ok(new)) if old.origin() == new.origin()
+    );
+    if !same_origin {
+        state.capture.delete(id)?;
+    }
+    {
+        let mut record = cell.record.write();
+        let _segments = cell.segments.write();
+        record.url = url.clone();
+        record.final_url = url;
+        record.link_refresh = crate::store::records::LinkRefresh::Replaced;
+        if !same_origin {
+            record.context_sealed = None;
+            record.referer = None;
+        }
+        *cell.recorded_probe.write() = None;
+        cell.bump_persist_epoch();
+    }
+    if let Err(e) = state.persist(&cell, true) {
+        let mut record = cell.record.write();
+        let _segments = cell.segments.write();
+        *record = previous;
+        cell.bump_persist_epoch();
+        return Err(e);
+    }
+    Ok(())
+}
+
 /// Put a task back into the queue. `reset_attempts` is what "Retry" does.
 fn resume_task(state: &Arc<SharedState>, id: u64, reset_attempts: bool) {
     if state.pending_removals.lock().contains_key(&id) {
@@ -3131,6 +3249,9 @@ fn reap_removals(state: &Arc<SharedState>) {
         if (delete_files || state.settings().delete_part_on_remove) && state.owns_partial(id, &part)
         {
             remove_file_quietly(state, &part);
+            if cell.record.read().media.is_some() {
+                task::remove_work_dir(state, &part);
+            }
         }
         state.release_partial(id, &part);
         if delete_files && completed {

@@ -343,6 +343,31 @@ impl RepresentationBound {
     }
 }
 
+/// Whether the next probe may move bound coverage to another final URL.
+/// The strong ETag and the length must still match.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LinkRefresh {
+    #[default]
+    None,
+    /// The redirect target expired; the task goes back to its own `url`.
+    Revisit,
+    /// The user replaced `url`. A different file is refused, not restarted.
+    Replaced,
+}
+
+/// A stream download.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MediaTask {
+    pub choice: crate::media::MediaChoice,
+    /// The partial file and the folder of pieces beside it belong to this
+    /// task. Ordinary downloads show that by having segments.
+    #[serde(default)]
+    pub claimed: bool,
+    /// Bytes in finished pieces.
+    #[serde(default)]
+    pub received: u64,
+}
+
 /// Everything udm remembers about one download.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TaskRecord {
@@ -396,6 +421,9 @@ pub struct TaskRecord {
     /// logical; discard ambiguous identity without guessing a port mapping.
     #[serde(default)]
     pub logical_url_identity: bool,
+    /// Set until a probe accepts the new URL. Missing on older rows.
+    #[serde(default)]
+    pub link_refresh: LinkRefresh,
 
     /// HTTP Referer carried by probes and byte-range requests. Missing on
     /// every row written before referer carriage.
@@ -432,6 +460,10 @@ pub struct TaskRecord {
     /// [`RouteState::Legacy`].
     #[serde(default)]
     pub route: RouteState,
+
+    /// Set when `url` is a playlist whose pieces become one file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media: Option<MediaTask>,
 }
 
 impl TaskRecord {
@@ -483,6 +515,7 @@ impl TaskRecord {
             representation_restarts: 0,
             representation_bound: None,
             logical_url_identity: true,
+            link_refresh: LinkRefresh::None,
             referer: None,
             context_sealed: None,
             integration_tx: None,
@@ -492,6 +525,7 @@ impl TaskRecord {
             note: String::new(),
             segments_planned: 1,
             route: RouteState::Legacy,
+            media: None,
         }
     }
 

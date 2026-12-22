@@ -24,6 +24,7 @@ use crate::net::http12::{Family, Http12Client};
 use crate::net::{self};
 use crate::store::records::TransportKind;
 use crate::util;
+use hyper_util::client::proxy::matcher::Matcher;
 
 /// The subset of [`Settings`] the transports care about.
 #[derive(Clone, Debug)]
@@ -36,6 +37,8 @@ pub struct NetSettings {
     pub http3_enabled: bool,
     pub learn_alt_svc: bool,
     pub alt_svc_max_age: Duration,
+    /// Dual-path transfers use the QUIC pool as their IPv4 path.
+    pub h3_ipv4_only: bool,
     pub default_pref: TransportPref,
 }
 
@@ -50,6 +53,7 @@ impl NetSettings {
             http3_enabled: s.http3_enabled,
             learn_alt_svc: s.learn_alt_svc,
             alt_svc_max_age: Duration::from_secs(s.alt_svc_max_age_secs),
+            h3_ipv4_only: s.dual_stack_paths,
             default_pref: s.transport_pref,
         }
     }
@@ -380,13 +384,14 @@ struct Inner {
     /// retry delay ends; tasks targeting the same host wait the
     /// cooldown out instead of issuing requests into the limit. Keyed
     /// by (scheme, host, port). In-memory only, per stack instance.
-    host_cooldowns: RwLock<
-        std::collections::HashMap<(String, String, u16), std::time::Instant>,
-    >,
+    host_cooldowns: RwLock<std::collections::HashMap<(String, String, u16), std::time::Instant>>,
     /// Origins whose HTTP/3 went silent, and when to try it again. Apart
     /// from the Alt-Svc failure count, which any answered request resets:
     /// a path can answer HEAD and still lose the download. In-memory only.
     h3_paused: RwLock<std::collections::HashMap<String, std::time::Instant>>,
+    /// The system proxy, read when the HTTP/1.1-2 clients are built so both
+    /// agree. `None` when the user turned the system proxy off.
+    system_proxy: RwLock<Option<Matcher>>,
 }
 
 /// Holds the segment tail flush after the response body has been dropped.
@@ -473,7 +478,10 @@ impl NetStack {
         let http_no_read_timeout = Http12Client::new_no_read_timeout(&net_settings)?;
         let h3 = if net_settings.http3_enabled {
             match H3Pool::new(net_settings.connect_timeout, &net_settings.user_agent) {
-                Ok(pool) => Some(Arc::new(pool)),
+                Ok(pool) => {
+                    pool.set_ipv4_only(net_settings.h3_ipv4_only);
+                    Some(Arc::new(pool))
+                }
                 Err(e) => {
                     tracing::warn!("HTTP/3 disabled for this session: {e}");
                     None
@@ -482,6 +490,7 @@ impl NetStack {
         } else {
             None
         };
+        let system_proxy = net_settings.use_system_proxy.then(Matcher::from_system);
         Ok(NetStack {
             inner: Arc::new(Inner {
                 h2_experiment: RwLock::new(None),
@@ -496,6 +505,7 @@ impl NetStack {
                 probe_cache: RwLock::new(std::collections::HashMap::new()),
                 host_cooldowns: RwLock::new(std::collections::HashMap::new()),
                 h3_paused: RwLock::new(std::collections::HashMap::new()),
+                system_proxy: RwLock::new(system_proxy),
             }),
         })
     }
@@ -519,6 +529,7 @@ impl NetStack {
     /// operating-system trust store). A dev test installs a pool it already
     /// built. This function does not know that pool's trust anchors.
     pub fn install_h3_pool(&self, pool: Arc<H3Pool>) {
+        pool.set_ipv4_only(self.inner.settings.read().h3_ipv4_only);
         *self.inner.h3.write() = Some(pool);
     }
 
@@ -677,6 +688,7 @@ impl NetStack {
         self.inner.http.write().rebuild(&next)?;
         self.inner.http_no_read_timeout.write().rebuild(&next)?;
         self.inner.test_roots.write().clear();
+        *self.inner.system_proxy.write() = next.use_system_proxy.then(Matcher::from_system);
         {
             let mut slot = self.inner.h3.write();
             if next.http3_enabled && slot.is_none() {
@@ -685,6 +697,9 @@ impl NetStack {
                     .ok();
             } else if !next.http3_enabled {
                 *slot = None;
+            }
+            if let Some(pool) = slot.as_ref() {
+                pool.set_ipv4_only(next.h3_ipv4_only);
             }
         }
         *self.inner.settings.write() = next;
@@ -936,7 +951,10 @@ impl NetStack {
 
         // 1) HEAD is cheapest.
         match client
-            .send_capped(&spec_with_headers(RequestSpec::head(url.as_str()), headers), cap)
+            .send_capped(
+                &spec_with_headers(RequestSpec::head(url.as_str()), headers),
+                cap,
+            )
             .await
         {
             Ok(response) => {
@@ -969,8 +987,8 @@ impl NetStack {
             Some(i) => i.size.is_none() || !i.accept_ranges,
         };
         if needs_range_probe {
-            let spec = spec_with_headers(RequestSpec::get(url.as_str()), headers)
-                .with_range(0, Some(0));
+            let spec =
+                spec_with_headers(RequestSpec::get(url.as_str()), headers).with_range(0, Some(0));
             let response = client.send_capped(&spec, cap).await?;
             let status = response.status().as_u16();
             let headers = response.headers().clone();
@@ -982,7 +1000,7 @@ impl NetStack {
                 return Err(Error::HttpStatus {
                     status,
                     url: final_url,
-                retry_after: crate::util::retry_after_for(status, &headers),
+                    retry_after: crate::util::retry_after_for(status, &headers),
                 });
             }
             let mut probe = ProbeInfo::from_headers(
@@ -1026,7 +1044,7 @@ impl NetStack {
                 return Err(Error::HttpStatus {
                     status,
                     url: final_url,
-                retry_after: crate::util::retry_after_for(status, &headers),
+                    retry_after: crate::util::retry_after_for(status, &headers),
                 });
             }
             let (response, final_url) = self
@@ -1045,7 +1063,7 @@ impl NetStack {
                 return Err(Error::HttpStatus {
                     status,
                     url: final_url,
-                retry_after: crate::util::retry_after_for(status, &headers),
+                    retry_after: crate::util::retry_after_for(status, &headers),
                 });
             }
             let mut probe = ProbeInfo::from_headers(
@@ -1065,7 +1083,8 @@ impl NetStack {
             let (response, final_url) = self
                 .h3_exchange(
                     &pool,
-                    spec_with_headers(RequestSpec::get(url.as_str()), request_headers).with_range(0, Some(0)),
+                    spec_with_headers(RequestSpec::get(url.as_str()), request_headers)
+                        .with_range(0, Some(0)),
                     entry,
                 )
                 .await?;
@@ -1077,7 +1096,7 @@ impl NetStack {
                 return Err(Error::HttpStatus {
                     status,
                     url: final_url,
-                retry_after: crate::util::retry_after_for(status, &headers),
+                    retry_after: crate::util::retry_after_for(status, &headers),
                 });
             }
             let mut probe = ProbeInfo::from_headers(
@@ -1244,6 +1263,17 @@ impl NetStack {
         }
     }
 
+    fn is_system_proxied(&self, url: &Url) -> bool {
+        let Ok(uri) = url.as_str().parse::<http::Uri>() else {
+            return false;
+        };
+        self.inner
+            .system_proxy
+            .read()
+            .as_ref()
+            .is_some_and(|proxy| proxy.intercept(&uri).is_some())
+    }
+
     /// Should this request go out over QUIC, and to which port?
     fn h3_target(&self, url: &Url, pref: TransportPref) -> Option<AltSvcEntry> {
         if !pref.http3_allowed() {
@@ -1262,7 +1292,11 @@ impl NetStack {
         }
         let https_port = url.port_or_known_default().unwrap_or(443);
         let key = origin_key(&host, https_port);
-        if pref != TransportPref::Http3Only && self.h3_is_paused(url) {
+        // QUIC cannot go through an HTTP proxy. Where the system routes this
+        // address through one, going around it would leak or simply fail.
+        if pref != TransportPref::Http3Only
+            && (self.h3_is_paused(url) || self.is_system_proxied(url))
+        {
             return None;
         }
 
@@ -1478,7 +1512,11 @@ mod tests {
     use crate::net::MemAltSvc;
 
     fn stack() -> NetStack {
-        let settings = Settings::default();
+        let settings = Settings {
+            // The machine running the tests may sit behind a proxy.
+            use_system_proxy: false,
+            ..Settings::default()
+        };
         NetStack::new(&settings, Arc::new(MemAltSvc::new())).unwrap()
     }
 
@@ -1552,6 +1590,33 @@ mod tests {
             .put(AltSvcEntry::new("cdn.example", 443, 3600));
         let url = Url::parse("https://cdn.example/file.bin").unwrap();
         assert!(stack.h3_target(&url, TransportPref::Auto).is_some());
+    }
+
+    #[test]
+    fn a_system_proxy_keeps_quic_off_except_when_forced() {
+        let stack = stack();
+        *stack.inner.system_proxy.write() = Some(
+            Matcher::builder()
+                .all("http://proxy.example:3128")
+                .no("direct.example")
+                .build(),
+        );
+        let target = |url: &str, pref| stack.h3_target(&Url::parse(url).unwrap(), pref).is_some();
+        let proxied = "https://cdn.example/file.bin";
+        assert!(!target(proxied, TransportPref::PreferHttp3));
+        assert!(target(proxied, TransportPref::Http3Only));
+        // An address the system sends out directly still gets QUIC.
+        assert!(target(
+            "https://direct.example/f",
+            TransportPref::PreferHttp3
+        ));
+
+        let settings = Settings {
+            use_system_proxy: false,
+            ..Settings::default()
+        };
+        stack.update_settings(&settings).unwrap();
+        assert!(target(proxied, TransportPref::PreferHttp3));
     }
 
     #[test]

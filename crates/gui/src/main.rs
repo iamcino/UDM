@@ -79,6 +79,7 @@ mod parity;
 mod popup_canvas_tests;
 #[cfg(test)]
 mod popup_tests;
+mod media_pick;
 mod quick_add;
 #[cfg(all(test, windows))]
 mod real_window_tests;

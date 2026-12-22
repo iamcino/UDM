@@ -29,6 +29,7 @@ fn intent() -> IntegrationIntent {
         dest_dir: Some("C:/from-browser".to_string()),
         referrer: None,
         body_sha256: None,
+        media: false,
     }
 }
 
@@ -37,6 +38,7 @@ fn decision(dir: &str, name: &str, paused: bool) -> UserDecision {
         dest_dir: dir.to_string(),
         filename: name.to_string(),
         start_paused: paused,
+        media: None,
     }
 }
 

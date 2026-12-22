@@ -245,6 +245,30 @@ impl FinalizeIntent {
     }
 }
 
+/// The Windows "came from the Internet" note that browsers put on downloads.
+/// SmartScreen and Office's Protected View read it. It names the site only:
+/// a full link can carry a login token, and the note travels with the file.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn zone_note(url: &str) -> String {
+    let site = url::Url::parse(url)
+        .ok()
+        .filter(|url| url.has_host())
+        .map(|url| format!("HostUrl={}/\r\n", url.origin().ascii_serialization()));
+    format!("[ZoneTransfer]\r\nZoneId=3\r\n{}", site.unwrap_or_default())
+}
+
+/// Mark the partial file, so the finished name never exists unmarked: the
+/// note is an NTFS stream and moves with the rename. FAT and exFAT have no
+/// streams, which is no reason to fail a finished download.
+#[cfg(windows)]
+fn mark_from_internet(source: &Path, url: &str) {
+    let mut stream = source.as_os_str().to_owned();
+    stream.push(":Zone.Identifier");
+    if let Err(error) = fs::write(&stream, zone_note(url)) {
+        tracing::debug!(%error, "could not mark the file as downloaded");
+    }
+}
+
 /// Caller holds the shared persistence mutex and live record lock. Publish the
 /// prepared intent after its commit, and Completed only after its own commit.
 pub(crate) fn complete(
@@ -263,6 +287,8 @@ pub(crate) fn complete(
             "existing transaction must be recovered first".into(),
         ));
     }
+    #[cfg(windows)]
+    mark_from_internet(source, &record.url);
     let intent = FinalizeIntent::prepare(record, source, target, policy, content, held_file)?;
     let mut prepared = record.clone();
     prepared.finalization = Some(intent.clone());
@@ -449,6 +475,34 @@ mod tests {
             file,
             hook,
         )
+    }
+
+    #[test]
+    fn the_internet_note_names_the_site_but_not_the_link() {
+        assert_eq!(
+            zone_note("https://user:pw@cdn.example:8443/a.exe?token=secret"),
+            "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://cdn.example:8443/\r\n"
+        );
+        assert_eq!(zone_note("not a url"), "[ZoneTransfer]\r\nZoneId=3\r\n");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_finished_download_is_marked_as_from_the_internet() {
+        let (_dir, store, mut record, mut segments, file, digest) = fixture();
+        run(
+            &store,
+            &mut record,
+            &mut segments,
+            &file,
+            digest,
+            |_| Ok(()),
+        )
+        .unwrap();
+        let mut stream = record.final_path().into_os_string();
+        stream.push(":Zone.Identifier");
+        assert!(fs::read_to_string(stream).unwrap().contains("ZoneId=3"));
+        assert_eq!(fs::read(record.final_path()).unwrap(), b"new-data");
     }
 
     #[test]

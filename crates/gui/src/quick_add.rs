@@ -28,6 +28,7 @@ use crate::detail_window::{native_window_settled, RestorePulse};
 use crate::integration_dialog::{
     appearance_pending, apply_placement, native_size_settled, MonitorSnap, NativeSize,
 };
+use crate::media_pick::{self, MediaPick};
 use crate::parity::draft::{self, Draft, DuplicateDecision};
 use crate::state::{category_item_label, refresh_ui, show_toast, Gui};
 
@@ -60,6 +61,8 @@ pub struct QuickAddSession {
     preview_type_text: String,
     /// The server answered the metadata read with byte ranges (resume).
     preview_resumable: bool,
+    /// What the playlist behind the link offers, once read.
+    media: Option<MediaPick>,
     error: String,
     /// Guards the `changed` callbacks while Rust writes fields.
     suppress: bool,
@@ -88,6 +91,7 @@ impl Default for QuickAddSession {
             preview_size_text: String::new(),
             preview_type_text: String::new(),
             preview_resumable: false,
+            media: None,
             error: String::new(),
             suppress: false,
         }
@@ -120,6 +124,7 @@ struct ProbeDone {
     filename: Option<String>,
     size: Option<u64>,
     accept_ranges: bool,
+    media: Option<MediaPick>,
     error: Option<String>,
 }
 
@@ -227,6 +232,12 @@ fn wire(created: &crate::QuickAddWindow, g: &Rc<Gui>) {
     created.on_dismiss(move || {
         if let Some(g) = weak.upgrade() {
             close(&g, true);
+        }
+    });
+    let weak = Rc::downgrade(g);
+    created.on_media_picked(move |index| {
+        if let Some(g) = weak.upgrade() {
+            media_picked(&g, index);
         }
     });
     let weak = Rc::downgrade(g);
@@ -380,13 +391,53 @@ fn url_edited(g: &Rc<Gui>) {
         session.preview_size_text.clear();
         session.preview_type_text.clear();
         session.preview_resumable = false;
+        session.media = None;
+        session.draft.media = None;
+        // An answer about the old link must not land on this one.
+        session.probe_generation = session.probe_generation.wrapping_add(1);
+        session.probe_busy = false;
         if let Some(name) = suggestion {
             session.draft.filename = name;
         } else if !session.filename_dirty {
             session.draft.filename = String::new();
         }
     }
+    // The qualities of a stream are part of the choice, not extra detail.
+    let playlist = {
+        let session = g.quick_add.borrow();
+        usagi::media::is_playlist_url(session.draft.url.trim())
+    };
+    if playlist {
+        start_preview(g);
+    } else {
+        paint(g);
+    }
+}
+
+fn media_picked(g: &Rc<Gui>, index: i32) {
+    {
+        let mut session = g.quick_add.borrow_mut();
+        let Some(media) = session.media.as_mut() else {
+            return;
+        };
+        media.selected = index.max(0) as usize;
+        apply_media(&mut session);
+    }
     paint(g);
+}
+
+/// Carry the picked quality into the draft and the file card.
+fn apply_media(session: &mut QuickAddSession) {
+    let Some(media) = &session.media else {
+        return;
+    };
+    let choice = media.choice();
+    session.preview_size_text = media.summary();
+    if !session.filename_dirty {
+        session.draft.filename =
+            usagi::media::suggested_name(session.draft.url.trim(), None, &choice);
+    }
+    session.draft.media = Some(choice);
 }
 
 fn browse_dir(g: &Rc<Gui>) {
@@ -468,6 +519,10 @@ fn open_new_category(g: &Rc<Gui>) {
 /// engine suggestion this keeps a trailing-slash URL's last real
 /// segment and a bare "download" segment.
 fn prefill_filename(url: &str) -> Option<String> {
+    let url = url.trim();
+    if usagi::media::is_playlist_url(url) {
+        return Some(usagi::media::suggested_name(url, None, &Default::default()));
+    }
     let parsed = url::Url::parse(url.trim()).ok()?;
     let segment = parsed
         .path_segments()?
@@ -564,20 +619,22 @@ fn start_preview(g: &Rc<Gui>) {
             let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
                 probe_blocking(net, &url, pref, timeout)
             }));
-            let (landed, filename, size, accept_ranges, error) = match result {
-                Ok(Ok((filename, size, ranges))) => (true, filename, size, ranges, None),
-                Ok(Err(error)) => (false, None, None, false, Some(error)),
+            let (landed, read, error) = match result {
+                Ok(Ok(read)) => (true, read, None),
+                Ok(Err(error)) => (false, ReadLink::default(), Some(error)),
                 Err(_) => {
                     tracing::warn!("quick-add: probe thread panicked");
-                    (false, None, None, false, Some("probe thread panicked".to_string()))
+                    let error = Some("probe thread panicked".to_string());
+                    (false, ReadLink::default(), error)
                 }
             };
             let _ = sender.send(ProbeDone {
                 generation,
                 landed,
-                filename,
-                size,
-                accept_ranges,
+                filename: read.filename,
+                size: read.size,
+                accept_ranges: read.accept_ranges,
+                media: read.media,
                 error,
             });
         })
@@ -589,21 +646,49 @@ fn start_preview(g: &Rc<Gui>) {
     paint(g);
 }
 
+/// What reading a link gave.
+#[derive(Default)]
+struct ReadLink {
+    filename: Option<String>,
+    size: Option<u64>,
+    accept_ranges: bool,
+    media: Option<MediaPick>,
+}
+
 fn probe_blocking(
     net: usagi::net::NetStack,
     url: &str,
     pref: usagi::config::TransportPref,
     timeout: Duration,
-) -> std::result::Result<(Option<String>, Option<u64>, bool), String> {
+) -> std::result::Result<ReadLink, String> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|error| format!("probe runtime failed: {error}"))?;
     runtime.block_on(async {
+        let late = || format!("probe timed out after {}s", timeout.as_secs());
+        if usagi::media::is_playlist_url(url) {
+            let read = media_pick::read(&net, url, pref, &[]);
+            let media = tokio::time::timeout(timeout, read)
+                .await
+                .map_err(|_| late())??;
+            if media.is_some() {
+                return Ok(ReadLink {
+                    accept_ranges: true,
+                    media,
+                    ..ReadLink::default()
+                });
+            }
+        }
         match tokio::time::timeout(timeout, net.probe(url, pref)).await {
-            Ok(Ok(info)) => Ok((info.filename_hint, info.size, info.accept_ranges)),
+            Ok(Ok(info)) => Ok(ReadLink {
+                filename: info.filename_hint,
+                size: info.size,
+                accept_ranges: info.accept_ranges,
+                media: None,
+            }),
             Ok(Err(error)) => Err(error.to_string()),
-            Err(_) => Err(format!("probe timed out after {}s", timeout.as_secs())),
+            Err(_) => Err(late()),
         }
     })
 }
@@ -651,10 +736,18 @@ fn drain_probe(g: &Rc<Gui>) {
                     session.draft.filename = hint;
                 }
             }
+            if item.media.is_some() {
+                session.media = item.media;
+                apply_media(&mut session);
+            }
         } else {
             session.preview_text = match item.error.as_deref() {
+                // A refusal is the answer, not a failed read.
+                Some(error) if error.starts_with("not supported: ") => {
+                    crate::i18n::reason(error, |key| tr(g, key))
+                }
                 Some(error) if !error.trim().is_empty() => {
-                    format!("{}: {error}", tr(g, "Probe failed"))
+                    format!("{}: {}", tr(g, "Probe failed"), crate::i18n::reason(error, |key| tr(g, key)))
                 }
                 _ => tr(
                     g,
@@ -862,7 +955,10 @@ fn paint(g: &Rc<Gui>) {
     let theme = g.ui.upgrade().map(|ui| ui.get_theme_index()).unwrap_or(0);
     let accent = g.ui.upgrade().map(|ui| ui.get_accent_index()).unwrap_or(0);
     let family = g.ui.upgrade().map(|ui| ui.get_theme_family()).unwrap_or(0);
-    let frosted = g.ui.upgrade().map(|ui| ui.get_theme_frosted()).unwrap_or(false);
+    let frosted =
+        g.ui.upgrade()
+            .map(|ui| ui.get_theme_frosted())
+            .unwrap_or(false);
     let vietnamese = lang == 1;
     let settings = g.engine.settings();
     let rules = settings.category_rules();
@@ -873,7 +969,11 @@ fn paint(g: &Rc<Gui>) {
             .map(|rule| SharedString::from(category_item_label(&rule.id, vietnamese))),
     );
     let mut category_ids: Vec<SharedString> = vec![SharedString::from("")];
-    category_ids.extend(rules.iter().map(|rule| SharedString::from(rule.id.as_str())));
+    category_ids.extend(
+        rules
+            .iter()
+            .map(|rule| SharedString::from(rule.id.as_str())),
+    );
     let transport_labels: Vec<SharedString> = [
         "Auto - HTTP/3 when offered",
         "Prefer HTTP/3",
@@ -933,7 +1033,8 @@ fn paint(g: &Rc<Gui>) {
             || window.get_theme_index() != theme
             || window.get_accent_index() != accent
             || window.get_theme_family() != family
-            || window.get_theme_frosted() != frosted;        (
+            || window.get_theme_frosted() != frosted;
+        (
             session.draft.clone(),
             review_rows,
             session.review.is_some(),
@@ -975,6 +1076,12 @@ fn paint(g: &Rc<Gui>) {
     window.set_preview_size_text(SharedString::from(preview_size_text));
     window.set_preview_type_text(SharedString::from(preview_type_text));
     window.set_preview_resumable(preview_resumable);
+    {
+        let session = g.quick_add.borrow();
+        let media = session.media.as_ref();
+        window.set_media_labels(media_pick::model(media, |key| tr(g, key)));
+        window.set_media_index(media.map_or(0, |media| media.selected as i32));
+    }
     window.set_host_text(SharedString::from(host_of(&draft.url)));
     let kind_name = if draft.filename.trim().is_empty() {
         draft::suggest_filename(&draft.url).unwrap_or_default()
@@ -1011,9 +1118,15 @@ fn host_of(url: &str) -> String {
     let rest = url.trim();
     let rest = rest.split_once("://").map(|(_, tail)| tail).unwrap_or("");
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    let authority = authority.rsplit_once('@').map(|(_, host)| host).unwrap_or(authority);
+    let authority = authority
+        .rsplit_once('@')
+        .map(|(_, host)| host)
+        .unwrap_or(authority);
     let host = if authority.starts_with('[') {
-        authority.split_once(']').map(|(h, _)| &h[1..]).unwrap_or(authority)
+        authority
+            .split_once(']')
+            .map(|(h, _)| &h[1..])
+            .unwrap_or(authority)
     } else {
         authority.split(':').next().unwrap_or(authority)
     };
@@ -1165,7 +1278,10 @@ mod tests {
             super::host_of("https://releases.ubuntu.com/26.04/ubuntu.iso"),
             "releases.ubuntu.com"
         );
-        assert_eq!(super::host_of("http://user:pw@www.example.com:8080/a?b"), "example.com");
+        assert_eq!(
+            super::host_of("http://user:pw@www.example.com:8080/a?b"),
+            "example.com"
+        );
         assert_eq!(super::host_of("https://[::1]:443/x"), "::1");
         assert_eq!(super::host_of("not a link"), "");
     }
@@ -1540,6 +1656,7 @@ mod tests {
                 filename: Some("served.pdf".into()),
                 size: Some(2048),
                 accept_ranges: true,
+                media: None,
                 error: None,
             })
             .unwrap();
@@ -1567,6 +1684,7 @@ mod tests {
                 filename: Some("served.pdf".into()),
                 size: Some(10),
                 accept_ranges: false,
+                media: None,
                 error: None,
             })
             .unwrap();
@@ -1778,8 +1896,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn preview_reads_metadata_only_then_start_downloads_with_checksum() {
+    /// A real engine that verifies checksums, behind a shown main window.
+    fn fixture_engine() -> (Dir, Arc<usagi::Engine>, crate::AppWindow, Rc<Gui>) {
         test_platform::install();
         let ui = crate::AppWindow::new().unwrap();
         ui.global::<crate::I18n>().on_translate(|key, language| {
@@ -1793,13 +1911,6 @@ mod tests {
         ui.set_theme_pref(1);
         ui.set_theme_index(1);
         ui.invoke_apply_native_theme();
-
-        let payload = vec![0x5Au8; 32 * 1024];
-        let mut hasher = usagi::hash::hasher(usagi::HashAlgo::Sha256);
-        hasher.update(&payload);
-        let digest = hasher.finish_hex();
-        let srv = server(payload.clone());
-        let url = format!("http://127.0.0.1:{}/served.bin", srv.port);
 
         let dir = fresh_dir();
         std::fs::create_dir_all(dir.root.join("downloads")).unwrap();
@@ -1828,6 +1939,164 @@ mod tests {
         );
         let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
         refresh_ui(&g);
+        (dir, engine, ui, g)
+    }
+
+    /// Answers `/Talk/master.m3u8` and everything it names.
+    fn stream_server() -> u16 {
+        use std::io::{BufRead, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut lines = std::io::BufReader::new(stream.try_clone().unwrap()).lines();
+                let first = lines.next().unwrap().unwrap();
+                while lines.next().is_some_and(|line| !line.unwrap().is_empty()) {}
+                let name = first.split(' ').nth(1).unwrap().rsplit('/').next().unwrap();
+                let list = include_str!("../../core/tests/fixtures/media/stream/ts.m3u8");
+                let body: Vec<u8> = match name {
+                    "master.m3u8" => concat!(
+                        "#EXTM3U\n",
+                        "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"s\",NAME=\"Tiếng Việt\",URI=\"vi.m3u8\"\n",
+                        "#EXT-X-STREAM-INF:BANDWIDTH=8000000,RESOLUTION=1920x1080,SUBTITLES=\"s\"\nts.m3u8\n",
+                        "#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,SUBTITLES=\"s\"\nts.m3u8\n",
+                        "#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360,SUBTITLES=\"s\"\nts.m3u8\n",
+                    )
+                    .into(),
+                    "ts.m3u8" => list.into(),
+                    "live.m3u8" => list
+                        .replace("#EXT-X-ENDLIST", "")
+                        .replace("#EXT-X-PLAYLIST-TYPE:VOD", "")
+                        .into(),
+                    name => std::fs::read(
+                        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                            .join("../core/tests/fixtures/media/stream")
+                            .join(name),
+                    )
+                    .unwrap(),
+                };
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(&body);
+            }
+        });
+        port
+    }
+
+    fn save(window: &slint::Window, tag: &str) {
+        let Some(dir) = std::env::var_os("UDM_MEDIA_RENDER_DIR") else {
+            return;
+        };
+        window.set_size(slint::PhysicalSize::new(560, 760));
+        let shot = window.take_snapshot().unwrap();
+        std::fs::create_dir_all(&dir).unwrap();
+        image::save_buffer(
+            std::path::Path::new(&dir).join(format!("{tag}.png")),
+            shot.as_bytes(),
+            shot.width(),
+            shot.height(),
+            image::ColorType::Rgba8,
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn a_playlist_link_offers_its_qualities_and_starts_the_picked_one() {
+        let (_dir, engine, ui, g) = fixture_engine();
+        ui.set_language_index(1);
+        ui.invoke_apply_native_theme();
+        let port = stream_server();
+        open(&g);
+        let w = quick(&g);
+        let read = || {
+            let deadline = Instant::now() + Duration::from_secs(15);
+            while w.get_preview_busy() {
+                assert!(Instant::now() < deadline, "the playlist was never read");
+                std::thread::sleep(Duration::from_millis(20));
+                sync(&g);
+            }
+        };
+
+        // Why a live stream is refused, in the user's language.
+        edit_url(&w, &format!("http://127.0.0.1:{port}/Talk/live.m3u8"));
+        read();
+        assert!(
+            w.get_preview_text().starts_with("Đang phát trực tiếp"),
+            "{}",
+            w.get_preview_text()
+        );
+        assert_eq!(w.get_media_labels().row_count(), 0);
+
+        // No tap needed: the qualities are part of the choice.
+        edit_url(&w, &format!("http://127.0.0.1:{port}/Talk/master.m3u8"));
+        assert!(w.get_preview_busy());
+        read();
+        let labels: Vec<_> = w.get_media_labels().iter().map(String::from).collect();
+        assert_eq!(
+            labels,
+            [
+                "1080p",
+                "720p",
+                "360p",
+                "Chỉ âm thanh",
+                "Phụ đề: Tiếng Việt"
+            ]
+        );
+        assert_eq!(w.get_filename_text(), "Talk.mp4");
+        assert!(w.get_preview_size_text().starts_with('~'));
+        save(w.window(), "quickadd");
+        w.invoke_media_picked(3);
+        assert_eq!(w.get_media_index(), 3);
+        assert_eq!(w.get_filename_text(), "Talk.m4a");
+
+        w.invoke_start();
+        let id = engine.snapshot()[0].id;
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while !engine.task(id).unwrap().state.is_terminal() {
+            assert!(Instant::now() < deadline, "the stream never finished");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let task = engine.task(id).unwrap();
+        assert_eq!(task.state, TaskState::Completed, "{:?}", task.error);
+        assert!(task.final_path.ends_with("Talk.m4a"));
+        close(&g, true);
+
+        let handoff = crate::IntegrationWindow::new().unwrap();
+        handoff
+            .global::<crate::I18n>()
+            .on_translate(|key, _| crate::i18n::vi(&key).into());
+        handoff.set_language_index(1);
+        handoff.invoke_apply_appearance();
+        handoff.set_filename_text("Talk.mp4".into());
+        handoff.set_host_text("video.example".into());
+        handoff.set_size_text("~512 MB \u{b7} 12:30".into());
+        handoff.set_size_state(2);
+        handoff.set_media_labels(ModelRc::new(VecModel::from(
+            labels
+                .into_iter()
+                .map(SharedString::from)
+                .collect::<Vec<_>>(),
+        )));
+        handoff.show().unwrap();
+        save(handoff.window(), "handoff");
+        let _ = handoff.hide();
+        let _ = ui.hide();
+        engine.shutdown();
+    }
+
+    #[test]
+    fn preview_reads_metadata_only_then_start_downloads_with_checksum() {
+        let payload = vec![0x5Au8; 32 * 1024];
+        let mut hasher = usagi::hash::hasher(usagi::HashAlgo::Sha256);
+        hasher.update(&payload);
+        let digest = hasher.finish_hex();
+        let srv = server(payload.clone());
+        let url = format!("http://127.0.0.1:{}/served.bin", srv.port);
+
+        let (_dir, engine, ui, g) = fixture_engine();
 
         open(&g);
         let w = quick(&g);

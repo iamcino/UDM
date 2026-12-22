@@ -55,8 +55,13 @@ OWNER_EMAILS = (
     "techlab.cino@gmail.com",
     "iamcino@live.com",
 )
-OWNER_IDENTITIES = {("Cino", email) for email in OWNER_EMAILS} | {
+# What GitHub writes on a web merge since the account keeps its addresses
+# private (Cino ruling 2026-12-22). The number is the account's id, so it
+# names no one else.
+WEB_EMAIL = "3177672+iamcino@users.noreply.github.com"
+OWNER_IDENTITIES = {("Cino", email) for email in (*OWNER_EMAILS, WEB_EMAIL)} | {
     ("iamcino", "iamcino@yahoo.com"),
+    ("iamcino", WEB_EMAIL),
 }
 # Committer of a GitHub web squash-merge; acceptable only because the
 # author check binds the commit to the owner first.

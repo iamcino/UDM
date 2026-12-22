@@ -128,6 +128,10 @@ pub struct HlsSegment {
     /// `(offset, length)` inside `uri`.
     pub byte_range: Option<(u64, u64)>,
     pub encryption: Option<HlsKey>,
+    /// Initialization piece in force here, with its `(offset, length)`.
+    pub init: Option<(String, Option<(u64, u64)>)>,
+    /// The clock or the format starts over at this segment.
+    pub discontinuity: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -281,6 +285,8 @@ fn parse_media_playlist(base_url: &str, body: &str) -> MediaResult<HlsMediaPlayl
     let mut media_sequence = 0_u64;
     let mut end_list = false;
     let mut init_uri = None;
+    let mut init = None;
+    let mut discontinuity = false;
     let mut keys = Vec::new();
     let mut active_key: Option<HlsKey> = None;
     let mut segments = Vec::new();
@@ -309,7 +315,21 @@ fn parse_media_playlist(base_url: &str, body: &str) -> MediaResult<HlsMediaPlayl
         } else if let Some(attrs) = line.strip_prefix("#EXT-X-MAP:") {
             let attrs = parse_attribute_list(attrs)?;
             let uri = required(&attrs, "URI")?;
-            init_uri = Some(resolve_url(base_url, uri)?);
+            let uri = resolve_url(base_url, uri)?;
+            let range =
+                attrs
+                    .get("BYTERANGE")
+                    .map(|value| {
+                        let (length, offset) = value.split_once('@').unwrap_or((value, "0"));
+                        offset.parse().ok().zip(length.parse().ok()).ok_or_else(|| {
+                            MediaError::Malformed("invalid EXT-X-MAP BYTERANGE".into())
+                        })
+                    })
+                    .transpose()?;
+            init_uri = Some(uri.clone());
+            init = Some((uri, range));
+        } else if line == "#EXT-X-DISCONTINUITY" {
+            discontinuity = true;
         } else if let Some(attrs) = line.strip_prefix("#EXT-X-KEY:") {
             let key = parse_key(&parse_attribute_list(attrs)?)?;
             active_key = if key.encrypted() {
@@ -384,6 +404,8 @@ fn parse_media_playlist(base_url: &str, body: &str) -> MediaResult<HlsMediaPlayl
                 title,
                 byte_range,
                 encryption: active_key.clone(),
+                init: init.clone(),
+                discontinuity: std::mem::take(&mut discontinuity),
             });
         }
     }

@@ -139,3 +139,18 @@ jobs:
           # verify dist (sums, Sigstore bundle, sidecars, pinned thumbprint on the installer
           # and every exe in the zip), then create the release with the changelog notes
           python ./tools/release-github-build.py -Publish -Tag $env:TAG
+      # The landing page reads its patch notes from GitHub releases when it is
+      # built. A release made with the workflow token starts no other workflow,
+      # so ask for the rebuild here. The address is a secret: never print it.
+      - name: Rebuild the landing page
+        shell: bash
+        env:
+          HOOK: ${{ secrets.LANDING_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "LANDING_DEPLOY_HOOK is not set; skipped"
+          elif curl -fsS --max-time 30 -o /dev/null -X POST "$HOOK" 2>/dev/null; then
+            echo "Rebuild requested"
+          else
+            echo "::warning::The landing page rebuild could not be requested"
+          fi

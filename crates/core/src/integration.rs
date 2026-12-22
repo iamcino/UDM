@@ -71,6 +71,16 @@ pub struct IntegrationIntent {
     /// wire peers. The body itself never enters this plaintext intent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body_sha256: Option<String>,
+    /// The browser saw a playlist here: take the stream, not the list.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub media: bool,
+}
+
+impl IntegrationIntent {
+    pub fn is_media(&self) -> bool {
+        self.method.eq_ignore_ascii_case("GET")
+            && (self.media || crate::media::is_playlist_url(&self.url))
+    }
 }
 
 impl IntegrationIntent {
@@ -168,6 +178,9 @@ pub struct UserDecision {
     pub dest_dir: String,
     pub filename: String,
     pub start_paused: bool,
+    /// What to take from a stream; `None` means the best quality.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media: Option<crate::media::MediaChoice>,
 }
 
 impl UserDecision {
@@ -544,6 +557,10 @@ impl EnginePort for EngineAdapter {
         if let Some(referrer) = &intent.referrer {
             request = request.referer(referrer.clone());
         }
+        if intent.is_media() {
+            let choice = decision.and_then(|decision| decision.media.clone());
+            request.media = Some(choice.unwrap_or_default());
+        }
         request = request.integration_tx(tx.to_string());
         self.engine.add(request)
     }
@@ -578,6 +595,10 @@ impl EnginePort for EngineAdapter {
         }
         if let Some(referrer) = &intent.referrer {
             request = request.referer(referrer.clone());
+        }
+        if intent.is_media() {
+            let choice = decision.and_then(|decision| decision.media.clone());
+            request.media = Some(choice.unwrap_or_default());
         }
         request = request
             .integration_tx(tx.to_string())
@@ -2647,6 +2668,7 @@ mod tests {
             dest_dir: None,
             referrer: None,
             body_sha256: None,
+            media: false,
         };
         coordinator
             .prepare(EDGE_STORE_CALLER, "tx-discovery", intent.clone(), false)
@@ -2722,6 +2744,7 @@ mod tests {
             dest_dir: None,
             referrer: None,
             body_sha256: None,
+            media: false,
         };
         let reply = coordinator
             .prepare(EDGE_STORE_CALLER, "tx-regheal", intent.clone(), false)

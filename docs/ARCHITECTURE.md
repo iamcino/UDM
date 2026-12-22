@@ -193,7 +193,8 @@ also creates Main. The GUI has no queue screen; the Scheduler and Speed
 Limit menu items stay disabled. The transport's byte budget is wired into
 the engine and is inactive until a `speed_policies.v1` row enables a cap.
 Schedule evaluation and queue-level retry policy are library modules with
-no schema-5 table and no caller in the download loop. Torrents and media
-resolving are absent. The authenticated updater is built into the app and
+no schema-5 table and no caller in the download loop. Torrents are
+absent. Streams (HLS, DASH) are resolved by the engine's `media` module and
+saved as one file; see [Engine](ENGINE.md#streams-hls-and-dash). The authenticated updater is built into the app and
 the CLI. N2 dual-stack (IPv4/IPv6 selection) and N3 multi-family transfers
 are not built.

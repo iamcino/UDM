@@ -84,6 +84,11 @@ for (const m of background.matchAll(/importScripts\("([^"]+)"\)/g)) {
   required.add(m[1]);
 }
 
+// Scripts added to a page (the button on videos).
+for (const m of background.matchAll(/files: \[([^\]]+)\]/g)) {
+  for (const file of m[1].matchAll(/"([^"]+)"/g)) required.add(file[1]);
+}
+
 for (const page of ["popup.html", "options.html"]) {
   for (const r of htmlRefs(read(path.join(extDir, page)))) {
     if (r.startsWith("icons/")) requiredIcons.add(r);

@@ -33,6 +33,8 @@ pub struct Draft {
     pub hash_spec: String,
     /// DEC2: opt-in, default off.
     pub show_details: bool,
+    /// What to take when the link is a playlist.
+    pub media: Option<usagi::media::MediaChoice>,
 }
 
 impl Default for Draft {
@@ -47,6 +49,7 @@ impl Default for Draft {
             transport_index: 0,
             hash_spec: String::new(),
             show_details: false,
+            media: None,
         }
     }
 }
@@ -155,6 +158,7 @@ pub fn admission_request(
         .transport_pref(transport_from_index(draft.transport_index))
         .start_paused(start_paused)
         .note(draft.note.trim());
+    req.media = draft.media.clone();
     Ok(req)
 }
 

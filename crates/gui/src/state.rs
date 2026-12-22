@@ -598,6 +598,10 @@ pub fn setup(
     let g = gui.clone();
     ui.on_copy_url(move |id| copy_task_url(&g, id as u64));
     let g = gui.clone();
+    ui.on_replace_link(move |id| open_replace_link(&g, id as u64));
+    let g = gui.clone();
+    ui.on_relink_accept(move || accept_replace_link(&g));
+    let g = gui.clone();
     ui.on_open_file(move |id| open_task_file(&g, id as u64, false));
     let g = gui.clone();
     ui.on_open_folder(move |id| {
@@ -3014,6 +3018,16 @@ pub(crate) fn transport_labels(s: &TaskSnapshot, vietnamese: bool) -> (&'static 
 /// The row/detail state label, with the segment-retry note appended
 /// while a transfer is recovering from a transport error (0.2.2): a
 /// task working through a stall must read as retrying, not frozen.
+/// Why the task failed, translated when the reason has words for it.
+pub(crate) fn error_text(s: &TaskSnapshot, vietnamese: bool) -> String {
+    let error = s.error.as_deref().unwrap_or_default();
+    if vietnamese {
+        crate::i18n::reason(error, |key| crate::i18n::vi(key).to_string())
+    } else {
+        error.to_string()
+    }
+}
+
 fn state_label_with_retry(s: &TaskSnapshot, vietnamese: bool) -> String {
     match (&s.segment_retry, s.state == TaskState::Downloading) {
         (Some(retry), true) => format!(
@@ -3216,7 +3230,7 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
                 .unwrap_or_else(|| "-".to_string()),
         ),
         attempts_text: SharedString::from(s.attempts.to_string()),
-        error_text: SharedString::from(s.error.clone().unwrap_or_default()),
+        error_text: SharedString::from(error_text(s, vietnamese)),
         expected_hash_text: SharedString::from(s.expected_hash.clone().unwrap_or_default()),
         computed_hash_text: SharedString::from(
             s.computed_hash
@@ -3474,7 +3488,7 @@ fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
             s.active_requests,
             if vietnamese { "yêu cầu" } else { "req" }
         )),
-        error_text: SharedString::from(s.error.clone().unwrap_or_default()),
+        error_text: SharedString::from(error_text(s, vietnamese)),
         path_text: SharedString::from(s.final_path.clone()),
         created_text: SharedString::from(util::format_timestamp(s.created_at)),
         can_pause: caps.can_pause,
@@ -5220,6 +5234,48 @@ fn copy_task_url(g: &Rc<Gui>, id: u64) {
     g.clipboard.borrow_mut().note_self_copy(&s.url);
     copy_to_clipboard(&s.url);
     toast(g, "URL copied to clipboard".into(), false);
+}
+
+/// Open the Replace link dialog for one task. A link already on the
+/// clipboard is filled in, because copying it is how the user gets here.
+pub(crate) fn open_replace_link(g: &Rc<Gui>, id: u64) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let Some(task) = g.engine.task(id) else { return };
+    let copied = read_clipboard_text()
+        .map(|text| text.trim().to_string())
+        .filter(|text| text != &task.url && usagi::net::stack::validate(text).is_ok())
+        .unwrap_or_default();
+    ui.set_relink_id(id as f32);
+    ui.set_relink_filename(SharedString::from(display_name(&task)));
+    ui.set_relink_url(SharedString::from(copied));
+    ui.set_relink_error(SharedString::new());
+    ui.set_relink_open(true);
+}
+
+fn accept_replace_link(g: &Rc<Gui>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let url = ui.get_relink_url();
+    match g.engine.replace_url(ui.get_relink_id() as u64, url.trim()) {
+        Ok(()) => {
+            ui.set_relink_open(false);
+            ui.invoke_focus_root();
+            toast(g, "Checking the new link".into(), false);
+            refresh(g);
+        }
+        Err(e) => {
+            use usagi::error::Error;
+            let message = match e {
+                Error::InvalidUrl(_) | Error::UnsupportedScheme(_) => {
+                    "Enter an HTTP or HTTPS link".to_string()
+                }
+                Error::BadState(_) | Error::NotFound(_) | Error::Unsupported(_) => {
+                    "This download cannot take a new link now".to_string()
+                }
+                other => other.to_string(),
+            };
+            ui.set_relink_error(ui.invoke_translate(message.into()));
+        }
+    }
 }
 
 #[allow(dead_code)]
@@ -7599,6 +7655,40 @@ mod a1_render_tests {
             0,
             "header X must close the dialog"
         );
+    }
+
+    #[test]
+    fn replace_link_dialog_validates_then_hands_the_link_to_the_engine() {
+        let f = fixture();
+        let g = f.g.clone();
+        f.ui.on_relink_accept(move || accept_replace_link(&g));
+        let before = f.render("relink-closed", (1040, 640));
+        open_replace_link(&f.g, f.ids[0]);
+        f.ui.set_relink_url("".into());
+        assert!(f.ui.get_relink_open());
+        assert_eq!(f.ui.get_relink_filename(), "alpha.bin");
+        f.ui.set_language_index(1);
+        let open = f.render("relink-open-vi", (1040, 640));
+        assert!(before != open);
+        f.ui.set_language_index(0);
+
+        f.ui.set_relink_url("ftp://127.0.0.1/a".into());
+        f.ui.invoke_relink_accept();
+        assert!(f.ui.get_relink_open(), "a bad link keeps the dialog open");
+        assert_eq!(f.ui.get_relink_error(), "Enter an HTTP or HTTPS link");
+        let _ = f.render("relink-error", (1040, 640));
+
+        // Enter from the focused field accepts, and the dialog goes away.
+        f.ui.set_relink_url(" http://127.0.0.1:9/fresh.bin ".into());
+        key_press(&f, Key::Return.into());
+        assert!(!f.ui.get_relink_open());
+        assert_eq!(f.engine.task(f.ids[0]).unwrap().url, "http://127.0.0.1:9/fresh.bin");
+
+        open_replace_link(&f.g, f.ids[1]);
+        let _ = f.render("relink-reopened", (1040, 640));
+        escape(&f);
+        assert!(!f.ui.get_relink_open(), "Esc cancels");
+        assert_eq!(f.engine.task(f.ids[1]).unwrap().url, "http://127.0.0.1:9/beta.bin");
     }
 
     #[test]

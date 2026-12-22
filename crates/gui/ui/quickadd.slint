@@ -102,6 +102,10 @@ export component QuickAddWindow inherits Window {
     in property <string> host-text;
     in property <string> file-kind;
     in property <bool> preview-resumable: false;
+    // Qualities of a stream; empty for an ordinary file.
+    in property <[string]> media-labels;
+    in property <int> media-index: 0;
+    callback media-picked(int);
     in-out property <bool> renaming: false;
     out property <string> meta-line: root.preview-resolved
         ? (root.host-text != "" ? root.host-text + " \u{b7} " : "") + root.preview-size-text
@@ -375,6 +379,21 @@ export component QuickAddWindow inherits Window {
                             color: Theme.label2;
                             font-size: 11.5px * UdmState.text-scale;
                             wrap: word-wrap;
+                        }
+
+                        if root.media-labels.length > 0: VerticalLayout {
+                            spacing: 8px;
+                            SectionTitle { label: I18n.tr("Quality"); }
+                            FlexboxLayout {
+                                flex-wrap: wrap;
+                                spacing-horizontal: 6px;
+                                spacing-vertical: 6px;
+                                for label[i] in root.media-labels: Chip {
+                                    label: label;
+                                    selected: i == root.media-index;
+                                    clicked => { root.media-picked(i); }
+                                }
+                            }
                         }
 
                         // Save to: folder field and Choose…

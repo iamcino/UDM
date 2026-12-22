@@ -22,14 +22,16 @@ URL can itself contain a private token or identifying query parameters.
 HTTPS encrypts transport; it does not make the request anonymous to the server.
 
 The system-proxy option defaults on and can be turned off in settings. When
-on, system HTTP proxy settings are used for HTTP/1.1 and HTTP/2. HTTP/3 uses
-direct QUIC/UDP and bypasses HTTP proxies. Select the separate Never HTTP/3
-switch when your network requires proxy-only access.
+on, system HTTP proxy settings are used for HTTP/1.1 and HTTP/2, and addresses
+that go through a proxy do not use HTTP/3. HTTP/3 is direct QUIC/UDP: the
+HTTP/3-only choice, or turning the system proxy off, connects around the proxy.
 
 UDM sends no usage counts, machine fingerprint, feature analytics, advertising
 identifiers or remote crash reports. Local task/history/settings management works
 offline; downloads and explicit probes require their destination networks.
-The built-in updater has its own section below. When update checks are enabled
+On Windows a finished file carries the usual "from the Internet" mark with the
+site's address, not the full link. The built-in updater has its own section
+below. When update checks are enabled
 (the default), the desktop app checks at startup and every 6 hours while it
 runs; with checks turned off it opens no new update connection.
 
@@ -232,7 +234,10 @@ offers only what the browser's download entry shows.
 **Where it is kept.**
 
 - **In the extension:** a memory-only cache of the last 30 seconds (at
-  most 256 requests). It is never written to browser storage.
+  most 256 requests). It is never written to disk. For media a page
+  plays, the address and request headers stay in the browser's in-memory
+  session storage until the tab opens another page or closes, so the
+  popup can list it.
 - **In UDM before you accept the download:** in memory only, keyed by
   browser and transaction. It is not written to the handoff journal.
   If UDM exits before you accept, the context is gone and the download

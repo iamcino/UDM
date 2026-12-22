@@ -10,6 +10,16 @@ Khi bạn bắt đầu tải tệp trên Chromium hoặc Firefox (và các trìn
 
 * **Quy tắc lọc**: UDM đối chiếu tên tệp và MIME type theo bộ quy tắc capture (tệp nén, bộ cài, disk image, media, tài liệu và danh sách loại trừ của bạn).
 
+### Media trên trang
+
+Khi trang phát media, tiện ích ghi nhận tệp video, tệp âm thanh và danh sách phát HLS hoặc DASH mà trình phát tải về. Tiện ích chỉ đọc địa chỉ và header của những yêu cầu mà trang vốn đã gửi, không tự gửi yêu cầu nào và không làm chậm việc xem. Cửa sổ tiện ích liệt kê những gì tìm thấy, và một nút hiện ở góc video khi đưa chuột lên video. Không có gì được chuyển sang UDM cho đến khi bạn bấm.
+
+* Phát trực tiếp và media được bảo vệ bản quyền (DRM) không tải được; bấm nút sẽ thấy lý do.
+
+* UDM không hỗ trợ tải từ YouTube: không có nút, không có danh sách.
+
+* **Tắt nút** cho một trang web bằng dấu × trên nút hoặc trong cửa sổ tiện ích, hoặc tắt hẳn trong **Tùy chọn > Hiện nút tải trên video**.
+
 ### Request context (mặc định BẬT) và dữ liệu được gửi
 
 Để UDM tải được tệp từ các trang yêu cầu đăng nhập hoặc kiểm tra phiên, tùy chọn **"Send cookies and sign-in headers to UDM"** được **bật mặc định** trong Settings của UDM.
@@ -24,7 +34,7 @@ Khi tiện ích gửi offer tới UDM, dữ liệu bao gồm:
 
 * Thông tin gợi ý từ phản hồi (`Content-Length`, tên tệp từ `Content-Disposition`, `Accept-Ranges`).
 
-Trước khi bàn giao, request context chỉ nằm trong bộ nhớ tạm (RAM) của tiện ích trong thời gian ngắn (30 giây, tối đa 256 mục) và không ghi vào storage của trình duyệt. Sau khi bàn giao, UDM lưu ở trạng thái mã hóa trên đĩa.
+Trước khi bàn giao, request context chỉ nằm trong bộ nhớ tạm (RAM) của tiện ích trong thời gian ngắn (30 giây, tối đa 256 mục) và không ghi xuống đĩa. Với media trong danh sách của cửa sổ tiện ích, địa chỉ, địa chỉ trang và header của yêu cầu nằm trong vùng lưu theo phiên (chỉ trong bộ nhớ) cho đến khi thẻ mở trang khác hoặc đóng lại. Sau khi bàn giao, UDM lưu ở trạng thái mã hóa trên đĩa.
 
 ### Cách tắt
 

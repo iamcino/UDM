@@ -557,6 +557,36 @@
    },
    "expect": "leave:off",
    "action": "ignore"
+  },
+  {
+   "name": "a-pressed-media-button-is-a-download",
+   "rules": {
+    "min_size": 1048576,
+    "all_browser_downloads": false
+   },
+   "offer": {
+    "url": "https://cdn.example.com/talk/master.m3u8",
+    "method": "GET",
+    "trigger": "media",
+    "content_length": 812
+   },
+   "expect": "take:media",
+   "action": "ask"
+  },
+  {
+   "name": "a-media-button-respects-excluded-hosts",
+   "rules": {
+    "exclude_hosts": [
+     "cdn.example.com"
+    ]
+   },
+   "offer": {
+    "url": "https://cdn.example.com/talk/master.m3u8",
+    "method": "GET",
+    "trigger": "media"
+   },
+   "expect": "leave:excluded-host",
+   "action": "ignore"
   }
  ]
 }

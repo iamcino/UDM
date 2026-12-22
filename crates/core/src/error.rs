@@ -39,6 +39,11 @@ pub enum Error {
     #[error("the remote file changed while downloading (ETag/Last-Modified mismatch); the task must be restarted")]
     RemoteChanged,
 
+    /// A replacement link serves another file. The partial is kept, so the
+    /// right link can still finish it.
+    #[error("the new link points to a different file; what was already downloaded is kept")]
+    DifferentFile,
+
     #[error("server ignored the Range request and sent the whole body again")]
     RangeIgnored,
 
@@ -171,6 +176,7 @@ impl Error {
             Error::InvalidUrl(_)
                 | Error::UnsupportedScheme(_)
                 | Error::RemoteChanged
+                | Error::DifferentFile
                 | Error::RangeIgnored
                 | Error::RangeNotSatisfiable
                 | Error::UnsupportedCoding
@@ -182,6 +188,17 @@ impl Error {
                 | Error::Finalize(_)
                 | Error::Unsupported(_)
         ) || matches!(self, Error::HttpStatus { status, .. } if (400..500).contains(status) && !matches!(status, 408 | 425 | 429))
+    }
+
+    /// Statuses a signed or session link answers with once it has expired.
+    pub(crate) fn is_expired_link(&self) -> bool {
+        matches!(
+            self,
+            Error::HttpStatus {
+                status: 401 | 403 | 404 | 410,
+                ..
+            }
+        )
     }
 
     /// The server-imposed wait a 429/503 carried, if it carried one.

@@ -77,8 +77,13 @@ is negotiated with the server on the TCP/TLS path; HTTP/1.1 remains the
 compatibility path. Failures on a fallback-enabled H3 attempt update the
 learned-service failure state and allow the HTTP path to continue.
 
-System HTTP proxies apply to HTTP/1.1 and HTTP/2 when enabled. QUIC uses
-direct UDP and does not use that proxy. The task badge shows the protocol
+HTTP/3 dials IPv6 and IPv4. The system's address order decides which goes
+first, the next address starts 250 ms later or as soon as one fails, and the
+first to connect is kept. With `dual_stack_paths` on, QUIC stays on IPv4.
+
+System HTTP proxies apply to HTTP/1.1 and HTTP/2 when enabled. QUIC cannot use
+them, so an address the system routes through a proxy does not get HTTP/3
+unless the task is set to HTTP/3 only. The task badge shows the protocol
 used; it does not prove a particular physical connection count.
 
 ## 4. Bind bytes to one representation
@@ -177,6 +182,12 @@ checkpoint version, snapshot, file identity and coverage against file length.
 Missing or invalid proof resets reusable coverage conservatively.
 
 Interrupted Probing, Downloading and Verifying tasks become **Paused**.
+Downloads often end up on a signed address that stops working after a while.
+When such an address answers 401, 403, 404 or 410, Usagi asks the original link
+for a fresh one. If the original link has expired too, **Replace link** gives
+the task a new one. Either way the strong ETag and the size must still match
+before saved bytes are reused; a different file is refused and the partial kept.
+
 On resume, Usagi probes again and compares the representation before
 reusing eligible ranges. File length alone is never enough: preallocation
 or an interrupted write can leave a long file without valid coverage.
@@ -197,6 +208,11 @@ Without an enabled publisher-checksum comparison, Usagi still computes a
 local BLAKE3 digest for finalization recovery. Therefore **Verifying can
 appear even when no expected checksum was supplied**. This local digest
 proves continuity for the journal; it does not authenticate a publisher.
+
+On Windows the partial is marked as coming from the Internet
+(`Zone.Identifier`) just before the rename, as browsers do, so SmartScreen and
+Protected View apply to the finished file. The mark names the site, not the
+link. File systems without streams (FAT, exFAT) stay unmarked.
 
 Filesystem rename and redb completion cannot commit atomically. Usagi writes
 a durable finalize intent containing source/destination, identities, length,
@@ -233,9 +249,26 @@ Browser transactions are handled by the separate coordinator and associated
 using `handoff_tx`; **Needs recovery** is coordinator presentation, not an
 engine task state. See [Architecture](ARCHITECTURE.md#browser-handoff).
 
-There is no torrent engine. The `media` module is the native HLS/DASH
-manifest parser and original-object transfer planner; browser capture,
-product selection UI and muxing are not built. N2 dual-stack (IPv4/IPv6
+## Streams (HLS and DASH)
+
+`engine/task/media.rs` runs a task whose record carries a `MediaTask`. It
+reads the playlist, downloads its parts into `<file>.udm.part.d` with up to
+eight workers, joins them and finishes like any other task. No outside
+program is used.
+
+- **Choice**: best, a height, audio only or one subtitle track. Video is
+  saved as MP4 (from MPEG-TS or fragmented MP4, without re-encoding), audio
+  as M4A, subtitles as VTT or SRT. A WebM stream stays WebM.
+- **Resume**: finished parts survive a pause, a restart and expired links;
+  the playlist is read again and only missing parts are fetched.
+- **Refused**: live streams, DRM and encrypted media. The reason is the task's
+  error; no key is ever requested.
+- **Request context**: a part on another host gets the page's origin as
+  Referer and no cookies.
+
+## Not built
+
+There is no torrent engine. N2 dual-stack (IPv4/IPv6
 selection) and N3 multi-family transfers (splitting one download across
 address families) are not built. The byte budget above is in the transport
 path; queue schedules and automatic retry of a failed queue member are

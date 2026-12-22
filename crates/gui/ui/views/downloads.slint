@@ -299,6 +299,7 @@ component RowCard inherits Rectangle {
     callback dismiss(string);
     callback delete-file(float);
     callback copy-url(float);
+    callback replace-link(float);
     callback open-file(float);
     callback open-folder(float);
     callback show-details();
@@ -429,6 +430,10 @@ component RowCard inherits Rectangle {
                 if !root.data.can-dismiss: ContextMenuItem {
                     label: I18n.tr("Copy URL");
                     clicked => { root.copy-url(root.data.id); }
+                }
+                if !root.data.can-dismiss && (root.data.state == "failed" || root.data.state == "paused"): ContextMenuItem {
+                    label: I18n.tr("Replace link...");
+                    clicked => { root.replace-link(root.data.id); }
                 }
                 if root.data.can-remove: Rectangle { height: 1px; background: Theme.separator; }
                 if root.data.can-remove: ContextMenuItem {
@@ -834,6 +839,7 @@ export component DownloadsView inherits Rectangle {
     callback dismiss(string);
     callback delete-file(float);
     callback copy-url(float);
+    callback replace-link(float);
     callback open-file(float);
     callback open-folder(float);
     // A3: column layout + sort projection (presentation only, persisted in redb).
@@ -1405,6 +1411,7 @@ export component DownloadsView inherits Rectangle {
                     dismiss(key) => { root.dismiss(key); }
                     delete-file(id) => { root.delete-file(id); }
                     copy-url(id) => { root.copy-url(id); }
+                    replace-link(id) => { root.replace-link(id); }
                     open-file(id) => { root.open-file(id); }
                     open-folder(id) => { root.open-folder(id); }
                     show-details => { root.menu-command("show-details"); }

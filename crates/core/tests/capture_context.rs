@@ -377,6 +377,7 @@ fn post_without_held_body_is_refused() {
         dest_dir: None,
         referrer: None,
         body_sha256: Some("0".repeat(64)),
+        media: false,
     };
     assert!(c.prepare(CALLER, "t-direct-post", intent.clone(), true).is_err());
     intent.method = "PUT".into();

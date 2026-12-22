@@ -321,7 +321,8 @@ class AuthorGuardTests(unittest.TestCase):
         # (test_third_email_exits_1, test_bot_author_exits_1).
         for email in ["duongtheson@proton.me", "iamcino@yahoo.com",
                       "dtson.us@gmail.com", "bmt.cino@gmail.com",
-                      "techlab.cino@gmail.com", "iamcino@live.com"]:
+                      "techlab.cino@gmail.com", "iamcino@live.com",
+                      "3177672+iamcino@users.noreply.github.com"]:
             with self.subTest(email=email):
                 with tempfile.TemporaryDirectory() as tmp:
                     git(tmp, "init", "-q")
@@ -331,6 +332,20 @@ class AuthorGuardTests(unittest.TestCase):
                                 "owner email leg")
                     code, out = run_guard(f"{base}..HEAD", tmp, strict=True)
                     self.assertEqual(code, 0, out)
+
+    def test_another_accounts_private_address_exits_1(self):
+        # Only the owner's own account id is accepted.
+        for email in ["1+iamcino@users.noreply.github.com",
+                      "iamcino@users.noreply.github.com"]:
+            with self.subTest(email=email):
+                with tempfile.TemporaryDirectory() as td:
+                    git(td, "init", "-q")
+                    base = commit_file(td, "a.txt", "a\n", "Cino",
+                                       "duongtheson@proton.me", "base")
+                    commit_file(td, "b.txt", "b\n", "iamcino", email, "x")
+                    rc, out = run_guard(f"{base}..HEAD", td)
+                    self.assertEqual(rc, 1, out)
+
 
 if __name__ == "__main__":
     unittest.main()

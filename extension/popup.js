@@ -140,5 +140,66 @@ optionsLink.addEventListener("click", (e) => {
   api.runtime.openOptionsPage();
 });
 
+function fileSize(bytes) {
+  if (typeof bytes !== "number") return "";
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb.toFixed(mb < 10 ? 1 : 0)} MB`;
+}
+
+const REFUSALS = { live: "mediaLive", drm: "mediaDrm" };
+
+function mediaRow(item, tab) {
+  const li = document.createElement("li");
+  const what = document.createElement("span");
+  what.className = "what";
+  const name = document.createElement("span");
+  name.className = "name";
+  name.textContent = item.name;
+  name.title = item.name;
+  const detail = document.createElement("span");
+  detail.className = "secondary-text";
+  const about = item.kind === "stream" ? T.mediaStream : fileSize(item.size);
+  detail.textContent = item.refusal ? T[REFUSALS[item.refusal]] : [item.host, about].filter(Boolean).join(" \u00b7 ");
+  what.append(name, detail);
+  li.append(what);
+  if (item.refusal) return li;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = T.mediaGet;
+  button.setAttribute("aria-label", `${T.mediaDownload}: ${item.name}`);
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    const reply = await api.runtime
+      .sendMessage({ type: "udm-media-download", tabId: tab.id, id: item.id })
+      .catch(() => null);
+    const say = (reply && reply.say) || "mediaFailed";
+    detail.textContent = T[say];
+    button.disabled = say === "mediaSent";
+  });
+  li.append(button);
+  return li;
+}
+
+/** What this tab plays. Hidden when there is nothing to say. */
+async function loadMedia() {
+  if (!el("media") || !api.tabs || typeof api.tabs.query !== "function") return;
+  const [tab] = await api.tabs.query({ active: true, currentWindow: true });
+  const page = tab && (await api.runtime.sendMessage({ type: "udm-media-list", tabId: tab.id }));
+  if (!page || !page.supported || (!page.unsupportedSite && page.items.length === 0)) return;
+  el("mediaLabel").textContent = T.mediaHere;
+  el("mediaList").replaceChildren(...page.items.map((item) => mediaRow(item, tab)));
+  el("mediaNote").hidden = !page.unsupportedSite;
+  el("mediaNote").textContent = T.mediaYouTube;
+  el("mediaSiteRow").hidden = page.unsupportedSite || !page.buttonAllowed;
+  el("mediaSiteLabel").textContent = T.mediaButtonHere;
+  const site = el("mediaSite");
+  site.checked = page.button;
+  site.addEventListener("change", () =>
+    api.runtime.sendMessage({ type: "udm-media-site", tabId: tab.id, on: site.checked }),
+  );
+  el("media").hidden = false;
+}
+
 load();
 showConnection();
+loadMedia().catch(() => {});

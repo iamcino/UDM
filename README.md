@@ -25,6 +25,7 @@ Universal Download Manager (UDM) là trình quản lý tải xuống mã nguồn
 
 - **Tải nhiều luồng song song** qua HTTP/1.1, HTTP/2 và HTTP/3 (QUIC).
 - **Tạm dừng và tiếp tục an toàn**: lưu tiến trình thành tệp `<tên-tệp>.udm.part` và chỉ dùng lại dữ liệu cũ khi máy chủ xác nhận đúng cùng tệp.
+- **Tải media**: lưu luồng HLS và DASH thành một tệp MP4, chọn chất lượng, chỉ lấy âm thanh hoặc phụ đề. Không tải nội dung phát trực tiếp, nội dung có DRM và YouTube.
 - **Kiểm tra toàn vẹn**: hỗ trợ xác minh mã băm SHA-256, SHA-512, SHA-1, MD5 và BLAKE3 trước khi hoàn tất.
 - **Tiếp nhận từ trình duyệt**: tích hợp với nhóm trình duyệt Chromium và Gecko thông qua `UDM-host.exe` trên máy.
 - **Riêng tư, xử lý cục bộ**: không có tài khoản, không quảng cáo, không gửi dữ liệu đo lường hay lịch sử tải xuống ra ngoài.
@@ -121,7 +122,7 @@ Mọi hoạt động quản lý hàng đợi, lưu lịch sử (`udm.redb`), nh�
 - **Một số trang web báo lỗi tải xuống dù trình duyệt tải bình thường?**
   Phiên bản 0.6.2 khắc phục hai nguyên nhân hay gặp: (1) khi đã có tệp tạm `.udm.part` của lượt tải khác cùng tên trong thư mục đích, UDM nhận diện đường dẫn đang bị chiếm để không ghi đè chéo dữ liệu tạm; (2) khi trình duyệt chuyển giao lượt tải, tiện ích chuyển tiếp địa chỉ trang giới thiệu (`Referer`) nếu trình duyệt cung cấp để máy chủ không từ chối yêu cầu thăm dò và tải phân đoạn. Từ bản 0.7.0, cookie và tiêu đề `Authorization` được chuyển khi công tắc context đang bật; nếu tắt, liên kết cần phiên đăng nhập riêng vẫn có thể phải tải trực tiếp trong trình duyệt.
 - **Mạng công ty bắt buộc dùng HTTP proxy và lượt tải không chạy?**
-  Vào **Settings > TRANSPORT**, bật **Use the system proxy for HTTP/1.1-2** và đặt chính sách thành **Never HTTP/3** (vì QUIC chạy qua UDP nên không đi qua HTTP proxy hệ thống).
+  Vào **Settings > TRANSPORT**, bật **Use the system proxy for HTTP/1.1-2** là đủ. HTTP/3 tự tắt với những địa chỉ phải đi qua proxy; đừng chọn chế độ chỉ dùng HTTP/3.
 - **Zen Browser không kết nối được tiện ích?**
   Zen Browser 1.21.15b trở lên có lỗi hồi quy Native Messaging ở phía Zen (Zen issue #15432) khiến bước ghép nối có thể thất bại dù UDM đã đăng ký đúng; đây là lỗi của Zen, không phải lỗi đăng ký của UDM. Khi phát hiện trường hợp này, UDM hiển thị thông báo ngay trong **Settings > BROWSER INTEGRATION**.
 - **Chạy `UDM-cli` báo không mở được cơ sở dữ liệu?**

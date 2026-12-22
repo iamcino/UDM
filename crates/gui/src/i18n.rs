@@ -58,6 +58,13 @@ pub fn vi(key: &str) -> &str {
         "Documents" => "Tài liệu",
         "Music" => "Nhạc",
         "Videos" => "Video",
+        "Quality" => "Chất lượng",
+        "Audio only" => "Chỉ âm thanh",
+        "Subtitles" => "Phụ đề",
+        "this is a live stream, try again once a recording is available" => "Đang phát trực tiếp, chưa tải được. Hãy thử lại khi có bản xem lại.",
+        "this media is protected (DRM), UDM does not download it" => "Nội dung được bảo vệ bản quyền (DRM), UDM không tải.",
+        "this media is encrypted, UDM does not download it" => "Nội dung được mã hoá, UDM không tải.",
+        "the site answered with a web page instead of the stream" => "Trang web trả về một trang thay vì nội dung media.",
         "Images" => "Hình ảnh",
         "Archives" => "Tệp nén",
         "Programs" => "Chương trình",
@@ -113,6 +120,15 @@ pub fn vi(key: &str) -> &str {
         "Auto" => "Tự động",
         "Connections per task" => "Connection mỗi tác vụ",
         "Copy URL" => "Sao chép URL",
+        "Replace link" => "Thay đường dẫn",
+        "Replace link..." => "Thay đường dẫn...",
+        "New link" => "Đường dẫn mới",
+        "Continue download" => "Tải tiếp",
+        "Open the page you downloaded from, copy the new link and paste it here. UDM checks that it is the same file and continues from where it stopped." => "Mở lại trang bạn đã tải, sao chép đường dẫn mới rồi dán vào đây. UDM kiểm tra đúng là tệp đó rồi tải tiếp từ chỗ đã dừng.",
+        "Checking the new link" => "Đang kiểm tra đường dẫn mới",
+        "Enter an HTTP or HTTPS link" => "Hãy nhập đường dẫn HTTP hoặc HTTPS",
+        "This download cannot take a new link now" => "Lượt tải này hiện chưa đổi được đường dẫn",
+        "the new link points to a different file; what was already downloaded is kept" => "đường dẫn mới trỏ tới một tệp khác; phần đã tải vẫn được giữ lại",
         "Copy Destination" => "Sao chép đích đến",
         "Ctrl+V works in the URL box; the file is verified before it is renamed." => "Dán đường dẫn bằng Ctrl+V. Tệp được kiểm tra trước khi đổi tên.",
         "data directory" => "thư mục dữ liệu",
@@ -479,6 +495,20 @@ pub fn vi(key: &str) -> &str {
         "Files that match no other category" => "Tệp không khớp danh mục nào khác",
         "All settings" => "Toàn bộ cài đặt",
         _ => key,
+    }
+}
+
+/// Why something failed, in the user's words when there are any.
+pub fn reason(error: &str, tr: impl Fn(&str) -> String) -> String {
+    let plain = error.strip_prefix("not supported: ").unwrap_or(error);
+    let told = tr(plain);
+    if told != plain {
+        return told;
+    }
+    let mut letters = plain.chars();
+    match letters.next() {
+        Some(first) => first.to_uppercase().chain(letters).collect(),
+        None => String::new(),
     }
 }
 

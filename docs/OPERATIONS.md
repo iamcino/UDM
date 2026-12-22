@@ -229,7 +229,8 @@ limitation described in [its guide](../extension/README.md#recovery-and-current-
 | `TaskDialogIndirect` entry-point error before the window appears | The Windows build needs the embedded Common-Controls v6 manifest. Rebuild with resources enabled; see [Build](BUILD.md#windows-resources-that-must-survive-packaging). |
 | Process exits before the first frame | Inspect the local log and build resources/stack settings. A pre-logging loader failure may have no app log. |
 | HTTP/3 is not used | Check the server's offer with `probe`; use `--h3` to try without a cached offer. H3 targeting requires HTTPS with a DNS hostname. For eligible targets, HTTP/3-only returns an H3 failure; plain HTTP/IP-literal URLs and globally disabled H3 still use TCP. See [Engine](ENGINE.md#3-choose-a-transport). |
-| Downloads fail on a proxy-only network | The system-proxy option defaults on and can be turned off; check that it is on. Separately select Never HTTP/3 because QUIC bypasses HTTP proxies. |
+| Downloads fail on a proxy-only network | The system-proxy option defaults on and can be turned off; check that it is on. HTTP/3 then stays off for proxied addresses, unless the task is set to HTTP/3 only. |
+| A download fails because its link expired | UDM first asks the original link again. If that fails too, get a new link from the page you downloaded from, then choose **Replace link** on the failed or paused row, or in Download details. |
 | A resumed download starts from zero | The local checkpoint or remote representation did not meet reuse requirements. Last-Modified alone is insufficient. |
 | Progress is at 100% but task is not completed | EOF validation, disk sync, hashing or finalization may still be running. Check the state/error before treating the file as finished. |
 | Category routing did not move an old task | Routing is captured for eligible new tasks; existing/explicit destinations keep their route. |
@@ -277,6 +278,7 @@ has no queue screen, and the scheduler and speed-limit commands stay
 disabled. A stored byte budget can limit transfer speed, but 0.5.0 does not
 offer a control that writes one, and with none stored the transfer path is
 unchanged. Queue schedules are not saved and are not run. There is no
-torrent support. Media grabbing is not in 0.6.x (planned for 0.7.0).
+torrent support. A link to an HLS or DASH playlist (`.m3u8`, `.mpd`) is saved
+as one file; live and copy-protected streams are refused with the reason.
 Updates install only through the explicit Apply action or by replacing the
 program yourself. N2 dual-stack and N3 multi-family transfers are not built.

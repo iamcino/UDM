@@ -18,6 +18,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::{Buf, Bytes};
+use futures_util::stream::{FuturesUnordered, StreamExt};
 use http::header::{
     HeaderMap, HeaderName, HeaderValue, ACCEPT, ACCEPT_ENCODING, IF_RANGE, RANGE, USER_AGENT,
 };
@@ -170,9 +171,16 @@ pub enum H3StableIds {
     Known(Vec<usize>),
 }
 
-/// Connection pool + QUIC endpoint.
+/// Head start of one address over the next (Happy Eyeballs, RFC 8305).
+const ATTEMPT_DELAY: Duration = Duration::from_millis(250);
+
+/// Connection pool + QUIC endpoints.
 pub struct H3Pool {
     endpoint: quinn::Endpoint,
+    /// `None` on a machine without IPv6.
+    endpoint_v6: Option<quinn::Endpoint>,
+    /// Dual-path transfers label this pool's connections as their IPv4 path.
+    ipv4_only: AtomicBool,
     state: Arc<AsyncMutex<PoolState>>,
     /// Guards `Endpoint::connect` + the HTTP/3 handshake.
     connect_timeout: Duration,
@@ -217,9 +225,18 @@ impl H3Pool {
         let mut endpoint = quinn::Endpoint::client(bind)
             .map_err(|e| Error::Http3(format!("cannot create QUIC endpoint: {e}")))?;
         // Without a default client config `Endpoint::connect` always fails.
-        endpoint.set_default_client_config(client);
+        endpoint.set_default_client_config(client.clone());
+        let endpoint_v6 = quinn::Endpoint::client((std::net::Ipv6Addr::UNSPECIFIED, 0).into())
+            .map(|mut endpoint| {
+                endpoint.set_default_client_config(client);
+                endpoint
+            })
+            .map_err(|e| tracing::debug!("no HTTP/3 over IPv6: {e}"))
+            .ok();
         Ok(H3Pool {
             endpoint,
+            endpoint_v6,
+            ipv4_only: AtomicBool::new(false),
             state: Arc::new(AsyncMutex::new(PoolState {
                 conns: HashMap::new(),
                 flights: HashMap::new(),
@@ -228,6 +245,11 @@ impl H3Pool {
             request_timeout: connect_timeout.max(Duration::from_secs(10)),
             user_agent: user_agent.to_string(),
         })
+    }
+
+    /// Keep new connections on IPv4. Live ones are not closed.
+    pub fn set_ipv4_only(&self, yes: bool) {
+        self.ipv4_only.store(yes, Ordering::Relaxed);
     }
 
     /// Number of live pooled connections (non-blocking).
@@ -580,29 +602,33 @@ impl H3Pool {
     }
 
     async fn connect(&self, host: &str, port: u16) -> Result<Handshake> {
-        let addrs = resolve(host, port).await?;
-        let mut last_err = Error::Http3(format!("no address found for {host}:{port}"));
-        for addr in addrs.into_iter().filter(SocketAddr::is_ipv4) {
-            match self.connect_to(addr, host).await {
-                Ok(conn) => {
-                    tracing::debug!(host, %addr, "HTTP/3 connection established");
-                    return Ok(conn);
-                }
-                Err(e) => {
-                    tracing::debug!(host, %addr, "QUIC connect failed: {e}");
-                    if matches!(e, Error::Tls(_)) {
-                        return Err(e);
-                    }
-                    last_err = e;
-                }
+        let ipv6 = self.endpoint_v6.is_some() && !self.ipv4_only.load(Ordering::Relaxed);
+        let addrs = dial_order(
+            resolve(host, port)
+                .await?
+                .into_iter()
+                .filter(|addr| ipv6 || addr.is_ipv4()),
+        );
+        let connected = first_connected(addrs, ATTEMPT_DELAY, |addr| async move {
+            let result = self.connect_to(addr, host).await;
+            match &result {
+                Ok(_) => tracing::debug!(host, %addr, "HTTP/3 connection established"),
+                Err(e) => tracing::debug!(host, %addr, "QUIC connect failed: {e}"),
             }
-        }
-        Err(last_err)
+            result
+        })
+        .await;
+        connected
+            .unwrap_or_else(|| Err(Error::Http3(format!("no address found for {host}:{port}"))))
     }
 
     async fn connect_to(&self, addr: SocketAddr, host: &str) -> Result<Handshake> {
         let quinn = tokio::time::timeout(self.connect_timeout, async {
-            let connecting = self.endpoint.connect(addr, host).map_err(Error::from)?;
+            let endpoint = match &self.endpoint_v6 {
+                Some(endpoint) if addr.is_ipv6() => endpoint,
+                _ => &self.endpoint,
+            };
+            let connecting = endpoint.connect(addr, host).map_err(Error::from)?;
             connecting.await.map_err(|e| match &e {
                 // Quinn carries rustls verification errors as transport crypto
                 // alerts. Never turn a failed certificate into Http12 fallback.
@@ -896,20 +922,67 @@ fn header_value(value: &str) -> Result<HeaderValue> {
     HeaderValue::from_str(value).map_err(|e| Error::Other(format!("bad header value: {e}")))
 }
 
-/// Resolve `host:port`. The dial loop admits IPv4 only, matching the bound
-/// endpoint; IPv6 Http12 is a separate family path, never an H3 fallback.
+/// Alternate the address families, starting with the one the system put
+/// first: it knows whether this machine has a working IPv6 route.
+fn dial_order(addrs: impl Iterator<Item = SocketAddr>) -> Vec<SocketAddr> {
+    let addrs: Vec<_> = addrs.collect();
+    let lead_v6 = addrs.first().is_some_and(SocketAddr::is_ipv6);
+    let (lead, other): (Vec<_>, Vec<_>) = addrs
+        .into_iter()
+        .partition(|addr| addr.is_ipv6() == lead_v6);
+    let (mut lead, mut other) = (lead.into_iter(), other.into_iter());
+    let mut order = Vec::new();
+    loop {
+        match (lead.next(), other.next()) {
+            (None, None) => return order,
+            (a, b) => order.extend(a.into_iter().chain(b)),
+        }
+    }
+}
+
+/// Dial `addrs` in order, `delay` apart or as soon as one fails, and keep the
+/// first that connects. A bad certificate ends the race: it must never look
+/// like a network failure. `None` only when there is no address.
+async fn first_connected<T, F>(
+    addrs: Vec<SocketAddr>,
+    delay: Duration,
+    dial: impl Fn(SocketAddr) -> F,
+) -> Option<Result<T>>
+where
+    F: std::future::Future<Output = Result<T>>,
+{
+    let mut waiting = addrs.into_iter();
+    let mut dialing = FuturesUnordered::new();
+    dialing.push(dial(waiting.next()?));
+    loop {
+        tokio::select! {
+            Some(result) = dialing.next() => match result {
+                Err(e) if !matches!(e, Error::Tls(_)) => match waiting.next() {
+                    Some(addr) => dialing.push(dial(addr)),
+                    None if dialing.is_empty() => return Some(Err(e)),
+                    None => {}
+                },
+                settled => return Some(settled),
+            },
+            _ = tokio::time::sleep(delay), if waiting.len() > 0 => {
+                dialing.extend(waiting.next().map(&dial));
+            }
+        }
+    }
+}
+
+/// Resolve `host:port`, in the order the system prefers.
 async fn resolve(host: &str, port: u16) -> Result<Vec<SocketAddr>> {
     if let Ok(ip) = host.parse::<std::net::IpAddr>() {
         return Ok(vec![SocketAddr::new(ip, port)]);
     }
-    let mut addrs: Vec<SocketAddr> = tokio::net::lookup_host((host, port))
+    let addrs: Vec<SocketAddr> = tokio::net::lookup_host((host, port))
         .await
         .map_err(|e| Error::Dns(format!("{host}: {e}")))?
         .collect();
     if addrs.is_empty() {
         return Err(Error::Dns(host.to_string()));
     }
-    addrs.sort_by_key(|a| if a.is_ipv4() { 0 } else { 1 });
     Ok(addrs)
 }
 
@@ -923,6 +996,78 @@ pub type SharedH3Pool = Arc<H3Pool>;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const V4: &str = "192.0.2.1:443";
+    const V6: &str = "[2001:db8::1]:443";
+
+    fn addrs(list: &[&str]) -> Vec<SocketAddr> {
+        list.iter().map(|a| a.parse().unwrap()).collect()
+    }
+
+    #[test]
+    fn dialing_alternates_families_from_the_systems_first_choice() {
+        let v6b = "[2001:db8::2]:443";
+        let v4b = "192.0.2.2:443";
+        let order = |list: &[&str]| dial_order(addrs(list).into_iter());
+        assert_eq!(order(&[V6, v6b, V4, v4b]), addrs(&[V6, V4, v6b, v4b]));
+        assert_eq!(order(&[V4, v4b, V6]), addrs(&[V4, V6, v4b]));
+        assert_eq!(order(&[V4]), addrs(&[V4]));
+        assert!(order(&[]).is_empty());
+    }
+
+    /// Race the two addresses: each entry is (time to settle, connects).
+    async fn race(v6: (u64, bool), v4: (u64, bool)) -> (Option<Result<SocketAddr>>, u128) {
+        let started = tokio::time::Instant::now();
+        let result = first_connected(addrs(&[V6, V4]), ATTEMPT_DELAY, |addr| async move {
+            let (ms, connects) = if addr.is_ipv6() { v6 } else { v4 };
+            tokio::time::sleep(Duration::from_millis(ms)).await;
+            if connects {
+                Ok(addr)
+            } else {
+                Err(Error::Http3("refused".into()))
+            }
+        })
+        .await;
+        (result, started.elapsed().as_millis())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_dead_family_costs_a_quarter_second_not_a_timeout() {
+        let v4: SocketAddr = V4.parse().unwrap();
+        let v6: SocketAddr = V6.parse().unwrap();
+        let (won, ms) = race((20_000, false), (30, true)).await;
+        assert_eq!((won.unwrap().unwrap(), ms), (v4, 280));
+        let (won, ms) = race((100, true), (1, true)).await;
+        assert_eq!(
+            (won.unwrap().unwrap(), ms),
+            (v6, 100),
+            "the first choice wins when it works"
+        );
+        let (won, ms) = race((10, false), (30, true)).await;
+        assert_eq!(
+            (won.unwrap().unwrap(), ms),
+            (v4, 40),
+            "a refusal does not wait out the delay"
+        );
+        let (won, _) = race((10, false), (600, false)).await;
+        assert!(won.unwrap().is_err());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_bad_certificate_ends_the_race() {
+        let result: Option<Result<()>> =
+            first_connected(addrs(&[V6, V4]), ATTEMPT_DELAY, |addr| async move {
+                assert!(addr.is_ipv6(), "nothing else may be dialed");
+                Err(Error::Tls("bad certificate".into()))
+            })
+            .await;
+        assert!(matches!(result, Some(Err(Error::Tls(_)))));
+        assert!(
+            first_connected(Vec::new(), ATTEMPT_DELAY, |_| async { Ok(()) })
+                .await
+                .is_none()
+        );
+    }
 
     fn idle_client_config() -> quinn::ClientConfig {
         tls::install_default_provider();
