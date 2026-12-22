@@ -37,6 +37,8 @@ pub struct DashSegment {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DashRendition {
+    /// Position of the period this belongs to.
+    pub period: usize,
     pub id: String,
     pub role: MediaRole,
     pub bandwidth: Option<u64>,
@@ -48,18 +50,23 @@ pub struct DashRendition {
     pub label: Option<String>,
     pub protection: Option<DashProtection>,
     pub initialization_url: Option<String>,
+    /// Inclusive byte range inside `initialization_url`.
+    pub initialization_range: Option<(u64, u64)>,
     pub segments: Vec<DashSegment>,
     pub segmentation_complete: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DashSubtitleTrack {
+    pub period: usize,
     pub id: String,
     pub language: Option<String>,
     pub label: Option<String>,
     pub format: Option<String>,
     pub protection: Option<DashProtection>,
     pub initialization_url: Option<String>,
+    /// Inclusive byte range inside `initialization_url`.
+    pub initialization_range: Option<(u64, u64)>,
     pub segments: Vec<DashSegment>,
     pub segmentation_complete: bool,
 }
@@ -100,7 +107,22 @@ pub fn parse_dash(base_url: &str, body: &str) -> MediaResult<DashManifest> {
     let mut renditions = Vec::new();
     let mut subtitles = Vec::new();
 
-    for (period_index, period) in children(mpd, "Period").into_iter().enumerate() {
+    let periods = children(mpd, "Period");
+    for (period_index, period) in periods.iter().copied().enumerate() {
+        let start = |period: roxmltree::Node<'_, '_>| {
+            period.attribute("start").and_then(parse_iso8601_duration)
+        };
+        let from = start(period).unwrap_or(0.0);
+        let period_secs = period
+            .attribute("duration")
+            .and_then(parse_iso8601_duration)
+            .or_else(|| Some(start(*periods.get(period_index + 1)?)? - from))
+            .or_else(|| {
+                media_duration_secs
+                    .filter(|_| period_index + 1 == periods.len())
+                    .map(|total| total - from)
+            })
+            .filter(|secs| *secs > 0.0);
         let period_base = effective_base(&mpd_base, period)?;
         for adaptation in children(period, "AdaptationSet") {
             let adaptation_base = effective_base(&period_base, adaptation)?;
@@ -147,22 +169,25 @@ pub fn parse_dash(base_url: &str, body: &str) -> MediaResult<DashManifest> {
                     representation
                         .attribute("bandwidth")
                         .and_then(|v| v.parse().ok()),
-                    media_duration_secs,
+                    period_secs.filter(|_| kind == DashType::Static),
                 )?;
 
                 if role == MediaRole::Subtitle {
                     subtitles.push(DashSubtitleTrack {
+                        period: period_index,
                         id,
                         language,
                         label,
                         format: mime_type.or_else(|| codecs.first().cloned()),
                         protection,
                         initialization_url: layout.initialization_url,
+                        initialization_range: layout.initialization_range,
                         segments: layout.segments,
                         segmentation_complete: layout.complete,
                     });
                 } else {
                     renditions.push(DashRendition {
+                        period: period_index,
                         id,
                         role,
                         bandwidth: representation
@@ -182,6 +207,7 @@ pub fn parse_dash(base_url: &str, body: &str) -> MediaResult<DashManifest> {
                         label,
                         protection,
                         initialization_url: layout.initialization_url,
+                        initialization_range: layout.initialization_range,
                         segments: layout.segments,
                         segmentation_complete: layout.complete,
                     });
@@ -205,6 +231,7 @@ pub fn parse_dash(base_url: &str, body: &str) -> MediaResult<DashManifest> {
 
 struct Layout {
     initialization_url: Option<String>,
+    initialization_range: Option<(u64, u64)>,
     segments: Vec<DashSegment>,
     complete: bool,
 }
@@ -215,18 +242,12 @@ fn parse_layout(
     representation: roxmltree::Node<'_, '_>,
     representation_id: &str,
     bandwidth: Option<u64>,
-    mpd_duration_secs: Option<f64>,
+    period_secs: Option<f64>,
 ) -> MediaResult<Layout> {
     if let Some(template) = first_child(representation, "SegmentTemplate")
         .or_else(|| first_child(adaptation, "SegmentTemplate"))
     {
-        return parse_segment_template(
-            base,
-            template,
-            representation_id,
-            bandwidth,
-            mpd_duration_secs,
-        );
+        return parse_segment_template(base, template, representation_id, bandwidth, period_secs);
     }
     if let Some(list) = first_child(representation, "SegmentList")
         .or_else(|| first_child(adaptation, "SegmentList"))
@@ -238,10 +259,11 @@ fn parse_layout(
     let url = resolve_url(base, "")?;
     Ok(Layout {
         initialization_url: None,
+        initialization_range: None,
         segments: vec![DashSegment {
             url,
             sequence: 1,
-            duration_secs: mpd_duration_secs,
+            duration_secs: period_secs,
             byte_range: None,
         }],
         complete: true,
@@ -253,7 +275,7 @@ fn parse_segment_template(
     template: roxmltree::Node<'_, '_>,
     representation_id: &str,
     bandwidth: Option<u64>,
-    mpd_duration_secs: Option<f64>,
+    period_secs: Option<f64>,
 ) -> MediaResult<Layout> {
     let timescale = template
         .attribute("timescale")
@@ -291,10 +313,21 @@ fn parse_segment_template(
                 .attribute("t")
                 .and_then(|v| v.parse::<u64>().ok())
                 .unwrap_or(next_time);
-            let repeat = s
+            let mut repeat = s
                 .attribute("r")
                 .and_then(|v| v.parse::<i64>().ok())
                 .unwrap_or(0);
+            if repeat < 0 {
+                // "Until the period ends", when that is known.
+                let offset = template
+                    .attribute("presentationTimeOffset")
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .unwrap_or(0);
+                if let Some(secs) = period_secs.filter(|_| s.next_sibling_element().is_none()) {
+                    let left = secs * timescale as f64 - time.saturating_sub(offset) as f64;
+                    repeat = (left / duration as f64 - 0.01).ceil().max(1.0) as i64 - 1;
+                }
+            }
             if repeat < 0 {
                 // A live/open-ended repeat cannot produce a finite VOD transfer
                 // set. Keep any already-addressed prefix as metadata, but mark
@@ -336,18 +369,20 @@ fn parse_segment_template(
         else {
             return Ok(Layout {
                 initialization_url,
+                initialization_range: None,
                 segments,
                 complete: false,
             });
         };
-        let Some(mpd_duration) = mpd_duration_secs else {
+        let Some(period_secs) = period_secs else {
             return Ok(Layout {
                 initialization_url,
+                initialization_range: None,
                 segments,
                 complete: false,
             });
         };
-        let count = ((mpd_duration * timescale as f64) / duration as f64).ceil() as u64;
+        let count = ((period_secs * timescale as f64) / duration as f64).ceil() as u64;
         if count as usize > MAX_MEDIA_SEGMENTS {
             return Err(MediaError::Malformed(
                 "DASH duration expands beyond the segment safety cap".into(),
@@ -372,25 +407,32 @@ fn parse_segment_template(
     let complete = !segments.is_empty() && !incomplete;
     Ok(Layout {
         initialization_url,
+        initialization_range: None,
         segments,
         complete,
     })
 }
 
 fn parse_segment_list(base: &str, list: roxmltree::Node<'_, '_>) -> MediaResult<Layout> {
-    let initialization_url = first_child(list, "Initialization")
-        .and_then(|node| node.attribute("sourceURL"))
-        .map(|value| resolve_url(base, value))
+    // Without a URL of its own, a piece lies inside the representation file.
+    let initialization = first_child(list, "Initialization");
+    let initialization_url = initialization
+        .map(|node| resolve_url(base, node.attribute("sourceURL").unwrap_or_default()))
         .transpose()?;
+    let initialization_range = initialization
+        .and_then(|node| node.attribute("range"))
+        .and_then(parse_range);
     let start_number = list
         .attribute("startNumber")
         .and_then(|v| v.parse::<u64>().ok())
         .unwrap_or(1);
     let mut segments = Vec::new();
     for segment in children(list, "SegmentURL") {
-        let Some(media) = segment.attribute("media") else {
+        let media = segment.attribute("media").unwrap_or_default();
+        let byte_range = segment.attribute("mediaRange").and_then(parse_range);
+        if media.is_empty() && byte_range.is_none() {
             continue;
-        };
+        }
         if segments.len() >= MAX_MEDIA_SEGMENTS {
             return Err(MediaError::Malformed(
                 "DASH SegmentList expands beyond the segment safety cap".into(),
@@ -405,12 +447,13 @@ fn parse_segment_list(base: &str, list: roxmltree::Node<'_, '_>) -> MediaResult<
             url: resolve_url(base, media)?,
             sequence,
             duration_secs: None,
-            byte_range: segment.attribute("mediaRange").and_then(parse_range),
+            byte_range,
         });
     }
     let complete = !segments.is_empty();
     Ok(Layout {
         initialization_url,
+        initialization_range,
         segments,
         complete,
     })

@@ -194,6 +194,9 @@ pub struct AddRequest {
     /// on add, deleted on completion/removal; never stored in the task
     /// record itself.
     pub capture: Option<crate::capture::CaptureContext>,
+    /// What to take when the address is a playlist. A `.m3u8` or `.mpd`
+    /// address is always treated as one.
+    pub media: Option<crate::media::MediaChoice>,
 }
 
 impl AddRequest {
@@ -211,6 +214,7 @@ impl AddRequest {
             integration_tx: None,
             context: None,
             capture: None,
+            media: None,
         }
     }
 
@@ -427,7 +431,10 @@ impl TaskCell {
         let received: u64 = if record.state == TaskState::Completed {
             record.total_size.unwrap_or(0)
         } else {
-            segments.iter().map(|s| s.done).sum()
+            match &record.media {
+                Some(media) => media.received,
+                None => segments.iter().map(|s| s.done).sum(),
+            }
         };
         Arc::new(TaskCell {
             id: record.id,
@@ -1637,7 +1644,8 @@ impl EngineBuilder {
             } in store.list_tasks()?
             {
                 let id = record.id;
-                if !segments.is_empty()
+                let claimed = record.media.as_ref().is_some_and(|media| media.claimed);
+                if (claimed || !segments.is_empty())
                     && !record.filename.is_empty()
                     && record.state != TaskState::Completed
                 {
@@ -1967,6 +1975,18 @@ impl Engine {
             .filter(|c| !c.is_empty())
             .and_then(|c| c.seal());
         record.integration_tx = request.integration_tx.clone();
+        let has_body = request.capture.as_ref().is_some_and(|c| c.post_body.is_some())
+            || request.context.as_ref().is_some_and(|c| c.post.is_some());
+        record.media = request
+            .media
+            .clone()
+            .or_else(|| crate::media::is_playlist_url(&url).then(Default::default))
+            .filter(|_| !has_body)
+            .map(|choice| crate::store::records::MediaTask {
+                choice,
+                claimed: false,
+                received: 0,
+            });
         record.segments_planned = request.segments.unwrap_or(settings.segments_per_task);
         record.state = if request.start_paused {
             TaskState::Paused
@@ -3229,6 +3249,9 @@ fn reap_removals(state: &Arc<SharedState>) {
         if (delete_files || state.settings().delete_part_on_remove) && state.owns_partial(id, &part)
         {
             remove_file_quietly(state, &part);
+            if cell.record.read().media.is_some() {
+                task::remove_work_dir(state, &part);
+            }
         }
         state.release_partial(id, &part);
         if delete_files && completed {

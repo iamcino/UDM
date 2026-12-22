@@ -4,6 +4,8 @@
 //! it, one Tokio task per segment writes to its own file offset, so a stall on
 //! one connection never blocks the others.
 
+mod media;
+
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -602,6 +604,15 @@ async fn execute(
         return Ok(Outcome::Stopped);
     }
 
+    let wanted = cell.record.read().media.as_ref().map(|media| media.choice.clone());
+    if let Some(choice) = wanted {
+        if let Some(outcome) = media::run(ctx, cell, &request_url, &choice, token).await? {
+            return Ok(outcome);
+        }
+        // Not a playlist: an ordinary file after all.
+        cell.record.write().media = None;
+    }
+
     // Capture-store POST (U3) wins over the D5 body when both exist:
     // it is the single-shot plan, taken exactly once here. The D5 body
     // is the fallback for tasks admitted through the older context.
@@ -1014,14 +1025,9 @@ fn choose_filename(probe: &ProbeInfo, final_url: &str, id: u64) -> String {
     format!("download-{id}")
 }
 
-/// Build (or reuse) the segment layout, create the `.part` file and
-/// pre-allocate it.
-async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) -> Result<Plan> {
-    let total = probe.size;
-    let (part_path, final_path, dest_dir) = {
-        let record = cell.record.read();
-        (record.part_path(), record.final_path(), record.dest_dir())
-    };
+/// Make sure the folder of the partial file is there.
+async fn prepare_destination(cell: &TaskCell) -> Result<()> {
+    let dest_dir = cell.record.read().dest_dir();
     // G2: a locked category route re-verifies its destination before the
     // partial is opened — a folder swapped for a junction after the lock
     // must fail here, not be written through. Legacy/explicit destinations
@@ -1050,6 +1056,18 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
             .await
             .map_err(|e| Error::io(dest_dir.clone(), e))?;
     }
+    Ok(())
+}
+
+/// Build (or reuse) the segment layout, create the `.part` file and
+/// pre-allocate it.
+async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) -> Result<Plan> {
+    let total = probe.size;
+    let (part_path, final_path) = {
+        let record = cell.record.read();
+        (record.part_path(), record.final_path())
+    };
+    prepare_destination(cell).await?;
 
     let (existing, bound) = {
         let record = cell.record.read();
@@ -3164,6 +3182,18 @@ async fn finish(
     completed(ctx, cell, &plan.part_path, &final_path)
 }
 
+/// Delete the pieces a stream was joined from.
+pub(super) fn remove_work_dir(state: &SharedState, part: &std::path::Path) {
+    let dir = media::work_dir(part);
+    match std::fs::remove_dir_all(&dir) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => state.log(
+            LogLevel::Warn,
+            format!("cannot delete {}: {e}", util::display_path(&dir)),
+        ),
+        _ => {}
+    }
+}
+
 fn completed(
     ctx: &Arc<RunCtx>,
     cell: &Arc<TaskCell>,
@@ -3186,6 +3216,9 @@ fn completed(
     {
         ctx.state
             .log(LogLevel::Error, format!("#{} capture delete failed: {e}", cell.id));
+    }
+    if cell.record.read().media.is_some() {
+        remove_work_dir(&ctx.state, part);
     }
     ctx.state.release_partial(cell.id, part);
     ctx.state.emit(Event::TaskStateChanged {
@@ -3456,6 +3489,10 @@ async fn reset_progress(
             record.representation_restarts = record.representation_restarts.saturating_add(1);
         }
         *segments = Vec::new();
+        if let Some(media) = &mut record.media {
+            media.received = 0;
+            media.claimed = false;
+        }
         cell.received.store(0, Ordering::Relaxed);
         cell.speed.write().reset();
         cell.bump_persist_epoch();
@@ -3463,6 +3500,9 @@ async fn reset_progress(
     ctx.state.persist_owned(cell, true, Some(ctx.generation))?;
     if route_unlocked || !ctx.state.owns_partial(cell.id, &part) {
         return Ok(());
+    }
+    if cell.record.read().media.is_some() {
+        remove_work_dir(&ctx.state, &part);
     }
     if let Err(e) = tokio::fs::remove_file(&part).await {
         if e.kind() != std::io::ErrorKind::NotFound {

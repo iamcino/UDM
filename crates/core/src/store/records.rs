@@ -355,6 +355,19 @@ pub enum LinkRefresh {
     Replaced,
 }
 
+/// A stream download.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MediaTask {
+    pub choice: crate::media::MediaChoice,
+    /// The partial file and the folder of pieces beside it belong to this
+    /// task. Ordinary downloads show that by having segments.
+    #[serde(default)]
+    pub claimed: bool,
+    /// Bytes in finished pieces.
+    #[serde(default)]
+    pub received: u64,
+}
+
 /// Everything udm remembers about one download.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TaskRecord {
@@ -447,6 +460,10 @@ pub struct TaskRecord {
     /// [`RouteState::Legacy`].
     #[serde(default)]
     pub route: RouteState,
+
+    /// Set when `url` is a playlist whose pieces become one file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media: Option<MediaTask>,
 }
 
 impl TaskRecord {
@@ -508,6 +525,7 @@ impl TaskRecord {
             note: String::new(),
             segments_planned: 1,
             route: RouteState::Legacy,
+            media: None,
         }
     }
 

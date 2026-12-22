@@ -7,6 +7,10 @@
 
 mod dash;
 mod hls;
+pub(crate) mod join;
+mod mp4;
+pub(crate) mod resolve;
+mod ts;
 
 use crate::{AddRequest, Engine};
 use std::path::Path;
@@ -20,6 +24,8 @@ pub use hls::{
     parse_hls, plan_hls_download, HlsKey, HlsMasterPlaylist, HlsMediaPlaylist, HlsPlaylist,
     HlsPlaylistSelection, HlsRendition, HlsRenditionKind, HlsSegment, HlsVariant, Resolution,
 };
+
+pub use resolve::{inspect, MediaChoice, MediaInfo, MediaQuality, MediaSubtitle};
 
 /// Largest segment list the resolver expands from one manifest. This is a
 /// malformed-input guard, not a product limit users are expected to reach.
@@ -39,6 +45,8 @@ pub enum MediaError {
     EncryptedMedia(String),
     #[error("a media URL expired at Unix time {expiry}: {url}")]
     ExpiredUrl { url: String, expiry: u64 },
+    #[error("this is a live stream; UDM can download it once a recording is available")]
+    Live,
     #[error("no complete media segments are available for the selected rendition")]
     NoCompleteSegments,
     #[error("the requested rendition or subtitle track was not found")]
@@ -135,6 +143,14 @@ pub fn enqueue_download_plan(
         ids.push(engine.add(request)?);
     }
     Ok(ids)
+}
+
+/// True when a URL names a playlist by its ending.
+pub fn is_playlist_url(url: &str) -> bool {
+    url::Url::parse(url).is_ok_and(|url| {
+        let path = url.path().to_ascii_lowercase();
+        path.ends_with(".m3u8") || path.ends_with(".mpd")
+    })
 }
 
 /// True when a URL path is a direct subtitle sidecar format UDM recognizes.
