@@ -638,7 +638,23 @@ impl Store {
         managed::journal_intent(self, intent)
     }
 
-    /// Remove acknowledged intent rows. The high-water key is left as it is.
+    /// When each queue runs by itself.
+    pub fn load_schedules(
+        &self,
+    ) -> Result<std::collections::BTreeMap<u64, managed::ScheduleRecord>> {
+        managed::load_schedules(self)
+    }
+
+    /// Replace one queue's plan. `None` removes it.
+    pub fn save_schedule(
+        &self,
+        queue: u64,
+        record: Option<&managed::ScheduleRecord>,
+    ) -> Result<()> {
+        managed::save_schedule(self, queue, record)
+    }
+
+    /// Remove acknowledged and aborted intent rows. The high-water key is left as it is.
     pub fn prune_acknowledged_intents(&self) -> Result<usize> {
         managed::prune_acknowledged(self)
     }

@@ -1,5 +1,5 @@
 import { Glyphs } from "../glyphs.slint";
-import { AccentPicker, Lang, Slider, TextField, Icon, Cino, IconData, DialogFrame, DialogHeader, DialogBody, DialogFooter, PillButton, Switch } from "@cino-ui";
+import { AccentPicker, AppearanceEvents, ComboBox, Lang, Slider, TextField, Icon, Cino, IconData, DialogFrame, DialogHeader, DialogBody, DialogFooter, PillButton, Switch, PageHeader } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 import { CategoryRuleRow } from "../model.slint";
 // Settings form. Values live in window properties; "Save" pushes them to the
@@ -7,8 +7,7 @@ import { CategoryRuleRow } from "../model.slint";
 
 import { Theme, Segmented, SmoothRect, Motion, InputModality, FocusRing, Fluent } from "@cino-ui";
 import { UdmState } from "../state.slint";
-import { ActionButton, BrandButton, SectionTitle, CinoScrollView } from "../widgets.slint";
-import { LineEdit, CheckBox, SpinBox, ComboBox } from "std-widgets.slint";
+import { ActionButton, BrandButton, CountBox, SectionTitle, CinoScrollView } from "../widgets.slint";
 
 
 // On-demand browser-integration guidance. The overlay is part of the
@@ -241,21 +240,6 @@ component CategoryEditDialog inherits Rectangle {
 }
 
 
-// Settings page header: the page name and one plain line on what it holds.
-component PageHeader inherits VerticalLayout {
-    in property <string> title;
-    in property <string> description;
-    spacing: 4px;
-    padding-bottom: 4px;
-    Text { text: root.title; color: Theme.label; font-size: 20px * UdmState.text-scale; font-weight: 600; }
-    if root.description != "": Text {
-        text: root.description;
-        color: Theme.label2;
-        font-size: 12px * UdmState.text-scale;
-        wrap: word-wrap;
-    }
-}
-
 // Group heading above a card, in sentence case.
 export component GroupTitle inherits Text {
     color: Theme.label2;
@@ -323,7 +307,7 @@ export component SetRow inherits Rectangle {
 }
 
 
-// Colour mode as three icon segments (follow Windows, light, dark): the kit
+// Colour mode as three icon segments (auto, light, dark): the kit
 // Segmented look, glyphs instead of words so the row stays narrow in every
 // language. Each segment is a named radio button for screen readers.
 component ModeSegmented {
@@ -433,69 +417,6 @@ component ModeSegmented {
                     root.selected(i);
                 }
             }
-        }
-    }
-}
-
-// Page rail entry: glyph and label, accent tint when selected.
-export component SettingsNavItem inherits Rectangle {
-    in property <string> label;
-    in property <IconData> icon;
-    in property <bool> selected;
-    callback clicked();
-    // Same look as the main sidebar's NavItem: fully rounded soft fill,
-    // clipped so the short accent bar sits inside the curve.
-    height: 34px;
-    border-radius: UdmState.radius-control;
-    clip: true;
-    background: root.selected
-        ? (touch.pressed || touch.has-hover ? UdmState.nav-selected-hover : UdmState.accent-soft)
-        : touch.pressed ? UdmState.nav-selected-hover
-        : touch.has-hover ? Theme.sidebar-sel : transparent;
-    animate background { duration: 120ms; easing: ease-out; }
-    border-width: fs.has-focus ? 2px : 0px;
-    border-color: UdmState.accent-ring;
-    accessible-role: tab;
-    accessible-label: root.label;
-    accessible-action-default => { root.clicked(); }
-    fs := FocusScope {
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                root.clicked();
-                return accept;
-            }
-            return reject;
-        }
-    }
-    touch := TouchArea { clicked => { fs.focus(); root.clicked(); } }
-    if root.selected: Rectangle {
-        x: 3px;
-        y: 8px;
-        width: 3px;
-        height: parent.height - 16px;
-        border-radius: 1.5px;
-        background: UdmState.accent-ring;
-    }
-    HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 8px;
-        spacing: 10px;
-        VerticalLayout {
-            alignment: LayoutAlignment.center;
-            Icon {
-                property <length> side: Theme.glass && Theme.glass-icon-style > 0 ? 24px : 20px;
-                width: self.side;
-                height: self.side;
-                icon: root.icon;
-            }
-        }
-        Text {
-            text: root.label;
-            color: root.selected ? Theme.label : Theme.label2;
-            font-size: 12.5px * UdmState.text-scale;
-            font-weight: root.selected ? 600 : 400;
-            vertical-alignment: center;
-            overflow: elide;
         }
     }
 }
@@ -720,8 +641,10 @@ export component SettingsView inherits Rectangle {
         width: 100%;
         height: 100%;
         HorizontalLayout {
-            alignment: start;
+            // Centred, so a wide window has no empty right half.
+            alignment: center;
             padding-left: 28px;
+            padding-right: 28px;
             VerticalLayout {
                 width: root.form-w;
                 spacing: 0px;
@@ -733,7 +656,7 @@ export component SettingsView inherits Rectangle {
                 if root.page == 0: VerticalLayout {
                     spacing: 20px;
                     alignment: LayoutAlignment.start;
-                    PageHeader { title: I18n.tr("General"); description: I18n.tr("Appearance, startup and how the window behaves."); }
+                    PageHeader { inset: false; title: I18n.tr("General"); description: I18n.tr("Appearance, startup and how the window behaves."); }
                     VerticalLayout {
                         spacing: 8px;
                         GroupTitle { text: I18n.tr("Appearance"); }
@@ -750,11 +673,11 @@ export component SettingsView inherits Rectangle {
                             SetRow {
                                 glyph: Glyphs.appearance;
                                 title: I18n.tr("Color mode");
-                                note: root.theme-pref == 2 ? I18n.tr("Follow Windows") : root.theme-pref == 1 ? I18n.tr("Light") : I18n.tr("Dark");
+                                note: root.theme-pref == 2 ? I18n.tr("Auto") : root.theme-pref == 1 ? I18n.tr("Light") : I18n.tr("Dark");
                                 ModeSegmented {
                                     accessible-label: I18n.tr("Color mode");
                                     items: [
-                                        { icon: Fluent.dark-theme, label: I18n.tr("Follow Windows") },
+                                        { icon: Fluent.dark-theme, label: I18n.tr("Auto") },
                                         { icon: Fluent.sun, label: I18n.tr("Light") },
                                         { icon: Fluent.moon, label: I18n.tr("Dark") },
                                     ];
@@ -823,6 +746,10 @@ export component SettingsView inherits Rectangle {
                                 note: I18n.tr("Used for main buttons, progress bars and the selection.");
                                 AccentPicker {
                                     accents: UdmState.accents;
+                                    // Leaving Auto comes with a `picked`.
+                                    auto-changed => {
+                                        if (AppearanceEvents.auto-accent) { root.appearance-changed(); }
+                                    }
                                     picked(c) => {
                                         root.accent-index = c == UdmState.accents[1] ? 1
                                             : c == UdmState.accents[2] ? 2
@@ -836,10 +763,20 @@ export component SettingsView inherits Rectangle {
                                 glyph: Glyphs.browser;
                                 title: I18n.tr("Language");
                                 last: true;
+                                // Auto is offered where the Windows language is known.
+                                property <int> autos: AppearanceEvents.has-os-language ? 1 : 0;
                                 Segmented {
-                                    options: ["English", "Tiếng Việt"];
-                                    current: root.language-index;
-                                    selected(i) => { root.language-index = i; root.appearance-changed(); }
+                                    // Three equal parts, wide enough for the longest name.
+                                    width: (AppearanceEvents.has-os-language ? 312px : 208px) * (Theme.fs-body / 14px);
+                                    options: AppearanceEvents.has-os-language
+                                        ? [I18n.tr("Auto"), "English", "Tiếng Việt"] : ["English", "Tiếng Việt"];
+                                    current: parent.autos == 1 && AppearanceEvents.auto-language ? 0
+                                        : root.language-index + parent.autos;
+                                    selected(i) => {
+                                        AppearanceEvents.auto-language = i < parent.autos;
+                                        if (i >= parent.autos) { root.language-index = i - parent.autos; }
+                                        root.appearance-changed();
+                                    }
                                 }
                             }
                         }
@@ -911,7 +848,7 @@ export component SettingsView inherits Rectangle {
                 if root.page == 1: VerticalLayout {
                     spacing: 20px;
                     alignment: LayoutAlignment.start;
-                    PageHeader { title: I18n.tr("Downloads"); description: I18n.tr("Where files go, how many run at once and what happens on an error."); }
+                    PageHeader { inset: false; title: I18n.tr("Downloads"); description: I18n.tr("Where files go, how many run at once and what happens on an error."); }
                     VerticalLayout {
                         spacing: 8px;
                         GroupTitle { text: I18n.tr("Save location"); }
@@ -949,7 +886,7 @@ export component SettingsView inherits Rectangle {
                                 title: I18n.tr("When the file already exists");
                                 ComboBox {
                                     width: 180px;
-                                    height: 30px;
+                                    label: I18n.tr("When the file already exists");
                                     model: [I18n.tr("Rename the new file"), I18n.tr("Replace it"), I18n.tr("Do not download")];
                                     current-index <=> root.conflict-index;
                                 }
@@ -965,18 +902,18 @@ export component SettingsView inherits Rectangle {
                     }
                     VerticalLayout {
                         spacing: 8px;
-                        GroupTitle { text: I18n.tr("Queue"); }
+                        GroupTitle { text: I18n.tr("Performance"); }
                         SetCard {
                             SetRow {
                                 glyph: Glyphs.queued;
                                 title: I18n.tr("Downloads at once");
-                                SpinBox { width: 132px; height: 32px; value <=> root.max-tasks; minimum: 1; maximum: 32; }
+                                CountBox { label: I18n.tr("Downloads at once"); count <=> root.max-tasks; minimum: 1; maximum: 32; }
                             }
                             SetRow {
                                 glyph: Glyphs.connections;
                                 title: I18n.tr("Connections per download");
                                 note: I18n.tr("More connections are usually faster; some servers limit them.");
-                                SpinBox { width: 132px; height: 32px; value <=> root.segments; minimum: 1; maximum: 64; }
+                                CountBox { label: I18n.tr("Connections per download"); count <=> root.segments; minimum: 1; maximum: 64; }
                             }
                             SetRow {
                                 glyph: Glyphs.speed;
@@ -984,7 +921,7 @@ export component SettingsView inherits Rectangle {
                                 note: I18n.tr("For all downloads together.");
                                 ComboBox {
                                     width: 160px;
-                                    height: 30px;
+                                    label: I18n.tr("Speed limit");
                                     model: root.speed-limit-options;
                                     current-index <=> root.speed-limit-index;
                                 }
@@ -1004,7 +941,7 @@ export component SettingsView inherits Rectangle {
                 if root.page == 2: VerticalLayout {
                     spacing: 20px;
                     alignment: LayoutAlignment.start;
-                    PageHeader { title: I18n.tr("Categories"); description: I18n.tr("Each category puts matching files into its own subfolder. Changes apply to new downloads."); }
+                    PageHeader { inset: false; title: I18n.tr("Categories"); description: I18n.tr("Each category puts matching files into its own subfolder. Changes apply to new downloads."); }
                     VerticalLayout {
                         spacing: 8px;
                         SetCard {
@@ -1029,7 +966,7 @@ export component SettingsView inherits Rectangle {
                 if root.page == 3: VerticalLayout {
                     spacing: 20px;
                     alignment: LayoutAlignment.start;
-                    PageHeader { title: I18n.tr("Connection"); description: I18n.tr("Protocol, proxy and how UDM introduces itself to servers."); }
+                    PageHeader { inset: false; title: I18n.tr("Connection"); description: I18n.tr("Protocol, proxy and how UDM introduces itself to servers."); }
                     VerticalLayout {
                         spacing: 8px;
                         GroupTitle { text: I18n.tr("Protocol"); }
@@ -1040,11 +977,10 @@ export component SettingsView inherits Rectangle {
                                 note: I18n.tr("Auto uses HTTP/3 when the server offers it.");
                                 ComboBox {
                                     width: 180px;
-                                    height: 30px;
+                                    label: "HTTP/3";
                                     model: [I18n.tr("Auto"), I18n.tr("Prefer HTTP/3"), I18n.tr("HTTP/3 only"), I18n.tr("Never HTTP/3")];
-                                    current-index: root.transport-index;
+                                    current-index <=> root.transport-index;
                                     selected => {
-                                        root.transport-index = self.current-index;
                                         root.http3 = self.current-index != 3;
                                     }
                                 }
@@ -1052,7 +988,7 @@ export component SettingsView inherits Rectangle {
                             SetRow {
                                 glyph: Glyphs.network;
                                 title: I18n.tr("Use the system proxy");
-                                note: I18n.tr("Applies to HTTP/1.1 and HTTP/2.");
+                                note: I18n.tr("HTTP/3 turns off for addresses that go through a proxy.");
                                 last: true;
                                 Switch { checked <=> root.proxy; }
                             }
@@ -1085,7 +1021,7 @@ export component SettingsView inherits Rectangle {
                                 last: true;
                                 ComboBox {
                                     width: 150px;
-                                    height: 30px;
+                                    label: I18n.tr("Log level");
                                     model: ["off", "error", "warn", "info", "debug", "trace"];
                                     current-index <=> root.log-index;
                                 }
@@ -1109,9 +1045,10 @@ export component SettingsView inherits Rectangle {
                     width: parent.width;
                     spacing: 20px;
                     alignment: LayoutAlignment.start;
-                    HorizontalLayout {
-                        spacing: 12px;
-                        PageHeader { horizontal-stretch: 1; title: I18n.tr("Browser"); description: I18n.tr("Receive downloads from your browser through the UDM extension."); }
+                    PageHeader {
+                        inset: false;
+                        title: I18n.tr("Browser");
+                        description: I18n.tr("Receive downloads from your browser through the UDM extension.");
                         VerticalLayout {
                             alignment: center;
                             notes-instruction := ActionButton {
@@ -1312,7 +1249,7 @@ export component SettingsView inherits Rectangle {
                 if root.page == 5: VerticalLayout {
                     spacing: 20px;
                     alignment: LayoutAlignment.start;
-                    PageHeader { title: I18n.tr("Clipboard"); description: I18n.tr("Pick up download links you copy."); }
+                    PageHeader { inset: false; title: I18n.tr("Clipboard"); description: I18n.tr("Pick up download links you copy."); }
                     SetCard {
                         SetRow {
                             glyph: Glyphs.clipboard;
@@ -1343,7 +1280,7 @@ export component SettingsView inherits Rectangle {
                 if root.page == 6: VerticalLayout {
                     spacing: 20px;
                     alignment: LayoutAlignment.start;
-                    PageHeader { title: I18n.tr("Updates & data"); description: I18n.tr("New versions, your settings and the project."); }
+                    PageHeader { inset: false; title: I18n.tr("Updates & data"); description: I18n.tr("New versions, your settings and the project."); }
                     VerticalLayout {
                         spacing: 8px;
                         GroupTitle { text: I18n.tr("Updates"); }

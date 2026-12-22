@@ -16,11 +16,11 @@
 
 import { Glyphs } from "glyphs.slint";
 import { Theme, Lang, Icon, IconData, Switch, WindowFrame } from "@cino-ui";
-import { TextField } from "@cino-ui";
+import { TextField, ComboBox } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
 import { ActionButton, Chip, ChromeOverlay, GlyphTextField, SectionTitle } from "widgets.slint";
-import { ComboBox, ScrollView } from "std-widgets.slint";
+import { ScrollView } from "std-widgets.slint";
 
 export struct DuplicateRow {
     id: string,
@@ -589,7 +589,7 @@ export component QuickAddWindow inherits Window {
                                         }
                                         ComboBox {
                                             horizontal-stretch: 1;
-                                            accessible-label: I18n.tr("Transport");
+                                            label: I18n.tr("Transport");
                                             model: root.transport-labels;
                                             current-index <=> root.transport-index;
                                         }
@@ -694,7 +694,7 @@ export component QuickAddWindow inherits Window {
                         padding-left: 20px;
                         padding-right: 20px;
                         spacing: 8px;
-                        Rectangle { horizontal-stretch: 1; }
+                        Rectangle { horizontal-stretch: 1; preferred-width: 0px; }
                         ActionButton {
                             horizontal-stretch: 0;
                             label: I18n.tr("Cancel");

@@ -311,11 +311,46 @@ fn assert_title_icon(pixels: &[Rgb8Pixel], width: u32, name: &str, theme: i32) {
 }
 
 #[test]
+fn detail_height_fits_its_content_at_every_text_size() {
+    install();
+    let mut fits = Vec::new();
+    for scale in [1.0, 1.25, 1.5, 2.0] {
+        for error in ["", "destination already exists: C:/Downloads/file.bin.udm.part"] {
+            let ui = build_detail(1, 1);
+            ui.global::<crate::Theme>().set_text_scale(scale);
+            ui.set_error_text(error.into());
+            let window = crate::state::test_platform::latest_window();
+            let height = ui.get_fit_height().round() as u32;
+            let pixels = render_frame(&window, 560, height);
+            // The hairline above the buttons, seen in the left margin. Below
+            // it: 14px, a button and 18px, unless content pushed them down.
+            let ground = pixel(&pixels, 560, 3, height - 14);
+            let line = (0..height - 14)
+                .rev()
+                .find(|y| channel_delta(pixel(&pixels, 560, 3, *y), ground) > 4)
+                .expect("hairline");
+            let grow = ui.global::<crate::Theme>().get_line_grow();
+            let footer = (height - 1 - line) as f32;
+            fits.push((scale, error.is_empty(), footer - (14.0 + 32.0 + grow + 18.0)));
+            if let Some(dir) = std::env::var_os("UDM_SECTION2_RENDER_DIR") {
+                let name = format!("detail-text-{scale}-{}.png", !error.is_empty());
+                save(std::path::Path::new(&dir), &name, &pixels, 560, height);
+            }
+            ui.hide().unwrap();
+        }
+    }
+    assert!(
+        fits.iter().all(|(_, _, off)| off.abs() < 1.5),
+        "buttons pushed out of place (text size, no error, by px): {fits:?}"
+    );
+}
+
+#[test]
 fn detail_long_link_and_path_keep_the_footer_in_place() {
     // A signed Discord link wrapped to six lines and pushed the buttons out
     // of the fixed-height window (owner report 2026-12-22).
     install();
-    let (width, height) = (560u32, 528u32);
+    let (width, height) = (560u32, 476u32);
     let footer = |long: bool, error: &str| {
         let ui = build_detail(0, 1);
         let window = crate::state::test_platform::latest_window();
@@ -355,7 +390,7 @@ fn detail_footer_spreads_full_content_width() {
     install();
     let ui = build_detail(0, 1);
     let window = crate::state::test_platform::latest_window();
-    let (width, height) = (560u32, 528u32);
+    let (width, height) = (560u32, 476u32);
     // Pause is the fifth Detail tab stop: two card-row copy buttons,
     // then Cancel download, Open Folder and the Pause/Resume toggle.
     let _initial_layout = render_frame(&window, width, height);
@@ -401,7 +436,7 @@ fn detail_labels_fitted_and_never_clip() {
     // so values line up; the value elides and keeps a full-text Tooltip.
     let detail = include_str!("../ui/detail.slint");
     let start = detail.find("component CardRow").expect("CardRow");
-    let end = detail[start..].find("component StatTile").map(|n| start + n).expect("CardRow end");
+    let end = detail[start..].find("export component DetailWindow").map(|n| start + n).expect("CardRow end");
     let row = &detail[start..end];
     assert!(row.contains("width: 110px;"), "CardRow label column must be 110px");
     assert!(row.contains("overflow: elide;"), "CardRow value must elide");
@@ -513,7 +548,7 @@ fn browse_is_a_visible_button() {
     let integration_count = count_secondary_browse_fill(
         &pixels,
         width,
-        width - 90,
+        width - 100,
         width - 8,
         170,
         208,
@@ -561,8 +596,8 @@ fn section2_render_dump() {
 
             let ui = build_detail(language, theme);
             let window = crate::state::test_platform::latest_window();
-            let pixels = render_frame(&window, 560, 528);
-            save(&dir, &format!("detail-{lang}-{th}.png"), &pixels, 560, 528);
+            let pixels = render_frame(&window, 560, 476);
+            save(&dir, &format!("detail-{lang}-{th}.png"), &pixels, 560, 476);
             ui.hide().unwrap();
         }
     }
@@ -624,7 +659,7 @@ fn handoff_geometry_labels() {
     install();
     for language in [0, 1] {
         for theme in [0, 1] {
-            let (width, height) = (560u32, 528u32);
+            let (width, height) = (560u32, 476u32);
             let ui = build_detail(language, theme);
             let window = crate::state::test_platform::latest_window();
             // Subtract otherwise identical frames to locate the first ink
@@ -709,6 +744,52 @@ fn quickadd_canvas_render_dump() {
             let pixels = render_frame(&window, 560, 584);
             let suffix = if open { "-nang-cao" } else { "" };
             save(&dir, &format!("them-luot-tai{suffix}-{th}.png"), &pixels, 560, 584);
+            ui.hide().unwrap();
+        }
+    }
+}
+
+/// The Add download dialog for the product page at 200%, not a check (the
+/// rest is `mainwin_redesign_tests::landing_pictures`).
+#[test]
+fn landing_dialog_pictures() {
+    let Some(dir) = std::env::var_os("UDM_LANDING_RENDER_DIR").map(std::path::PathBuf::from) else {
+        return;
+    };
+    install();
+    for (language, l) in [(0, "en"), (1, "vi")] {
+        let vi = language == 1;
+        for (theme, t) in [(0, "dark"), (1, "light")] {
+            let ui = build_quickadd(language, theme);
+            ui.set_url_text("https://releases.ubuntu.com/26.04/ubuntu-26.04-desktop-amd64.iso".into());
+            ui.set_filename_text("ubuntu-26.04-desktop-amd64.iso".into());
+            ui.set_dir_text(if vi { "D:\\Tải xuống\\Đĩa ảnh" } else { "D:\\Downloads\\Disk images" }.into());
+            ui.set_category_labels(labels(if vi {
+                &["Tự động (theo loại)", "Đĩa ảnh", "Tệp nén", "Chương trình"]
+            } else {
+                &["Auto (by type)", "Disk images", "Archives", "Programs"]
+            }));
+            ui.set_category_ids(labels(&["", "disk-images", "archives", "programs"]));
+            ui.set_category_index(1);
+            ui.set_host_text("releases.ubuntu.com".into());
+            ui.set_file_kind("disk-images".into());
+            ui.set_preview_resolved(true);
+            ui.set_preview_size_text(if vi { "6,20 GiB" } else { "6.20 GiB" }.into());
+            ui.set_preview_resumable(true);
+            ui.set_remember_dir(true);
+            ui.set_segments_text("8".into());
+            ui.set_transport_labels(labels(if vi {
+                &["Tự động - HTTP/3 khi có", "Ưu tiên HTTP/3"]
+            } else {
+                &["Auto - HTTP/3 when offered", "Prefer HTTP/3"]
+            }));
+            ui.set_transport_index(0);
+            let window = crate::state::test_platform::latest_window();
+            let scale = |scale_factor| slint::platform::WindowEvent::ScaleFactorChanged { scale_factor };
+            window.dispatch_event(scale(2.0));
+            let pixels = render_frame(&window, 1120, 1168);
+            save(&dir, &format!("udm-dialog-{t}-{l}.png"), &pixels, 1120, 1168);
+            window.dispatch_event(scale(1.0));
             ui.hide().unwrap();
         }
     }

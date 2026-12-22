@@ -443,10 +443,11 @@ fn u1_changing_the_accent_leaves_no_surface_on_the_old_one() {
             let f = r.frame(&format!("u1-accent-t{theme}-a{i}"), 1280, 760);
             let count = |c: (u8, u8, u8), r: (u32, u32, u32, u32)| blobs(&f, c, r, 60).len();
             assert!(count(*accent, (SIDEBAR, 1280, 72, 200)) >= 1, "Add button");
-            assert!(
-                count(*accent, (SIDEBAR, 1280, 220, 600)) >= 2,
-                "checkbox and progress"
-            );
+            assert!(count(*accent, (SIDEBAR, 1280, 220, 600)) >= 1, "checkbox");
+            // The kit's bar uses the deepened or lifted accent, not the raw one.
+            let fill = r.ui.global::<crate::Theme>().get_accent_fill();
+            let fill = (fill.red(), fill.green(), fill.blue());
+            assert!(count(fill, (SIDEBAR, 1280, 220, 600)) >= 1, "progress");
             for (j, old) in ACCENTS.iter().enumerate().filter(|(j, _)| *j != i) {
                 assert_eq!(
                     count(*old, (0, 1280, 44, 760)),
@@ -1280,5 +1281,103 @@ fn drop_target_canvas_render_dump() {
         ui.set_review_enabled(false);
         shot("o-tha-loi");
         ui.hide().unwrap();
+    }
+}
+
+/// Pictures for the product page at 200%, not a check: the main window and
+/// Settings > General in both themes and languages. Sample data only.
+/// Set UDM_LANDING_RENDER_DIR to write them.
+#[test]
+fn landing_pictures() {
+    let Some(dir) = std::env::var_os("UDM_LANDING_RENDER_DIR").map(PathBuf::from) else {
+        return;
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    let files = [
+        ("ubuntu-26.04-desktop-amd64.iso", "downloading", "Downloading", 0.62, "3.84 GiB", "6.20 GiB", "18.4 MiB/s"),
+        ("VSCodeUserSetup-x64-1.107.0.exe", "downloading", "Downloading", 0.31, "34.1 MiB", "110.2 MiB", "6.2 MiB/s"),
+        ("rfc9110.txt", "completed", "Completed", 1.0, "512.3 KiB", "512.3 KiB", ""),
+        ("debian-13.2.0-amd64-netinst.iso", "completed", "Completed", 1.0, "784.0 MiB", "784.0 MiB", ""),
+        ("handbook-2027.pdf", "paused", "Paused", 0.48, "2.1 MiB", "4.4 MiB", ""),
+        ("field-recording.flac", "queued", "Queued", 0.0, "0 B", "48.0 MiB", ""),
+    ];
+    let nav = [
+        ("documents", "2"),
+        ("music", "1"),
+        ("videos", ""),
+        ("images", ""),
+        ("archives", ""),
+        ("programs", "1"),
+        ("disk-images", "2"),
+    ];
+    for (language, l) in [(0, "en"), (1, "vi")] {
+        let say = |text: &str| -> slint::SharedString {
+            if language == 1 { crate::i18n::vi(text).into() } else { text.into() }
+        };
+        for (theme, t) in [(0, "dark"), (1, "light")] {
+            let rows = files.iter().enumerate().map(|(i, f)| {
+                let mut r = row(i as i32 + 1, f.1, &say(f.2));
+                r.name = f.0.into();
+                r.percent = f.3;
+                r.received_text = f.4.into();
+                r.total_text = f.5.into();
+                r.speed_text = f.6.into();
+                r.glyph = crate::state::glyph_for(f.0).into();
+                r
+            });
+            let r = rig(language, theme, rows.collect());
+            let mut links = vec![crate::CategoryNav {
+                id: "".into(),
+                label: say("All categories"),
+                badge: "6".into(),
+                glyph: "*".into(),
+                kind: 0,
+            }];
+            links.extend(nav.iter().map(|(id, badge)| crate::CategoryNav {
+                id: (*id).into(),
+                label: crate::state::category_item_label(id, language == 1).into(),
+                badge: (*badge).into(),
+                glyph: "".into(),
+                kind: 0,
+            }));
+            r.ui.set_category_nav(ModelRc::new(VecModel::from(links)));
+            r.ui.set_version_text(env!("CARGO_PKG_VERSION").into());
+            r.ui.set_status(StatusInfo {
+                active_count: 2,
+                queued_count: 1,
+                paused_count: 1,
+                completed_count: 2,
+                speed_text: "24.6 MiB/s".into(),
+                disk_text: "517.0 GiB free of 930.4 GiB".into(),
+                disk_free_text: "517.0 GiB".into(),
+                disk_note_text: say("free"),
+                disk_fraction: 0.5,
+                ..Default::default()
+            });
+            // As on Windows, where Auto is on offer.
+            crate::look::set_os_look(
+                &r.ui,
+                cino_ui::prefs::OsLook {
+                    dark: Some(theme == 0),
+                    english: Some(language == 0),
+                    accent: Some([0, 120, 212]),
+                },
+            );
+            r.window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 2.0 });
+            for (view, name) in [(0, "main"), (2, "settings")] {
+                r.ui.set_view(view);
+                let f = r.frame("landing", 2080, 1280);
+                let bytes: Vec<_> = f.px.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+                image::save_buffer(
+                    dir.join(format!("udm-{name}-{t}-{l}.png")),
+                    &bytes,
+                    2080,
+                    1280,
+                    image::ColorType::Rgb8,
+                )
+                .unwrap();
+            }
+            r.window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 1.0 });
+        }
     }
 }

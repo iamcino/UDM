@@ -10,7 +10,7 @@
 //! a keyboard alias cannot reach an action its toolbar/tray alias shows as
 //! unavailable.
 //!
-//! "Later" entries (Batch, Import, Scheduler) are permanent placeholders in
+//! "Later" entries (Batch, Import) are permanent placeholders in
 //! this unit: always disabled, no dispatch. Speed limit opens the total limit
 //! on Settings > Downloads. Nothing here
 //! touches engine order, admission or routing.
@@ -131,7 +131,7 @@ pub fn command_state(snapshots: &[TaskSnapshot], selected: &BTreeSet<u64>) -> Co
         add_url: true,
         batch: false,
         import: false,
-        scheduler: false,
+        scheduler: true,
         speed_limit: true,
         columns: true,
         categories: true,
@@ -245,11 +245,7 @@ mod tests {
         let every = selected(&snapshots.iter().map(|task| task.id).collect::<Vec<u64>>());
         for selection in [BTreeSet::new(), selected(&[1]), every] {
             let state = command_state(&snapshots, &selection);
-            for command in [
-                Command::Batch,
-                Command::Import,
-                Command::Scheduler,
-            ] {
+            for command in [Command::Batch, Command::Import] {
                 assert!(!state.enabled(command), "{command:?} must stay disabled");
             }
         }
@@ -387,6 +383,7 @@ mod tests {
                     | Command::Categories
                     | Command::ShowDetails
                     | Command::Find
+                    | Command::Scheduler
                     | Command::SpeedLimit
                     | Command::About => true,
                     _ => false,

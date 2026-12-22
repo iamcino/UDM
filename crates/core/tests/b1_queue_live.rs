@@ -812,3 +812,251 @@ fn crash_cuts_around_queue_stop() {
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// queues that wait, run by a plan and close again
+// ---------------------------------------------------------------------------
+
+use usagi::engine::queue_run::{QueuePlan, QueueView};
+use usagi::engine::schedule::{LocalTime, WeekdaySet};
+
+fn view(engine: &Engine, queue: u64) -> QueueView {
+    engine
+        .queue_views()
+        .into_iter()
+        .find(|view| view.id == queue)
+        .unwrap()
+}
+
+fn state_of(engine: &Engine, id: u64) -> TaskState {
+    engine.task(id).unwrap().state
+}
+
+fn every_day(start: &str, stop: Option<&str>) -> QueuePlan {
+    QueuePlan {
+        enabled: true,
+        days: WeekdaySet::from_days(0..7).unwrap(),
+        start: start.parse::<LocalTime>().unwrap(),
+        stop: stop.map(|text| text.parse().unwrap()),
+    }
+}
+
+/// Seconds to add to the wall clock so the plans read `time` today (UTC here:
+/// other systems than Windows run plans in UTC).
+fn skew_to(time: &str) -> i64 {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    let time: LocalTime = time.parse().unwrap();
+    i64::from(time.hour * 3600 + time.minute * 60) + 5 - now.rem_euclid(86_400)
+}
+
+#[cfg(not(windows))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_plan_starts_waiting_files_and_stops_them_at_its_end() {
+    let origin = Origin::start(3);
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let engine = engine(root, 3);
+    engine.skew_queue_clock(skew_to("22:00"));
+    let queue = engine.queue_open_new(None).unwrap();
+    assert_eq!(engine.queue_open_new(None).unwrap(), queue);
+
+    let waits = engine
+        .add(request(&origin, root, 0).start_paused(true))
+        .unwrap();
+    let mine = engine
+        .add(request(&origin, root, 1).start_paused(true))
+        .unwrap();
+    assert_eq!(engine.queue_assign(queue, &[waits, mine]).unwrap(), 2);
+    assert!(engine.queue_waiting().contains(&waits));
+    // The person pauses a queued file: the plan must leave that one alone.
+    engine.pause(mine).unwrap();
+    until("the pause took the file off the waiting list", || {
+        !engine.queue_waiting().contains(&mine)
+    })
+    .await;
+
+    engine
+        .queue_set_plan(queue, every_day("23:00", Some("06:00")))
+        .unwrap();
+    let (next, end) = view(&engine, queue).next.unwrap();
+    assert_eq!(next.1.to_string(), "23:00");
+    assert_eq!(end.unwrap().1.to_string(), "06:00");
+    assert_eq!(state_of(&engine, waits), TaskState::Paused);
+
+    engine.skew_queue_clock(skew_to("23:00"));
+    until("the plan started the waiting file", || {
+        active(state_of(&engine, waits))
+    })
+    .await;
+    let running = view(&engine, queue);
+    assert!(running.running);
+    assert_eq!(running.until.unwrap().1.to_string(), "06:00");
+    assert_eq!(state_of(&engine, mine), TaskState::Paused);
+
+    engine.skew_queue_clock(skew_to("06:00") + 86_400);
+    until("the end of the window stopped it", || {
+        state_of(&engine, waits) == TaskState::Paused
+    })
+    .await;
+    assert!(!view(&engine, queue).running);
+    until("it waits for the next night", || {
+        engine.queue_waiting().contains(&waits)
+    })
+    .await;
+    engine.shutdown();
+}
+
+#[cfg(not(windows))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_restart_inside_the_window_goes_on_and_after_it_does_not() {
+    let origin = Origin::start(1);
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let (queue, id) = {
+        let engine = engine(root, 2);
+        engine.skew_queue_clock(skew_to("22:00"));
+        let queue = engine.queue_open_new(None).unwrap();
+        let id = engine
+            .add(request(&origin, root, 0).start_paused(true))
+            .unwrap();
+        engine.queue_assign(queue, &[id]).unwrap();
+        engine
+            .queue_set_plan(queue, every_day("23:00", Some("06:00")))
+            .unwrap();
+        engine.skew_queue_clock(skew_to("23:00"));
+        until("the plan started the file", || {
+            active(state_of(&engine, id))
+        })
+        .await;
+        engine.shutdown();
+        (queue, id)
+    };
+    // Opened again hours after the end: nothing starts, the file still waits.
+    // The stored run is over, so the queue is closed.
+    let store = Store::open(&root.join("udm.redb")).unwrap();
+    let mut plan = store.load_schedules().unwrap().remove(&queue).unwrap();
+    let ran = plan.running.clone().expect("the run was recorded");
+    plan.running = Some("2020-01-01T23:00".into());
+    plan.last_started = plan.running.clone();
+    plan.start = "00:00".into();
+    plan.stop = Some("00:01".into());
+    plan.days = vec![];
+    plan.date = Some("2020-01-01".into());
+    store.save_schedule(queue, Some(&plan)).unwrap();
+    drop(store);
+    assert!(ran.ends_with("T23:00"));
+    let engine = engine(root, 2);
+    until("the old run was closed", || !view(&engine, queue).running).await;
+    assert_eq!(state_of(&engine, id), TaskState::Paused);
+    assert!(engine.queue_waiting().contains(&id));
+
+    // A window that is open right now picks the file up again.
+    engine.skew_queue_clock(skew_to("12:00"));
+    engine
+        .queue_set_plan(queue, every_day("11:00", Some("13:00")))
+        .unwrap();
+    until("an open window starts the file", || {
+        active(state_of(&engine, id))
+    })
+    .await;
+    engine.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_queue_without_an_end_closes_after_its_last_file() {
+    let origin = Origin::start(3);
+    origin.release_all();
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let engine = engine(root, 1);
+    let queue = engine.queue_open_new(None).unwrap();
+    let first = engine
+        .add(request(&origin, root, 0).start_paused(true))
+        .unwrap();
+    engine.queue_assign(queue, &[first]).unwrap();
+    // A plan without an end does not take yesterday's start for its own.
+    engine
+        .queue_set_plan(queue, every_day("00:00", None))
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    assert_eq!(state_of(&engine, first), TaskState::Paused);
+
+    engine.queue_start(queue).unwrap();
+    until("the file finished", || {
+        state_of(&engine, first) == TaskState::Completed
+    })
+    .await;
+    until("the queue closed", || !view(&engine, queue).running).await;
+
+    // Added afterwards: it waits.
+    let second = engine
+        .add(request(&origin, root, 1).start_paused(true))
+        .unwrap();
+    engine.queue_assign(queue, &[second]).unwrap();
+    assert!(engine.queue_waiting().contains(&second));
+
+    // Resumed by hand it runs now, outside the queue.
+    engine.resume(second).unwrap();
+    until("the file ran at once", || {
+        state_of(&engine, second) == TaskState::Completed
+    })
+    .await;
+    assert!(!view(&engine, queue).members.contains(&second));
+    assert!(!view(&engine, queue).running);
+    engine.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn moving_leaving_and_deleting_never_start_a_file() {
+    let origin = Origin::start(2);
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let engine = engine(root, 2);
+    let main = engine.queue_open_new(None).unwrap();
+    let night = engine.queue_open_new(Some("Night".into())).unwrap();
+    let a = engine
+        .add(request(&origin, root, 0).start_paused(true))
+        .unwrap();
+    let b = engine
+        .add(request(&origin, root, 1).start_paused(false))
+        .unwrap();
+    until("b is transferring", || active(state_of(&engine, b))).await;
+
+    engine.queue_assign(main, &[a, b]).unwrap();
+    assert!(active(state_of(&engine, b)), "a running file goes on");
+    engine.queue_assign(night, &[a, b]).unwrap();
+    assert!(view(&engine, main).members.is_empty());
+    assert_eq!(view(&engine, night).members, vec![a, b]);
+
+    engine.queue_start(night).unwrap();
+    until("the queue runs a", || active(state_of(&engine, a))).await;
+    engine.queue_stop(night).unwrap();
+    until("the stop paused both members", || {
+        [a, b]
+            .iter()
+            .all(|id| state_of(&engine, *id) == TaskState::Paused)
+    })
+    .await;
+
+    engine.queue_unassign(&[a]).unwrap();
+    assert_eq!(state_of(&engine, a), TaskState::Paused);
+    assert!(!engine.queue_waiting().contains(&a));
+
+    engine
+        .queue_set_plan(night, every_day("23:00", None))
+        .unwrap();
+    engine.queue_rename(night, "Late").unwrap();
+    assert!(engine.queue_rename(main, "Other").is_err());
+    until("nothing of the run is left in the journal", || {
+        engine.store().load_managed().unwrap().intents.is_empty()
+    })
+    .await;
+    engine.queue_delete(night, false).unwrap();
+    assert_eq!(state_of(&engine, b), TaskState::Paused);
+    assert!(engine.queue_delete(main, false).is_err());
+    assert!(engine.store().load_schedules().unwrap().is_empty());
+    engine.shutdown();
+}

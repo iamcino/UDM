@@ -61,10 +61,10 @@ export global UdmState {
     out property <length> gap: 12px;
     out property <length> pad: 16px;
     out property <color> row-selected: accent-soft;
-    // Filter / editable fills: under HC never keep the dark-mode #0d121b
+    // Filter / editable fills: under HC never keep the dark-mode
     // well (Desert cream + dark ink was unreadable, Shen r4).
     out property <color> input-bg: Theme.high-contrast ? Theme.window-bg
-        : Theme.dark ? #0d121b : Theme.group-alt;
+        : Theme.dark ? #1b1b1b : Theme.group-alt;
     // UI 2027 derived presentation tokens. No additional saved appearance input.
     out property <color> border-strong: Theme.high-contrast ? Theme.separator
         : Theme.dark ? #ffffff29 : #00000029;
@@ -87,13 +87,6 @@ export global UdmState {
     // Focus rings and the active-nav mark: the raw accent is 2.1 to 2.7:1 on
     // dark surfaces, accent-hi is 4.9:1 or better on every one of them.
     out property <color> accent-ring: Theme.high-contrast ? Theme.focus-ring : accent-hi;
-    // Groove behind accent fills. Dark enough that all five accents clear
-    // 3:1 against it (purple, the darkest, is the one that sets it).
-    out property <color> progress-track: Theme.high-contrast ? Theme.control-off
-        : Theme.dark ? #050506 : Theme.control-off;
-    out property <color> flow-end: Theme.accent;
-    out property <color> success-end: Theme.high-contrast ? Theme.success
-        : Theme.dark ? #71edbb : ok.mix(#22d3ee, 0.35);
     out property <color> activity: accent-hi;
     out property <color> nav-hover-wash: Theme.accent.with-alpha(Theme.dark ? 0.061 : 0.068);
     out property <color> nav-selected-hover: Theme.accent.with-alpha(Theme.dark ? 0.23 : 0.18);

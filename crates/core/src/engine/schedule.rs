@@ -72,6 +72,21 @@ impl fmt::Debug for Naive {
 }
 
 impl Naive {
+    /// The wall time shown at `utc` by a clock `offset` seconds east of UTC.
+    pub fn at_offset(utc: Utc, offset: i32) -> Self {
+        Self::from_secs(utc + i64::from(offset))
+    }
+
+    /// The next moment, today or tomorrow, when the clock reads `time`.
+    pub fn next_at(self, time: LocalTime) -> Self {
+        let today = Naive(self.0, time);
+        if today > self {
+            today
+        } else {
+            Naive(self.0.plus_days(1), time)
+        }
+    }
+
     fn secs(self) -> i64 {
         self.0.days() * SECS_PER_DAY + self.1.secs()
     }
@@ -170,6 +185,10 @@ impl WeekdaySet {
     pub fn is_empty(self) -> bool {
         self.0 == 0
     }
+
+    pub fn days(self) -> impl Iterator<Item = u32> {
+        (0..7).filter(move |day| self.contains(*day))
+    }
 }
 
 /// How a wall-clock time maps onto the UTC timeline in a particular zone.
@@ -211,6 +230,121 @@ impl Zone for FixedZone {
 
     fn resolve(&self, local: Naive) -> Resolution {
         Resolution::Unique(local.secs() - self.offset as i64)
+    }
+}
+
+impl fmt::Display for LocalDate {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self, f)
+    }
+}
+
+impl fmt::Display for LocalTime {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self, f)
+    }
+}
+
+impl fmt::Display for Naive {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self, f)
+    }
+}
+
+/// `text` split at `mark` into plain decimal numbers.
+fn numbers<const N: usize>(text: &str, mark: char) -> Option<[u32; N]> {
+    let mut parts = text.split(mark);
+    let mut out = [0u32; N];
+    for slot in &mut out {
+        let part = parts.next()?;
+        if part.is_empty() || part.len() > 4 || !part.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        *slot = part.parse().ok()?;
+    }
+    parts.next().is_none().then_some(out)
+}
+
+/// `HH:MM`, 24 hours. `7:5` is accepted as `07:05`.
+impl std::str::FromStr for LocalTime {
+    type Err = ScheduleError;
+
+    fn from_str(text: &str) -> Result<Self, ScheduleError> {
+        let [hour, minute] = numbers(text.trim(), ':').ok_or(ScheduleError::NotATime)?;
+        Self::new(hour, minute)
+    }
+}
+
+/// `YYYY-MM-DD`.
+impl std::str::FromStr for LocalDate {
+    type Err = ScheduleError;
+
+    fn from_str(text: &str) -> Result<Self, ScheduleError> {
+        let [year, month, day] = numbers(text, '-').ok_or(ScheduleError::NotATime)?;
+        Self::new(year as i32, month, day)
+    }
+}
+
+/// `YYYY-MM-DDTHH:MM`.
+impl std::str::FromStr for Naive {
+    type Err = ScheduleError;
+
+    fn from_str(text: &str) -> Result<Self, ScheduleError> {
+        let (date, time) = text.split_once('T').ok_or(ScheduleError::NotATime)?;
+        Ok(Self(date.parse()?, time.parse()?))
+    }
+}
+
+/// The computer's own zone, asked live. A schedule follows the clock the
+/// person sees, so it must not freeze the zone it was saved in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SystemZone;
+
+impl Zone for SystemZone {
+    fn offset_at(&self, utc: Utc) -> i32 {
+        crate::util::local_offset_secs(utc) as i32
+    }
+
+    fn resolve(&self, local: Naive) -> Resolution {
+        resolve_by_offsets(local, |utc| self.offset_at(utc))
+    }
+}
+
+/// Map a wall time using only "what is the offset at this instant". The
+/// offsets in force a day either side are the only ones that can apply.
+fn resolve_by_offsets(local: Naive, offset_at: impl Fn(Utc) -> i32) -> Resolution {
+    let wall = local.secs();
+    let before = offset_at(wall - SECS_PER_DAY);
+    let after = offset_at(wall + SECS_PER_DAY);
+    let mut hits: Vec<Utc> = [before, after]
+        .into_iter()
+        .map(|offset| (wall - i64::from(offset), offset))
+        .filter(|(utc, offset)| offset_at(*utc) == *offset)
+        .map(|(utc, _)| utc)
+        .collect();
+    hits.sort_unstable();
+    hits.dedup();
+    match hits.as_slice() {
+        [utc] => Resolution::Unique(*utc),
+        [earlier, .., later] => Resolution::Ambiguous {
+            earlier: *earlier,
+            later: *later,
+        },
+        [] => {
+            // The clock jumped over this time. Find the jump between the two
+            // candidate instants, which is less than a day wide.
+            let mut low = wall - i64::from(before.max(after));
+            let mut high = wall - i64::from(before.min(after));
+            while high - low > 1 {
+                let middle = low + (high - low) / 2;
+                if offset_at(middle) == before {
+                    low = middle;
+                } else {
+                    high = middle;
+                }
+            }
+            Resolution::Gap { resumes_at: high }
+        }
     }
 }
 
@@ -525,12 +659,21 @@ impl Policy {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ScheduleError {
-    InvalidDate { year: i32, month: u32, day: u32 },
-    InvalidTime { hour: u32, minute: u32 },
+    InvalidDate {
+        year: i32,
+        month: u32,
+        day: u32,
+    },
+    InvalidTime {
+        hour: u32,
+        minute: u32,
+    },
     InvalidWeekday(u32),
     EmptyWeekdaySet,
     StopWithoutStart,
     ZeroLengthWindow,
+    /// Text that does not read as a time or a date.
+    NotATime,
 }
 
 impl fmt::Display for ScheduleError {
@@ -545,6 +688,7 @@ impl fmt::Display for ScheduleError {
             Self::InvalidWeekday(d) => write!(f, "invalid weekday {d} (expected 0..6)"),
             Self::EmptyWeekdaySet => write!(f, "a weekly schedule needs at least one weekday"),
             Self::StopWithoutStart => write!(f, "a stop time needs a start rule"),
+            Self::NotATime => write!(f, "not a time; write it like 23:00"),
             Self::ZeroLengthWindow => write!(f, "start and stop times are identical"),
         }
     }
@@ -745,6 +889,48 @@ mod tests {
 
     fn utc(y: i32, m: u32, d: u32, h: u32, min: u32) -> Utc {
         naive(y, m, d, h, min).secs()
+    }
+
+    #[test]
+    fn times_and_dates_read_back_what_they_print() {
+        let start = naive(2026, 12, 22, 23, 5);
+        assert_eq!(start.to_string(), "2026-12-22T23:05");
+        assert_eq!(start.to_string().parse(), Ok(start));
+        assert_eq!(" 7:5 ".parse(), LocalTime::new(7, 5));
+        for bad in ["", "23", "24:00", "7:60", "+1:00", "7:00:00", "７:00"] {
+            assert!(bad.parse::<LocalTime>().is_err(), "{bad}");
+        }
+        assert_eq!(start.next_at(start.1).0, start.0.plus_days(1));
+        assert_eq!(start.next_at(LocalTime::new(23, 6).unwrap()).0, start.0);
+    }
+
+    #[test]
+    fn a_live_zone_maps_the_repeated_and_the_skipped_hour() {
+        // +1 until 2026-03-29 01:00 UTC, +2 until 2026-10-25 01:00 UTC.
+        let spring = utc(2026, 3, 29, 1, 0);
+        let autumn = utc(2026, 10, 25, 1, 0);
+        let offset = |t: Utc| {
+            if t >= spring && t < autumn {
+                7200
+            } else {
+                3600
+            }
+        };
+        assert_eq!(
+            resolve_by_offsets(naive(2026, 6, 1, 23, 0), offset),
+            Resolution::Unique(utc(2026, 6, 1, 21, 0))
+        );
+        assert_eq!(
+            resolve_by_offsets(naive(2026, 3, 29, 2, 30), offset),
+            Resolution::Gap { resumes_at: spring }
+        );
+        assert_eq!(
+            resolve_by_offsets(naive(2026, 10, 25, 2, 30), offset),
+            Resolution::Ambiguous {
+                earlier: utc(2026, 10, 25, 0, 30),
+                later: utc(2026, 10, 25, 1, 30)
+            }
+        );
     }
 
     /// A zone with explicit transitions, so DST shapes are data, not guesses.

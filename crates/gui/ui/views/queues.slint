@@ -1,0 +1,431 @@
+// "Queues" page of the main window: files that wait, when they run, and the
+// order they run in. One queue is enough for most people, so the tabs only
+// appear once there is a second one.
+
+import { Theme, ComboBox, TextField, Switch, Segmented, PageHeader, EmptyState, IconData, Icon, DialogFrame, DialogHeader, DialogBody, DialogFooter } from "@cino-ui";
+import { I18n } from "../i18n.slint";
+import { Glyphs } from "../glyphs.slint";
+import { UdmState } from "../state.slint";
+import { ActionButton, Chip, CinoScrollView, SquircleButton } from "../widgets.slint";
+import { SetCard, SetRow } from "settings.slint";
+import { QueuePage, QueueFile } from "../queue_state.slint";
+
+// A time of day typed as 23:00. Saved when the field is left or on Enter, so
+// a half-typed time is never taken for a plan.
+component TimeField inherits Rectangle {
+    in property <string> label;
+    in-out property <string> value;
+    callback committed();
+    width: 84px * (Theme.fs-body / 14px);
+    height: field.height;
+    field := TextField {
+        width: 100%;
+        label: root.label;
+        placeholder: "23:00";
+        text <=> root.value;
+        accepted(text) => { root.committed(); }
+        changed has-focus => {
+            if (!self.has-focus) { root.committed(); }
+        }
+    }
+}
+
+component FileRow inherits Rectangle {
+    in property <QueueFile> file;
+    in property <int> number;
+    height: 48px + 2 * Theme.line-grow;
+    if !root.file.last: Rectangle {
+        x: 16px;
+        y: parent.height - 1px;
+        width: parent.width - 16px;
+        height: 1px;
+        background: Theme.separator;
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 10px;
+        spacing: 10px;
+        Text {
+            width: 24px * UdmState.text-scale;
+            text: root.number;
+            color: Theme.label2;
+            font-size: 12px * UdmState.text-scale;
+            font-family: UdmState.numeric-family;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                width: 18px;
+                height: 18px;
+                icon: root.file.state == "active" ? Glyphs.active
+                    : root.file.state == "failed" ? Glyphs.failed
+                    : root.file.state == "paused" ? Glyphs.paused
+                    : Glyphs.queued;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.file.name;
+                color: Theme.label;
+                font-size: 12.5px * UdmState.text-scale;
+                overflow: elide;
+            }
+            Text {
+                text: root.file.detail;
+                color: root.file.state == "failed" ? UdmState.err : Theme.label2;
+                font-size: 11px * UdmState.text-scale;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 2px;
+                SquircleButton {
+                    extent: 30px;
+                    icon: Glyphs.chevron-up;
+                    hue: Theme.label2;
+                    tip: I18n.tr("Move up");
+                    is-enabled: !root.file.first;
+                    clicked => { QueuePage.move(root.file.id, -1); }
+                }
+                SquircleButton {
+                    extent: 30px;
+                    icon: Glyphs.chevron-down;
+                    hue: Theme.label2;
+                    tip: I18n.tr("Move down");
+                    is-enabled: !root.file.last;
+                    clicked => { QueuePage.move(root.file.id, 1); }
+                }
+                SquircleButton {
+                    extent: 30px;
+                    icon: Glyphs.close;
+                    hue: Theme.label2;
+                    tip: I18n.tr("Remove from queue");
+                    clicked => { QueuePage.leave(root.file.id); }
+                }
+            }
+        }
+    }
+}
+
+component CardTitle inherits Text {
+    color: Theme.label2;
+    font-size: 12px * UdmState.text-scale;
+    font-weight: 600;
+}
+
+export component QueuesView inherits Rectangle {
+    property <length> form-w: max(0px, min(root.width - 56px, 760px));
+    property <bool> has-queue: QueuePage.current != 0;
+
+    changed visible => { QueuePage.delete-armed = false; }
+
+    CinoScrollView {
+        width: 100%;
+        height: 100%;
+        HorizontalLayout {
+            alignment: center;
+            padding-left: 28px;
+            padding-right: 28px;
+            VerticalLayout {
+                width: root.form-w;
+                padding-top: 22px;
+                padding-bottom: 28px;
+                spacing: 16px;
+                alignment: start;
+
+                PageHeader {
+                    inset: false;
+                    title: I18n.tr("Queues");
+                    description: I18n.tr("Files here wait and download one after another, when you start them or at the time you set.");
+                    if root.has-queue: ActionButton {
+                        horizontal-stretch: 0;
+                        icon: Glyphs.add;
+                        label: I18n.tr("New queue");
+                        secondary: true;
+                        clicked => {
+                            QueuePage.naming-text = "";
+                            QueuePage.naming-error = "";
+                            QueuePage.naming = 1;
+                        }
+                    }
+                }
+
+                if !root.has-queue: SetCard {
+                    EmptyState {
+                        icon: Glyphs.schedule;
+                        title: I18n.tr("Download tonight, not now");
+                        body: I18n.tr("Put large files in a queue and let UDM download them while you sleep. Downloads outside the queue work as before.");
+                        action: I18n.tr("Set up a queue");
+                        activated => { QueuePage.set-up(); }
+                    }
+                }
+
+                if root.has-queue && QueuePage.tabs.length > 1: HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    for tab in QueuePage.tabs: Chip {
+                        label: tab.count > 0 ? tab.name + " (" + tab.count + ")" : tab.name;
+                        icon: tab.running ? Glyphs.active : Glyphs.queued;
+                        selected: tab.id == QueuePage.current;
+                        clicked => { QueuePage.select(tab.id); }
+                    }
+                }
+
+                // What it is doing now, and the one button that changes it.
+                if root.has-queue: SetCard {
+                    SetRow {
+                        glyph: QueuePage.running ? Glyphs.active : Glyphs.queued;
+                        title: QueuePage.headline;
+                        note: QueuePage.next-text;
+                        last: !QueuePage.delete-armed;
+                        if !QueuePage.main: SquircleButton {
+                            extent: 32px;
+                            icon: Glyphs.edit;
+                            hue: Theme.label2;
+                            tip: I18n.tr("Rename queue");
+                            clicked => {
+                                QueuePage.naming-text = QueuePage.name;
+                                QueuePage.naming-error = "";
+                                QueuePage.naming = 2;
+                            }
+                        }
+                        if !QueuePage.main: SquircleButton {
+                            extent: 32px;
+                            icon: Glyphs.trash;
+                            hue: UdmState.err;
+                            tip: I18n.tr("Delete queue");
+                            clicked => { QueuePage.delete-armed = !QueuePage.delete-armed; }
+                        }
+                        ActionButton {
+                            horizontal-stretch: 0;
+                            icon: QueuePage.running ? Glyphs.stop : Glyphs.play;
+                            label: QueuePage.running ? I18n.tr("Stop queue") : I18n.tr("Start now");
+                            primary: !QueuePage.running;
+                            secondary: QueuePage.running;
+                            is-enabled: QueuePage.running || QueuePage.files.length > 0;
+                            clicked => {
+                                if (QueuePage.running) {
+                                    QueuePage.stop-now();
+                                } else {
+                                    QueuePage.start-now();
+                                }
+                            }
+                        }
+                    }
+                    if QueuePage.delete-armed: SetRow {
+                        has-glyph: false;
+                        indent: true;
+                        last: true;
+                        title: I18n.tr("Delete this queue?");
+                        note: I18n.tr("Its files stay in the download list, paused.");
+                        ActionButton {
+                            horizontal-stretch: 0;
+                            label: I18n.tr("Cancel");
+                            secondary: true;
+                            clicked => { QueuePage.delete-armed = false; }
+                        }
+                        ActionButton {
+                            horizontal-stretch: 0;
+                            label: I18n.tr("Delete queue");
+                            primary: true;
+                            clicked => { QueuePage.delete(); }
+                        }
+                    }
+                }
+
+                if root.has-queue: VerticalLayout {
+                    spacing: 8px;
+                    CardTitle { text: I18n.tr("Schedule"); }
+                    SetCard {
+                        SetRow {
+                            glyph: Glyphs.schedule;
+                            title: I18n.tr("Start by itself");
+                            note: I18n.tr("UDM must be open and the computer awake. If UDM opens late, the queue starts then.");
+                            last: !QueuePage.plan-on;
+                            Switch {
+                                accessible-label: I18n.tr("Start by itself");
+                                checked <=> QueuePage.plan-on;
+                                toggled => { QueuePage.plan-edited(); }
+                            }
+                        }
+                        if QueuePage.plan-on: SetRow {
+                            has-glyph: false;
+                            indent: true;
+                            title: I18n.tr("Start at");
+                            note: QueuePage.plan-error;
+                            note-color: UdmState.err;
+                            TimeField {
+                                label: I18n.tr("Start at");
+                                value <=> QueuePage.start-time;
+                                committed => { QueuePage.plan-edited(); }
+                            }
+                        }
+                        if QueuePage.plan-on: SetRow {
+                            has-glyph: false;
+                            indent: true;
+                            title: I18n.tr("Stop at");
+                            note: QueuePage.stop-on
+                                ? I18n.tr("Unfinished files continue at the next start.")
+                                : I18n.tr("Off: runs until every file is done.");
+                            if QueuePage.stop-on: TimeField {
+                                label: I18n.tr("Stop at");
+                                value <=> QueuePage.stop-time;
+                                committed => { QueuePage.plan-edited(); }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Switch {
+                                    accessible-label: I18n.tr("Stop at");
+                                    checked <=> QueuePage.stop-on;
+                                    toggled => { QueuePage.plan-edited(); }
+                                }
+                            }
+                        }
+                        if QueuePage.plan-on: SetRow {
+                            has-glyph: false;
+                            indent: true;
+                            title: I18n.tr("Repeat");
+                            last: QueuePage.repeat != 2;
+                            Segmented {
+                                width: 300px * (Theme.fs-body / 14px);
+                                accessible-label: I18n.tr("Repeat");
+                                options: [I18n.tr("Once"), I18n.tr("Every day"), I18n.tr("Chosen days")];
+                                current <=> QueuePage.repeat;
+                                selected(i) => { QueuePage.plan-edited(); }
+                            }
+                        }
+                        if QueuePage.plan-on && QueuePage.repeat == 2: SetRow {
+                            has-glyph: false;
+                            indent: true;
+                            title: I18n.tr("Days");
+                            last: true;
+                            for day[i] in [I18n.tr("Mon"), I18n.tr("Tue"), I18n.tr("Wed"), I18n.tr("Thu"), I18n.tr("Fri"), I18n.tr("Sat"), I18n.tr("Sun")]: Chip {
+                                label: day;
+                                selected: QueuePage.days[i];
+                                clicked => { QueuePage.day-clicked(i); }
+                            }
+                        }
+                    }
+                }
+
+                if root.has-queue: VerticalLayout {
+                    spacing: 8px;
+                    CardTitle {
+                        text: QueuePage.files.length > 0
+                            ? I18n.tr("Files") + " (" + QueuePage.files.length + ")" : I18n.tr("Files");
+                    }
+                    SetCard {
+                        SetRow {
+                            glyph: Glyphs.connections;
+                            title: I18n.tr("Files at once");
+                            note: I18n.tr("Auto follows Settings > Downloads.");
+                            last: QueuePage.files.length == 0;
+                            ComboBox {
+                                width: 110px * (Theme.fs-body / 14px);
+                                label: I18n.tr("Files at once");
+                                model: [I18n.tr("Auto"), "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
+                                current-index <=> QueuePage.at-once;
+                                selected => { QueuePage.at-once-edited(); }
+                            }
+                        }
+                        for file[i] in QueuePage.files: FileRow {
+                            file: file;
+                            number: i + 1;
+                        }
+                    }
+                    if QueuePage.files.length == 0: Text {
+                        text: I18n.tr("Right-click a download and choose Add to queue, or choose When the queue runs on the Add page.");
+                        color: Theme.label2;
+                        font-size: 12px * UdmState.text-scale;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Name a new queue or rename one. Same scrim and frame as the link dialog.
+export component QueueNameDialog inherits Rectangle {
+    callback closed();
+    property <bool> open: QueuePage.naming != 0;
+    visible: root.open;
+    background: Theme.scrim;
+
+    TouchArea { }
+
+    function dismiss() {
+        QueuePage.naming = 0;
+        root.closed();
+    }
+
+    FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.dismiss();
+                return EventResult.accept;
+            }
+            if (event.text == Key.Return) {
+                QueuePage.name-accepted();
+                return EventResult.accept;
+            }
+            reject
+        }
+
+        DialogFrame {
+            x: max(24px, (root.width - self.width) / 2);
+            y: max(24px, (root.height - self.height) / 2);
+            content-width: min(420px, root.width - 48px);
+            DialogHeader {
+                title: QueuePage.naming == 2 ? I18n.tr("Rename queue") : I18n.tr("New queue");
+            }
+            DialogBody {
+                VerticalLayout {
+                    spacing: 12px;
+                    name-field := TextField {
+                        text <=> QueuePage.naming-text;
+                        label: I18n.tr("Queue name");
+                        placeholder: I18n.tr("For example: Movies");
+                        accepted(value) => { QueuePage.name-accepted(); }
+                    }
+                    if QueuePage.naming-error != "": Text {
+                        text: QueuePage.naming-error;
+                        color: UdmState.err;
+                        font-size: 12px * UdmState.text-scale;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            DialogFooter {
+                ActionButton { label: I18n.tr("Cancel"); clicked => { root.dismiss(); } }
+                ActionButton {
+                    label: QueuePage.naming == 2 ? I18n.tr("Rename") : I18n.tr("Create");
+                    primary: true;
+                    is-enabled: QueuePage.naming-text != "";
+                    clicked => { QueuePage.name-accepted(); }
+                }
+            }
+        }
+    }
+
+    changed open => {
+        if (root.open) { focus-grab.running = true; } else { root.closed(); }
+    }
+    focus-grab := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (root.open) { name-field.focus-input(); }
+        }
+    }
+}

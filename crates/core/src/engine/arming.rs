@@ -9,13 +9,13 @@
 //! due is different: it is still owed, and it fires once from the persisted
 //! ledger.
 //!
-//! There is no schedule table in schema 5. This module does not add one and
-//! does not move `SCHEMA_VERSION`.
+//! [`super::queue_run`] is the caller for queues: it owns the stored rows and
+//! hands every decision to the managed queue it belongs to.
 
 use super::retry::{FailureClass, RetryDecision, RetryLedger, RetryScheduler};
 use super::schedule::{
     local_minute, next_local_minute_boundary, Decision, FixedZone, Ledger, LocalMinute, Policy,
-    ScheduleError, Scheduler, Utc, WindowsZoneRule, Zone,
+    ScheduleError, Scheduler, SystemZone, Utc, Window, WindowsZoneRule, Zone,
 };
 
 /// The zone captured with a policy. A Windows rule resolves DST. The fixed
@@ -24,6 +24,8 @@ use super::schedule::{
 pub enum ZoneStamp {
     Fixed(FixedZone),
     Windows(WindowsZoneRule),
+    /// Not a stamp but the computer's current zone, asked at every reading.
+    System(SystemZone),
 }
 
 impl Zone for ZoneStamp {
@@ -31,6 +33,7 @@ impl Zone for ZoneStamp {
         match self {
             Self::Fixed(zone) => zone.offset_at(utc),
             Self::Windows(zone) => zone.offset_at(utc),
+            Self::System(zone) => zone.offset_at(utc),
         }
     }
 
@@ -38,6 +41,7 @@ impl Zone for ZoneStamp {
         match self {
             Self::Fixed(zone) => zone.resolve(local),
             Self::Windows(zone) => zone.resolve(local),
+            Self::System(zone) => zone.resolve(local),
         }
     }
 }
@@ -138,6 +142,71 @@ impl ScheduleArm {
             self.ledger.running = None;
             self.ledger.last_fired = Some(key);
         }
+    }
+}
+
+impl ScheduleArm {
+    pub fn policy(&self) -> &Policy {
+        self.scheduler.policy()
+    }
+
+    pub fn next_window(&self, now: Utc) -> Option<Window> {
+        self.scheduler.next_window(&self.zone, now)
+    }
+
+    /// The window that is running, when it has an end.
+    pub fn running_until(&self, now: Utc) -> Option<Utc> {
+        self.ledger.running?;
+        self.scheduler.active_window(&self.zone, now)?.end
+    }
+
+    /// The person edited the plan at `now`. What already ran stays known, so
+    /// an edit never starts the same occurrence twice.
+    ///
+    /// A plan with no end has a window that never closes, so its last start,
+    /// perhaps yesterday's, would look current. The person asked for the next
+    /// one: that old start counts as done. Turning the plan off leaves a run
+    /// in progress alone.
+    pub fn edit(&mut self, policy: Policy, now: Utc) -> Result<(), ScheduleError> {
+        self.scheduler.edit(policy)?;
+        self.last_minute = None;
+        if self.scheduler.policy().rule == super::schedule::Rule::Disabled {
+            self.ledger.running = None;
+        } else if let Some(window) = self.scheduler.active_window(&self.zone, now) {
+            if window.end.is_none() {
+                self.ledger.last_fired = Some(window.key);
+            }
+        }
+        Ok(())
+    }
+
+    /// The person started the queue by hand. Inside a window that ends, the
+    /// run still stops at that end.
+    pub fn user_start(&mut self, now: Utc) {
+        if let Some(window) = self.scheduler.active_window(&self.zone, now) {
+            if window.end.is_some() {
+                self.ledger.running = Some(window.key);
+                self.ledger.last_fired = Some(window.key);
+            }
+        }
+    }
+
+    /// UDM was closed while this run was going. Returns whether the run is
+    /// still due at `now`; if not, it is over and the queue must close.
+    pub fn resume_after_restart(&mut self, now: Utc) -> bool {
+        let Some(key) = self.ledger.running else {
+            return true;
+        };
+        let due = self
+            .scheduler
+            .active_window(&self.zone, now)
+            .is_some_and(|window| window.key == key);
+        if due {
+            self.ledger = Ledger::default();
+        } else {
+            self.ledger.running = None;
+        }
+        due
     }
 }
 

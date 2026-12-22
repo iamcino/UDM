@@ -338,14 +338,15 @@ pub fn sync_kit_theme(src: &crate::Theme<'_>, dst: &crate::Theme<'_>) {
 
 /// A secondary window (browser download, quick add, drop target, batch)
 /// sets family, dark, accent and frosted from the main window's indexes in
-/// its own apply-appearance; this adds the rest of the main kit theme
-/// (glass style, opacity, icon style, reduced transparency, contrast, text
+/// its own apply-appearance; this adds the rest of the main kit theme (the
+/// accent again, as one on Auto has no index, glass style, opacity, icon style, reduced transparency, contrast, text
 /// size), or a Crystal 5% main window opens a Regular 45% dialog. It leaves
-/// the four index-driven inputs to the dialog. Cheap: Slint ignores a set
+/// the other index-driven inputs to the dialog. Cheap: Slint ignores a set
 /// to the value a property already has.
 pub fn follow_main_theme(main: &crate::AppWindow, dst: &crate::Theme<'_>) {
     use slint::ComponentHandle as _;
     let src = main.global::<crate::Theme>();
+    dst.set_accent(src.get_accent());
     dst.set_glass_style(src.get_glass_style());
     dst.set_glass_opacity(src.get_glass_opacity());
     dst.set_glass_icon_style(src.get_glass_icon_style());

@@ -281,7 +281,7 @@ export component BatchWindow inherits Window {
                         Stepper { text <=> root.from-text; placeholder: "1"; description: I18n.tr("From"); }
                         Text { text: I18n.tr("to"); color: Theme.label; font-size: 12.5px * UdmState.text-scale; vertical-alignment: center; }
                         Stepper { text <=> root.to-text; placeholder: "10"; description: I18n.tr("to"); }
-                        Rectangle { horizontal-stretch: 1; }
+                        Rectangle { horizontal-stretch: 1; preferred-width: 0px; }
                         Text { text: I18n.tr("Digits"); color: Theme.label; font-size: 12.5px * UdmState.text-scale; vertical-alignment: center; }
                         Stepper { text <=> root.width-text; placeholder: "0"; description: I18n.tr("Digits"); }
                         Text { width: 108px; text: root.pad-sample; color: Theme.label2; font-size: 12.5px * UdmState.text-scale; vertical-alignment: center; overflow: elide; }
@@ -319,7 +319,7 @@ export component BatchWindow inherits Window {
                                         }
                                     }
                                 }
-                                Rectangle { horizontal-stretch: 1; }
+                                Rectangle { horizontal-stretch: 1; preferred-width: 0px; }
                             }
                             if root.error-text != "": Text {
                                 vertical-stretch: 0;
@@ -469,7 +469,7 @@ export component BatchWindow inherits Window {
                             secondary: true;
                             clicked => { root.retry(); }
                         }
-                        Rectangle { horizontal-stretch: 1; }
+                        Rectangle { horizontal-stretch: 1; preferred-width: 0px; }
                         ActionButton {
                             horizontal-stretch: 0;
                             label: I18n.tr("Cancel");

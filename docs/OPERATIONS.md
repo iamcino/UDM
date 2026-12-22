@@ -45,6 +45,7 @@ opened from the main window. Use **Quit** to stop the app and release its
 database lock. There is no native tray menu.
 
 Settings offers Dark/Light/Auto, English/Vietnamese and accent colours.
+Language and accent also offer Auto on Windows: the ones Windows uses.
 Auto follows the Windows app theme. Close to tray is on by default;
 minimize to tray, start minimized and start with Windows default off.
 Settings → Browser integration registers the browsers: each row has a
@@ -273,11 +274,11 @@ sockets; absence of telemetry does not mean there can never be an idle UDP
 endpoint. See [Privacy](PRIVACY.md).
 
 Named queues are available from `UDM-cli queue` (create, list, add, start,
-stop, reorder). The first create enables them and creates Main. The window
-has no queue screen, and the scheduler and speed-limit commands stay
-disabled. A stored byte budget can limit transfer speed, but 0.5.0 does not
-offer a control that writes one, and with none stored the transfer path is
-unchanged. Queue schedules are not saved and are not run. There is no
+stop, reorder). The first create enables them and creates Main. The Queues
+page of the window shows the same queues and also gives each one a schedule
+(days, start time, optional stop time). A schedule runs only while UDM is
+running, in the window or in the tray. The speed limit is in Settings and in
+the menu; with none set the transfer path is unchanged. There is no
 torrent support. A link to an HLS or DASH playlist (`.m3u8`, `.mpd`) is saved
 as one file; live and copy-protected streams are refused with the reason.
 Updates install only through the explicit Apply action or by replacing the

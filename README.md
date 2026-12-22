@@ -67,8 +67,9 @@ Cài tiện ích từ cửa hàng chính thức của trình duyệt. Nạp th�
 
 Mở **Settings** (thanh bên trái hoặc biểu tượng bánh răng trong popup khay) để điều chỉnh:
 
-- **Appearance**: chọn chế độ **Dark** / Light, bật **Follow Windows** để tự theo giao diện Windows, chọn màu nhấn và ngôn ngữ (tiếng Việt / English). Áp dụng ngay lập tức.
+- **Appearance**: chọn chế độ **Dark** / Light, chọn màu nhấn và ngôn ngữ (tiếng Việt / English). Cả ba đều có lựa chọn **Auto** (**Tự động**). Áp dụng ngay lập tức.
 - **WINDOW**: **Close window to the tray**, **Minimize window to the tray**, **Start minimized in the tray**, **Start with Windows** (chỉ ghi một khóa trong `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), và **Open file when a download completes**.
+- **Queues** (trang riêng ở thanh bên): tạo hàng đợi, xếp thứ tự và đặt lịch chạy theo ngày, giờ bắt đầu và giờ dừng. Lịch chỉ chạy khi UDM đang mở hoặc đang ở khay.
 - **QUEUE**: **Parallel tasks** (số lượt tải chạy đồng thời) và **Connections per task** (số luồng mỗi lượt tải).
 - **DESTINATION** & **CATEGORIES**: thư mục tải mặc định và tùy chọn **Sort downloads into category subfolders** cùng trình chỉnh sửa quy tắc đuôi tệp.
 - **TRANSPORT**: chính sách **Auto - use Alt-Svc advertisements**, **Prefer HTTP/3**, **HTTP/3 only**, **Never HTTP/3**, bật/tắt **Enable QUIC / HTTP3** và **Use the system proxy for HTTP/1.1-2**.

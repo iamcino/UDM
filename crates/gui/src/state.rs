@@ -181,6 +181,7 @@ pub struct Gui {
     /// The filter band is a conditional element, so it does not exist yet at
     /// command time; the next poll re-issues the focus token once it does.
     filter_focus_pending: Cell<bool>,
+    pub(crate) queue_page: RefCell<crate::queue_page::Shown>,
     /// Browser integration (items 1-3): the data root the browser
     /// rows read (registry keys, journal, manifests); the browsers
     /// the startup repair could not repoint (their rows show the
@@ -358,7 +359,9 @@ pub fn setup(
         engine: engine.clone(),
         tasks: tasks.clone(),
         selection: RefCell::new(crate::selection::SelectionState::default()),
-        tray: RefCell::new(crate::tray::Tray::new(engine.settings().language == "vi")),
+        tray: RefCell::new(crate::tray::Tray::new(crate::look::speaks_vietnamese(
+            &engine.settings(),
+        ))),
         toaster: RefCell::new(Box::new(crate::toast::SystemToaster::new(
             engine.paths().root.clone(),
         ))),
@@ -392,6 +395,7 @@ pub fn setup(
         manual_detail: RefCell::new(crate::detail_manual::ManualSession::default()),
         quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
         filter_focus_pending: Cell::new(false),
+        queue_page: RefCell::default(),
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
         browser_refresh_at: RefCell::new(Instant::now()),
@@ -672,6 +676,7 @@ pub fn setup(
     // A1 menu bar. Ids resolve through the same table that paints enablement;
     // an unknown id is dropped, never guessed at.
     let g = gui.clone();
+    crate::queue_page::wire(ui, &g);
     ui.on_menu_command(move |id| {
         if let Some(command) = Command::from_id(id.as_str()) {
             invoke_command(&g, command);
@@ -1203,7 +1208,20 @@ fn bulk_act(g: &Rc<Gui>, pause: bool) {
 /// Tray "Pause all" / "Resume all": same eligibility rules as the bulk
 /// actions, applied to every task in the current snapshot.
 fn all_act(g: &Rc<Gui>, pause: bool) {
-    let ids: Vec<u64> = g.engine.snapshot().iter().map(|s| s.id).collect();
+    // A file that waits in a queue has its own start; resuming it here would
+    // take it out of the queue and run it now.
+    let waiting = if pause {
+        Default::default()
+    } else {
+        g.engine.queue_waiting()
+    };
+    let ids: Vec<u64> = g
+        .engine
+        .snapshot()
+        .iter()
+        .map(|s| s.id)
+        .filter(|id| !waiting.contains(id))
+        .collect();
     let (handled, skipped) = pause_resume_ids(g, &ids, pause);
     if handled + skipped > 0 {
         toast(
@@ -2143,7 +2161,7 @@ fn act_verb(g: &Rc<Gui>, id: u64, verb: TaskVerb) {
     refresh(g);
 }
 
-fn toast(g: &Rc<Gui>, message: String, is_error: bool) {
+pub(crate) fn toast(g: &Rc<Gui>, message: String, is_error: bool) {
     let Some(ui) = g.ui.upgrade() else { return };
     ui.set_toast(ui.invoke_translate(message.into()));
     ui.set_toast_error(is_error);
@@ -2683,7 +2701,7 @@ fn task_display_name(g: &Rc<Gui>, id: u64) -> String {
         .unwrap_or_else(|| format!("#{id}"))
 }
 
-fn refresh(g: &Rc<Gui>) {
+pub(crate) fn refresh(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     // Slint 1.6 does not clamp ScrollView state when its viewport grows.
     // Reuse the existing refresh (no extra timer), writing only invalid offsets.
@@ -2722,7 +2740,7 @@ fn refresh(g: &Rc<Gui>) {
         }
     }
     if g.engine.settings().notify_on_finish && (!finished.is_empty() || !failed.is_empty()) {
-        let vi = g.engine.settings().language == "vi";
+        let vi = crate::look::speaks_vietnamese(&g.engine.settings());
         let mut tray = g.tray.borrow_mut();
         let mut toaster = g.toaster.borrow_mut();
         for note in crate::notify::notes(&finished, &failed, vi) {
@@ -2785,9 +2803,17 @@ fn refresh(g: &Rc<Gui>) {
     ui.set_selected_unknown(unknown);
     publish_strip(&ui, &snapshots, &selected);
     publish_menu(&ui, &snapshots, &selected);
+    let waiting = crate::queue_page::publish(g, &ui, &snapshots);
     let mut rows: Vec<TaskRow> = visible
         .iter()
-        .map(|s| row_from(s, ui.get_language_index() == 1, selected.contains(&s.id)))
+        .map(|s| {
+            let mut row = row_from(s, ui.get_language_index() == 1, selected.contains(&s.id));
+            // "Paused" would read as the person's own pause.
+            if waiting.contains(&s.id) {
+                row.state_label = "In queue".into();
+            }
+            row
+        })
         .collect();
     // G5-closing (owner decision 2026-11-09): durable integration commitments
     // whose engine association never landed are rendered as read-only
@@ -3375,6 +3401,7 @@ fn invoke_command(g: &Rc<Gui>, command: Command) {
         Command::Columns => ui.invoke_show_columns(),
         Command::Categories => ui.set_view(2),
         Command::About => ui.set_view(3),
+        Command::Scheduler => ui.set_view(4),
         Command::SpeedLimit => {
             ui.set_settings_page(1);
             ui.set_view(2);
@@ -3388,7 +3415,7 @@ fn invoke_command(g: &Rc<Gui>, command: Command) {
             }
         }
         // Placeholders are refused by the guard above; nothing dispatches them.
-        Command::Batch | Command::Import | Command::Scheduler => {}
+        Command::Batch | Command::Import => {}
     }
 }
 
@@ -3692,7 +3719,7 @@ fn submit_add(g: &Rc<Gui>) {
     let hash = ui.get_add_hash().to_string();
     let segments = ui.get_add_segments();
     let transport = transport_from_index(ui.get_add_transport_index());
-    let paused = ui.get_add_paused();
+    let start = ui.get_add_start_index();
 
     let expected = if hash.trim().is_empty() {
         None
@@ -3707,6 +3734,7 @@ fn submit_add(g: &Rc<Gui>) {
     };
 
     let mut added = 0usize;
+    let mut queued = Vec::new();
     let mut last_error = String::new();
     for line in urls.lines() {
         let line = line.trim();
@@ -3726,15 +3754,21 @@ fn submit_add(g: &Rc<Gui>) {
         if let Some(h) = expected.clone() {
             req = req.expected_hash(h);
         }
-        req = req.transport_pref(transport).start_paused(paused);
+        req = req.transport_pref(transport).start_paused(start != 0);
         match g.engine.add(req) {
-            Ok(_) => added += 1,
+            Ok(id) => {
+                added += 1;
+                queued.push(id);
+            }
             Err(e) => last_error = e.to_string(),
         }
     }
     if added == 0 && !last_error.is_empty() {
         toast(g, last_error, true);
         return;
+    }
+    if start == 1 {
+        crate::queue_page::add(g, &queued, 0);
     }
     ui.set_add_urls(SharedString::default());
     ui.set_add_preview(SharedString::default());
@@ -5002,6 +5036,7 @@ fn wire_appearance_changed(ui: &AppWindow, gui: &Rc<Gui>) {
     let g = gui.clone();
     ui.on_appearance_changed(move || {
         let Some(ui) = g.ui.upgrade() else { return };
+        crate::look::resolve(&ui);
         ui.invoke_apply_native_theme();
         // The native tray menu follows the OS, not the app; keep it in
         // step with the effective theme (0.2.3, U9). Every theme funnel
@@ -5013,6 +5048,17 @@ fn wire_appearance_changed(ui: &AppWindow, gui: &Rc<Gui>) {
             toast(&g, error.to_string(), true);
         }
         resolve_auto_theme(&ui, &settings);
+        refresh(&g);
+    });
+    // Windows moved a value that may be on Auto. Nothing is saved: the
+    // choice is still "auto".
+    let g = gui.clone();
+    ui.on_os_look_changed(move || {
+        let Some(ui) = g.ui.upgrade() else { return };
+        crate::look::resolve(&ui);
+        ui.invoke_apply_native_theme();
+        follow_native_theme(&ui);
+        resolve_auto_theme(&ui, &g.engine.settings());
         refresh(&g);
     });
 }
@@ -5100,16 +5146,23 @@ fn read_appearance(ui: &AppWindow, settings: &mut Settings) {
         _ => "dark",
     }
     .into();
-    settings.language = if ui.get_language_index() == 1 {
+    let events = ui.global::<crate::AppearanceEvents>();
+    settings.language = if events.get_auto_language() {
+        crate::look::AUTO
+    } else if ui.get_language_index() == 1 {
         "vi"
     } else {
         "en"
     }
     .into();
-    settings.accent = ["blue", "green", "orange", "pink", "purple"]
-        .get(ui.get_accent_index() as usize)
-        .unwrap_or(&"blue")
-        .to_string();
+    settings.accent = if events.get_auto_accent() {
+        crate::look::AUTO
+    } else {
+        ["blue", "green", "orange", "pink", "purple"]
+            .get(ui.get_accent_index() as usize)
+            .unwrap_or(&"blue")
+    }
+    .to_string();
     settings.theme_name = usagi::config::THEME_NAMES
         .get(ui.get_theme_family() as usize)
         .unwrap_or(&usagi::config::THEME_NAMES[0])
@@ -5150,6 +5203,9 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
             .unwrap_or(0) as i32,
     );
     ui.set_theme_frosted(s.frosted);
+    crate::look::set_os_look(ui, cino_ui::prefs::os_look());
+    crate::look::push_choices(ui, s);
+    crate::look::resolve(ui);
     ui.invoke_apply_native_theme();
     follow_native_theme(ui);
     ui.set_set_max_tasks(s.max_concurrent_tasks as i32);
@@ -5685,6 +5741,7 @@ pub(crate) fn gui_for_test_with_ui(
         manual_detail: RefCell::new(crate::detail_manual::ManualSession::default()),
         quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
         filter_focus_pending: Cell::new(false),
+        queue_page: RefCell::default(),
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
         browser_refresh_at: RefCell::new(Instant::now()),
@@ -6858,11 +6915,11 @@ mod a1_render_tests {
 
     pub(super) struct Fixture {
         _dir: Dir,
-        engine: Arc<usagi::Engine>,
+        pub(super) engine: Arc<usagi::Engine>,
         pub(super) g: Rc<Gui>,
         pub(super) ui: AppWindow,
         window: Rc<MinimalSoftwareWindow>,
-        ids: Vec<u64>,
+        pub(super) ids: Vec<u64>,
     }
 
     impl Drop for Fixture {
@@ -6925,6 +6982,7 @@ mod a1_render_tests {
         });
         let gc = g.clone();
         ui.on_find_requested(move || focus_filter(&gc));
+        crate::queue_page::wire(&ui, &g);
         ui.invoke_focus_root();
         refresh_ui(&g);
         // Park the pointer on the empty bar. Hover is pointer-driven and the
@@ -7013,7 +7071,7 @@ mod a1_render_tests {
             v
         }
 
-        fn render(&self, tag: &str, size: (u32, u32)) -> Vec<slint::Rgb8Pixel> {
+        pub(super) fn render(&self, tag: &str, size: (u32, u32)) -> Vec<slint::Rgb8Pixel> {
             let (w, h) = size;
             self.window.set_size(slint::PhysicalSize::new(w, h));
             let mut pixels = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
@@ -7096,7 +7154,7 @@ mod a1_render_tests {
             assert!(painted.add_url && painted.columns && painted.categories);
             assert!(painted.find && painted.about);
             assert!(!painted.batch && !painted.import);
-            assert!(!painted.scheduler && painted.speed_limit);
+            assert!(painted.scheduler && painted.speed_limit);
             let snaps = f.engine.snapshot();
             assert_eq!(
                 painted,
@@ -7107,11 +7165,13 @@ mod a1_render_tests {
 
         // Disabled ids are refused before dispatch, whatever the alias.
         f.select(&[]);
-        for id in ["batch", "import", "scheduler", "show-details"] {
+        for id in ["batch", "import", "show-details"] {
             ui.invoke_menu_command(id.into());
         }
         assert!(g.manual_detail.borrow().book.is_empty());
         assert_eq!(ui.get_view(), 0);
+        ui.invoke_menu_command("scheduler".into());
+        assert_eq!(ui.get_view(), 4);
         // Speed limit opens the total limit on Settings > Downloads.
         ui.invoke_menu_command("speed-limit".into());
         assert_eq!((ui.get_view(), ui.get_settings_page()), (2, 1));
@@ -7540,9 +7600,9 @@ mod a1_render_tests {
     }
 
     /// Browser page at its top, the hint banner off: the notes
-    /// Instruction button sits right of the page header (y 117) and the
+    /// Instruction button sits right of the page header (y 122) and the
     /// Chromium and Gecko Instruction buttons end 8px before each row's
-    /// switch (rows at y 214 and 270), so x 852 is inside both whatever
+    /// switch (rows at y 236 and 292), so x 888 is inside both whatever
     /// the label's language.
     fn open_browser_settings_top(f: &Fixture) {
         f.ui.set_view(2);
@@ -7590,7 +7650,7 @@ mod a1_render_tests {
 
         // Connected browsers card: Chromium's Instruction button sits left
         // of its switch, Gecko's in the row below.
-        f.click(852.0, 188.0);
+        f.click(888.0, 210.0);
         assert_eq!(
             f.ui.get_set_guide_open(),
             1,
@@ -7604,7 +7664,7 @@ mod a1_render_tests {
             "Esc must close the Chromium guide"
         );
 
-        f.click(852.0, 244.0);
+        f.click(852.0, 264.0);
         assert_eq!(
             f.ui.get_set_guide_open(),
             2,
@@ -7707,7 +7767,7 @@ mod a1_render_tests {
 
         open_browser_settings_top(&f);
         // Same Chromium Instruction position as above.
-        f.click(852.0, 188.0);
+        f.click(888.0, 210.0);
         assert_eq!(f.ui.get_set_guide_open(), 1);
         test_platform::settle_animations();
         escape(&f);
@@ -7728,7 +7788,7 @@ mod a1_render_tests {
         let f = fixture();
         open_browser_settings_top(&f);
         let _ = f.render("fb3-guide-other-page-browser", (1040, 640));
-        f.click(852.0, 188.0);
+        f.click(888.0, 210.0);
         assert_eq!(f.ui.get_set_guide_open(), 1);
         test_platform::settle_animations();
         f.ui.set_settings_page(0);
@@ -10292,13 +10352,13 @@ mod completion_open_tests {
 
     /// The General page's Color mode control is one segmented row (Follow
     /// Windows | Light | Dark) on the right of the second card row (the
-    /// Theme picker is the first, 48 px tall), at y 233 in a 1040 x 640
+    /// Theme picker is the first, 48 px tall), at y 255 in a 1040 x 640
     /// window. Segment widths follow the label, so
     /// walk in from the right edge until the click lands the wanted pref
     /// (0 dark, 1 light, 2 follow Windows). Fails if the control is inert.
     fn click_theme_segment(f: &a1_render_tests::Fixture, want_pref: i32) {
-        for x in (600..=915).rev().step_by(6) {
-            f.click(x as f32, 233.0);
+        for x in (636..=951).rev().step_by(6) {
+            f.click(x as f32, 255.0);
             if f.ui.get_theme_pref() == want_pref {
                 return;
             }
@@ -10502,6 +10562,58 @@ mod completion_open_tests {
             "Auto + OS Light must resolve to Light (1)"
         );
         assert_eq!(f.ui.get_theme_pref(), 2);
+    }
+
+    #[test]
+    fn auto_language_and_accent_follow_windows_and_are_saved() {
+        let f = a1_render_tests::fixture();
+        wire_appearance_changed(&f.ui, &f.g);
+        let look = |english, accent| cino_ui::prefs::OsLook {
+            dark: Some(true),
+            english: Some(english),
+            accent: Some(accent),
+        };
+        let accent = || f.ui.global::<crate::Theme>().get_accent();
+        let events = f.ui.global::<crate::AppearanceEvents>();
+        f.ui.set_accent_index(1);
+        f.ui.set_language_index(0);
+        f.ui.invoke_apply_native_theme();
+        let green = accent();
+
+        // Windows values alone change nothing for a choice made by hand.
+        crate::look::set_os_look(&f.ui, look(false, [9, 105, 218]));
+        f.ui.invoke_os_look_changed();
+        assert_eq!((f.ui.get_language_index(), accent()), (0, green));
+
+        events.set_auto_language(true);
+        events.set_auto_accent(true);
+        f.ui.invoke_appearance_changed();
+        let blue = slint::Color::from_rgb_u8(9, 105, 218);
+        assert_eq!((f.ui.get_language_index(), accent()), (1, blue));
+        let saved = f.g.engine.settings();
+        assert_eq!(
+            (saved.language.as_str(), saved.accent.as_str()),
+            ("auto", "auto")
+        );
+
+        // Windows changes both while UDM runs.
+        crate::look::set_os_look(&f.ui, look(true, [113, 65, 187]));
+        f.ui.invoke_os_look_changed();
+        let purple = slint::Color::from_rgb_u8(113, 65, 187);
+        assert_eq!((f.ui.get_language_index(), accent()), (0, purple));
+        assert_eq!(f.g.engine.settings().language, "auto");
+
+        // Back to a choice of one's own.
+        events.set_auto_language(false);
+        events.set_auto_accent(false);
+        f.ui.set_language_index(1);
+        f.ui.invoke_appearance_changed();
+        assert_eq!((f.ui.get_language_index(), accent()), (1, green));
+        let saved = f.g.engine.settings();
+        assert_eq!(
+            (saved.language.as_str(), saved.accent.as_str()),
+            ("vi", "green")
+        );
     }
 
     #[test]
@@ -10945,3 +11057,7 @@ mod first_frame_theme_tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "queue_page_tests.rs"]
+mod queue_page_tests;

@@ -19,6 +19,7 @@ pub mod budget;
 pub mod managed;
 pub mod proof;
 pub mod queue;
+pub mod queue_run;
 pub mod retry;
 pub mod runledger;
 pub mod schedule;
@@ -320,6 +321,30 @@ pub(crate) enum Command {
     },
     QueueStop {
         queue: u64,
+        reply: std::sync::mpsc::Sender<Result<()>>,
+    },
+    /// `None` makes only Main.
+    QueueOpenNew {
+        name: Option<String>,
+        reply: std::sync::mpsc::Sender<Result<u64>>,
+    },
+    QueueRename {
+        queue: u64,
+        name: String,
+        reply: std::sync::mpsc::Sender<Result<()>>,
+    },
+    QueueAssign {
+        queue: u64,
+        ids: Vec<u64>,
+        reply: std::sync::mpsc::Sender<Result<usize>>,
+    },
+    QueueUnassign {
+        ids: Vec<u64>,
+        reply: std::sync::mpsc::Sender<Result<()>>,
+    },
+    QueuePlan {
+        queue: u64,
+        plan: queue_run::QueuePlan,
         reply: std::sync::mpsc::Sender<Result<()>>,
     },
     QueueReorder {
@@ -732,6 +757,7 @@ pub(crate) struct SharedState {
     /// Automatic retries after a network failure (`Settings::auto_retry`).
     pub(super) auto_retry: Mutex<auto_retry::AutoRetry>,
     managed: managed::Managed,
+    queue_runs: queue_run::QueueRuns,
 }
 
 impl std::fmt::Debug for SharedState {
@@ -1573,6 +1599,13 @@ impl EngineBuilder {
                 "startup artifact cleanup applied"
             );
         }
+        // Files a queue was running go back to waiting in it, below.
+        let interrupted: Vec<u64> = store
+            .list_tasks()?
+            .iter()
+            .filter(|task| task.record.state.was_interrupted())
+            .map(|task| task.record.id)
+            .collect();
         // A crash or a hard power-off must never lead to silent auto-resume.
         let recovered = store.recover_interrupted()?;
         if recovered > 0 {
@@ -1587,6 +1620,8 @@ impl EngineBuilder {
         }
         settings.sanitize();
         let managed = managed::Managed::hydrate(&store, settings.max_concurrent_tasks)?;
+        managed.hold(&store, &interrupted, &[])?;
+        let queue_runs = queue_run::QueueRuns::hydrate(&store)?;
 
         let alt_svc: Arc<dyn AltSvcStore> = self.alt_svc.unwrap_or_else(|| store.clone());
 
@@ -1631,6 +1666,7 @@ impl EngineBuilder {
             worker_fault: Mutex::new(None),
             worker_faults_fired: AtomicU32::new(0),
             managed,
+            queue_runs,
         });
         state.managed.publish(&state.budget);
 
@@ -2101,6 +2137,58 @@ impl Engine {
         self.queue_call(|reply| Command::QueueStop { queue, reply })
     }
 
+    /// Every queue with its plan and next run, for a screen.
+    pub fn queue_views(&self) -> Vec<queue_run::QueueView> {
+        queue_run::views(&self.state)
+    }
+
+    /// The wall clock the plans read.
+    pub fn queue_local_now(&self) -> schedule::Naive {
+        queue_run::local_now(self.state.queue_runs.now())
+    }
+
+    /// Files that sit in a closed queue and start with it. The rest of the
+    /// `Paused` ones were paused by the user.
+    pub fn queue_waiting(&self) -> HashSet<u64> {
+        queue_run::waiting(&self.state)
+    }
+
+    /// Make a queue whose files wait until it runs. The first call also makes
+    /// Main; `None` makes only that one, or returns it.
+    pub fn queue_open_new(&self, name: Option<String>) -> Result<u64> {
+        self.queue_call(|reply| Command::QueueOpenNew { name, reply })
+    }
+
+    pub fn queue_rename(&self, queue: u64, name: impl Into<String>) -> Result<()> {
+        let name = name.into();
+        self.queue_call(|reply| Command::QueueRename { queue, name, reply })
+    }
+
+    /// Put existing tasks at the end of a queue. In a closed queue they wait
+    /// for its next start; a transfer already running goes on. Finished files
+    /// are skipped. Returns how many joined.
+    pub fn queue_assign(&self, queue: u64, ids: &[u64]) -> Result<usize> {
+        let ids = ids.to_vec();
+        self.queue_call(|reply| Command::QueueAssign { queue, ids, reply })
+    }
+
+    /// Take tasks out of their queues without starting them.
+    pub fn queue_unassign(&self, ids: &[u64]) -> Result<()> {
+        let ids = ids.to_vec();
+        self.queue_call(|reply| Command::QueueUnassign { ids, reply })
+    }
+
+    /// Set when a queue starts and stops by itself.
+    pub fn queue_set_plan(&self, queue: u64, plan: queue_run::QueuePlan) -> Result<()> {
+        self.queue_call(|reply| Command::QueuePlan { queue, plan, reply })
+    }
+
+    /// Move the clock the plans read. For tests only.
+    #[doc(hidden)]
+    pub fn skew_queue_clock(&self, seconds: i64) {
+        self.state.queue_runs.set_skew(seconds);
+    }
+
     /// Reorder by an exact permutation of the current member ids.
     pub fn queue_reorder(&self, queue: u64, ids: &[u64]) -> Result<()> {
         let ids = ids.to_vec();
@@ -2320,6 +2408,7 @@ impl Drop for Engine {
 
 async fn supervise(state: Arc<SharedState>, rx: flume::Receiver<Command>, idle: bool) {
     if !idle && state.managed.enabled() {
+        queue_run::after_start(&state);
         managed::pump(&state, None, runledger::IntentKind::Start);
     }
     let mut ticker = tokio::time::interval(Duration::from_millis(200));
@@ -2337,6 +2426,7 @@ async fn supervise(state: Arc<SharedState>, rx: flume::Receiver<Command>, idle: 
                 reap_removals(&state);
                 artifact_tick(&state, now);
                 if !idle {
+                    queue_run::tick(&state);
                     auto_retry_tick(&state, now);
                     admit_queued(&state);
                 }
@@ -2363,6 +2453,7 @@ async fn supervise(state: Arc<SharedState>, rx: flume::Receiver<Command>, idle: 
 
     // Shutdown: stop workers, wait briefly, flush.
     state.stopping.store(true, Ordering::Relaxed);
+    queue_run::before_shutdown(&state);
     for cell in state.cells.read().values() {
         cell.stop_reason
             .store(stop_reason::SHUTDOWN, Ordering::SeqCst);
@@ -2414,7 +2505,7 @@ fn auto_retry_tick(state: &Arc<SharedState>, now: Instant) {
                 auto_retry::MAX_AUTO_RETRIES
             ),
         );
-        resume_task(state, id, true);
+        resume_task(state, id, true, Resumer::Engine);
     }
 }
 
@@ -2845,17 +2936,20 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
         }
         Command::Resume(id) => {
             state.auto_retry.lock().forget(id);
-            resume_task(state, id, false);
+            queue_run::leave_if_closed(state, id);
+            resume_task(state, id, false, Resumer::User);
         }
         Command::Retry(id) => {
             state.auto_retry.lock().forget(id);
-            resume_task(state, id, true);
+            queue_run::leave_if_closed(state, id);
+            resume_task(state, id, true, Resumer::User);
         }
         Command::ReplaceUrl { id, url, reply } => {
             let result = replace_url(state, id, url);
             if result.is_ok() {
                 state.auto_retry.lock().forget(id);
-                resume_task(state, id, true);
+                queue_run::leave_if_closed(state, id);
+                resume_task(state, id, true, Resumer::User);
             }
             let _ = reply.send(result);
         }
@@ -3026,21 +3120,34 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
             let _ = reply.send(result);
         }
         Command::QueueStart { queue, reply } => {
-            let result = (|| {
-                let records =
-                    state
-                        .managed
-                        .start(&state.store, queue, &managed::views_of(state))?;
-                managed::install_records(state, &records);
-                state.emit(Event::QueueChanged);
-                Ok(())
-            })();
-            let _ = reply.send(result);
+            let _ = reply.send(queue_run::user_start(state, queue));
         }
         Command::QueueStop { queue, reply } => {
-            let result = managed::stop_live(state, queue).map(|_| ());
+            let _ = reply.send(queue_run::user_stop(state, queue));
+        }
+        Command::QueueOpenNew { name, reply } => {
+            let _ = reply.send(queue_run::create(state, name.as_deref()));
+        }
+        Command::QueueRename { queue, name, reply } => {
+            let result = state.managed.rename(&state.store, queue, &name);
+            if result.is_ok() {
+                state.emit(Event::QueueChanged);
+            }
+            let _ = reply.send(result);
+        }
+        Command::QueueAssign { queue, ids, reply } => {
+            let result = queue_run::assign(state, queue, &ids);
+            state.emit(Event::QueueChanged);
+            admit_queued(state);
+            let _ = reply.send(result);
+        }
+        Command::QueueUnassign { ids, reply } => {
+            let result = queue_run::unassign(state, &ids);
             state.emit(Event::QueueChanged);
             let _ = reply.send(result);
+        }
+        Command::QueuePlan { queue, plan, reply } => {
+            let _ = reply.send(queue_run::set_plan(state, queue, plan));
         }
         Command::QueueReorder { queue, ids, reply } => {
             let result = state.managed.reorder(&state.store, queue, &ids);
@@ -3059,6 +3166,7 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
                     }
                 }
                 managed::install_records(state, &records);
+                queue_run::forget_queue(state, queue);
                 state.managed.publish(&state.budget);
                 state.emit(Event::QueueChanged);
                 Ok(())
@@ -3067,6 +3175,9 @@ async fn handle_command(state: &Arc<SharedState>, cmd: Command) -> bool {
         }
         Command::QueueCap { queue, cap, reply } => {
             let result = state.managed.set_cap(&state.store, queue, cap);
+            if result.is_ok() {
+                state.emit(Event::QueueChanged);
+            }
             let _ = reply.send(result);
         }
         Command::SpeedReplace { policy, reply } => {
@@ -3154,8 +3265,16 @@ fn replace_url(state: &Arc<SharedState>, id: u64, url: String) -> Result<()> {
     Ok(())
 }
 
+/// Who asked for a resume. Only a person's own resume takes a file out of its
+/// queue's hands; an automatic retry stays the queue's work and stops with it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Resumer {
+    User,
+    Engine,
+}
+
 /// Put a task back into the queue. `reset_attempts` is what "Retry" does.
-fn resume_task(state: &Arc<SharedState>, id: u64, reset_attempts: bool) {
+fn resume_task(state: &Arc<SharedState>, id: u64, reset_attempts: bool, by: Resumer) {
     if state.pending_removals.lock().contains_key(&id) {
         state.log(LogLevel::Warn, format!("#{id} is being removed"));
         return;
@@ -3196,7 +3315,9 @@ fn resume_task(state: &Arc<SharedState>, id: u64, reset_attempts: bool) {
         id,
         state: TaskState::Queued,
     });
-    if state.managed.enabled() {
+    if by == Resumer::Engine && state.managed.queue_of(id).is_some() {
+        managed::pump(state, None, runledger::IntentKind::Retry);
+    } else if state.managed.enabled() {
         managed::user_veto(state, id);
         managed::pump(
             state,

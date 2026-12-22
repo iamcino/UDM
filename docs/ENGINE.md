@@ -16,11 +16,28 @@ active downloads; `segments_per_task` bounds the requested segmentation
 within a download. Defaults are 3 tasks and 8 segments. When managed queues
 are off, that app cap is the only admission limit. When they are on, each
 queue has its own cap (or it inherits the app cap) and a queue stop pauses
-members that queue started. The command line creates and starts those
-queues; the window does not. A stored speed policy can also cap payload
-bytes per second for the app, a queue, or one file. With every cap
-disabled, which is the default and the only state 0.5.0 can leave from
-the window or the CLI, the read loop does not consult the budget.
+members that queue started. The Queues page and the command line both
+create and run them. A stored speed policy can also cap payload bytes per
+second for the app, a queue, or one file. With every cap disabled, which is
+the default, the read loop does not consult the budget.
+
+A queue made on the Queues page is closed until it runs
+(`engine::queue_run`):
+
+- A download put in a closed queue waits. One that is already transferring
+  is not interrupted.
+- A run starts from the page or from the queue's schedule, admits the
+  waiting members, and closes the queue after the last one, or at the
+  schedule's stop time.
+- Files the user paused stay paused through a run. Resuming one file of a
+  closed queue takes it out of the queue and downloads it now. "Resume all"
+  leaves waiting files alone.
+- Quitting during a run returns its files to waiting. If the schedule's
+  window is still open at the next launch, the run continues.
+
+Schedules live in the `schedules.v1` table, which is created on first use
+and does not change the schema marker. They use the Windows time zone and
+run only while UDM is running: nothing wakes the computer.
 
 The normal path is:
 
@@ -271,9 +288,8 @@ program is used.
 There is no torrent engine. N2 dual-stack (IPv4/IPv6
 selection) and N3 multi-family transfers (splitting one download across
 address families) are not built. The byte budget above is in the transport
-path; queue schedules and automatic retry of a failed queue member are
-pure engine modules (`engine::schedule`, `engine::retry`, `engine::arming`)
-that the running download loop does not call. Schema 5 has no schedule
-table, and nothing in the GUI or CLI saves one. The authenticated updater
+path; the per-queue retry policy for a failed member (`engine::retry`) is a
+pure module that the running download loop does not call. The CLI does not
+set queue schedules. The authenticated updater
 is built: the desktop app and `UDM-cli update check` / `update apply` use
 it. See [Privacy](PRIVACY.md#updates-and-the-built-in-updater).

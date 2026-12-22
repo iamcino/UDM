@@ -106,7 +106,7 @@ fn desert_contrast_tokens_keep_filter_and_cancel_readable() {
     let window = theme.get_contrast_colors().window;
     let window_text = theme.get_contrast_colors().window_text;
 
-    // Filter field must not keep the dark-mode #0d121b fill under Desert.
+    // Filter field must not keep the dark-mode fill under Desert.
     assert_ne!(
         input_bg,
         slint::Color::from_rgb_u8(0x0d, 0x12, 0x1b),
@@ -166,7 +166,7 @@ fn udm_font_sizes_multiply_by_text_scale() {
         joined.contains("UdmState.text-scale") || joined.contains("Theme.text-scale"),
         "UDM UI must reference text-scale so Windows Text size enlarges labels"
     );
-    // A representative hardcoded size must be scaled (NavItem / ActionButton body).
+    // A representative hardcoded size must be scaled (ActionButton body).
     assert!(
         joined.contains("12px * UdmState.text-scale")
             || joined.contains("12.5px * UdmState.text-scale")

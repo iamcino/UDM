@@ -169,8 +169,9 @@ Compilation alone cannot establish that the layout is readable.
 
 ## Scope beyond this interface
 
-The window has menu entries for a scheduler and a speed limit, and both stay
-disabled. There is no queue-management screen. Batch download, clipboard
+The Queues page creates, renames, orders and schedules download queues; its
+sidebar row counts the files that wait. The computer is not woken for a
+schedule. Batch download, clipboard
 review, the category editor, column settings and the detail window are
 shipped, and so are streams (HLS, DASH): a link to a playlist shows its
 qualities as chips in Add download and in the browser handoff. Torrents are

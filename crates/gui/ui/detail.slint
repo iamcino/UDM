@@ -12,10 +12,10 @@ import { UdmMark } from "brand.slint";
 // action row. Long filename elides with a Tooltip disclosure
 // (UX-TEXT-02) - content never depends on resizing.
 
-import { Theme, Lang, Icon, Cino, IconData, WindowFrame } from "@cino-ui";
+import { Theme, Lang, Icon, Cino, IconData, WindowFrame, Badge, ProgressBar, ProgressState, StatTile } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton, ChromeOverlay, ProgressBar } from "widgets.slint";
+import { ActionButton, ChromeOverlay } from "widgets.slint";
 
 // DLG1 Unit 4: Open UDM logo button, same pattern as the popup header
 // button (Unit 2) sized to the detail action row height.
@@ -56,6 +56,17 @@ component OpenUdmButton inherits Rectangle {
     Tooltip { text: @markdown("\{root.description}"); }
 }
 
+// A message cut to the room it has; the Tooltip gives the rest.
+component MessageText inherits Text {
+    in property <length> room: 36px + 2 * Theme.line-grow;
+    color: UdmState.err;
+    font-size: 12px * UdmState.text-scale;
+    wrap: word-wrap;
+    overflow: elide;
+    max-height: root.room;
+    Tooltip { text: @markdown("\{root.text}"); }
+}
+
 // Canvas card row: glyph, fixed-width label, elided value, optional copy
 // button with its own Tooltip. Rows sit in one card, split by hairlines.
 component CardRow inherits Rectangle {
@@ -66,19 +77,9 @@ component CardRow inherits Rectangle {
     in property <string> copy-description;
     in property <bool> last: false;
     callback copy;
-    // Most lines the value may take. The window has a fixed height, so a
-    // signed CDN link must not grow the card into the footer; the rest is
-    // elided, and the Tooltip and the copy button still give all of it.
-    in property <int> max-lines: 1;
-    // Grow with Windows text size; wrap long Save-to paths instead of
-    // clipping the row (Shen r4 Desert detail).
-    height: max(44px + Theme.line-grow, root.value-height + 16px);
-    property <length> value-height: min(value-text.preferred-height, root.max-lines * line-probe.preferred-height);
-    line-probe := Text {
-        visible: false;
-        text: "Ag";
-        font-size: 12.5px * UdmState.text-scale;
-    }
+    // One line, whatever the text: the window has a fixed height, and the
+    // Tooltip and the copy button give all of a long link or path.
+    height: 44px + Theme.line-grow;
     HorizontalLayout {
         padding-left: 14px;
         padding-right: root.copyable ? 6px : 14px;
@@ -100,16 +101,13 @@ component CardRow inherits Rectangle {
             horizontal-stretch: 1;
             min-width: 0px;
             preferred-width: 0px;
-            value-text := Text {
-                // Its own height, so a cut value keeps its first lines.
-                x: 0px;
-                y: (parent.height - self.height) / 2;
+            Text {
                 width: parent.width;
-                height: root.value-height;
+                height: parent.height;
+                vertical-alignment: center;
                 text: root.value;
                 color: Theme.label;
                 font-size: 12.5px * UdmState.text-scale;
-                wrap: root.max-lines == 1 ? no-wrap : word-wrap;
                 overflow: elide;
                 Tooltip { text: @markdown("\{root.value}"); }
             }
@@ -136,65 +134,6 @@ component CardRow inherits Rectangle {
     }
 }
 
-// Canvas stat tile: small glyph and caption, a bold value, one faint line.
-component StatTile inherits Rectangle {
-    in property <IconData> icon;
-    in property <string> caption;
-    in property <string> value;
-    in property <string> note;
-    in property <color> value-color: Theme.label;
-    horizontal-stretch: 1;
-    min-width: 0px;
-    background: Theme.group;
-    border-radius: Theme.r-group;
-    VerticalLayout {
-        padding-left: 12px; padding-right: 12px;
-        padding-top: 10px; padding-bottom: 10px;
-        spacing: 4px;
-        HorizontalLayout {
-            spacing: 6px;
-            VerticalLayout {
-                alignment: center;
-                Icon { width: 14px; height: 14px; icon: root.icon; color: Theme.label2; }
-            }
-            Text { text: root.caption; color: Theme.label2; font-size: 12px * UdmState.text-scale; overflow: elide; vertical-alignment: center; }
-        }
-        Text {
-            text: root.value;
-            color: root.value-color;
-            font-size: 17px * UdmState.text-scale;
-            font-weight: 700;
-            overflow: elide;
-            Tooltip { text: @markdown("\{root.value}"); }
-        }
-        Text { text: root.note == "" ? " " : root.note; color: Theme.label2; font-size: 12px * UdmState.text-scale; overflow: elide; }
-    }
-}
-
-// Rounded status pill with a glyph, tinted by tone.
-component Badge inherits Rectangle {
-    in property <IconData> icon;
-    in property <string> text;
-    in property <color> ink;
-    height: 22px;
-    width: row.preferred-width;
-    border-radius: 11px;
-    background: Theme.glass
-        ? (Theme.dark ? root.ink.with-alpha(0.24) : #ffffffc8)
-        : root.ink.with-alpha(0.14);
-    border-width: Theme.glass ? 1px : 0px;
-    border-color: root.ink.with-alpha(Theme.dark ? 0.35 : 0.25);
-    row := HorizontalLayout {
-        padding-left: 8px; padding-right: 9px;
-        spacing: 5px;
-        VerticalLayout {
-            alignment: center;
-            Icon { width: 12px; height: 12px; icon: root.icon; color: root.ink; }
-        }
-        Text { text: root.text; color: root.ink; font-size: 12px * UdmState.text-scale; font-weight: 500; vertical-alignment: center; }
-    }
-}
-
 export component DetailWindow inherits Window {
     title: root.filename-text == "" ? I18n.tr("Waiting for recovery") : root.filename-text;
     icon: @image-url("../assets/icon.png");
@@ -205,14 +144,17 @@ export component DetailWindow inherits Window {
     // Fixed size (owner report 2026-12-15): min = max = preferred, so
     // the winit window is not resizable; the native frame drops
     // maximize/resize (kit_frame::fixed_dialog + win32 style strip).
-    // Canvas width (560). Height trimmed from the canvas 560 to what the
-    // content needs plus room for a two-line error (redesign 2026-12-16).
+    // Canvas width (560), and the height of the content, no more (owner
+    // report 2026-12-22). Every state fits it: a message takes the place of
+    // the stat tiles, so the window never changes size under the pointer.
+    // Ten lines of text stack up in it, so it grows with Windows text size.
+    out property <length> fit-height: 476px + 10 * Theme.line-grow;
     preferred-width: 560px;
-    preferred-height: 528px;
+    preferred-height: root.fit-height;
     min-width: 560px;
-    min-height: 528px;
+    min-height: root.fit-height;
     max-width: 560px;
-    max-height: 528px;
+    max-height: root.fit-height;
 
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
@@ -224,8 +166,8 @@ export component DetailWindow inherits Window {
     // W4 kit frame state, written by bind_frame's changed callback.
     in-out property <WindowFrame> frame: { active: true, resizable: false, minimize: true, maximize: false, radius: 8px, caption-height: 32px, button-width: 46px };
 
-    // A message above the card needs the room the second line would take.
-    property <int> value-lines: root.waiting || root.notice-text != "" || root.error-text != "" ? 1 : 2;
+    property <bool> has-message: root.waiting || root.notice-text != "" || root.error-text != "";
+    property <bool> has-size: root.size-text != "" && root.size-text != "\u{2014}";
 
     in property <string> filename-text;
     in property <string> url-text;
@@ -344,8 +286,8 @@ export component DetailWindow inherits Window {
                     vertical-stretch: 1;
                     padding-left: 20px; padding-right: 20px;
                     padding-top: 4px;
-                    // Room for a two-line error above the card.
-                    padding-bottom: root.value-lines == 1 ? 4px : 14px;
+                    // The layout adds its own 12px before the stretch at the end.
+                    padding-bottom: 2px;
                     spacing: 12px;
 
                     // Header: file-type tile, name, state badges.
@@ -374,11 +316,11 @@ export component DetailWindow inherits Window {
                             HorizontalLayout {
                                 spacing: 6px;
                                 alignment: start;
-                                Badge { icon: root.tone-icon; text: root.status-text; ink: root.tone-ink; }
+                                Badge { icon: root.tone-icon; text: root.status-text; color: root.tone-ink; }
                                 if root.resumable: Badge {
                                     icon: Glyphs.verified;
                                     text: I18n.tr("Can resume");
-                                    ink: UdmState.ok;
+                                    color: UdmState.ok;
                                     Tooltip { text: @markdown("\{root.resume-help}"); }
                                 }
                             }
@@ -393,7 +335,10 @@ export component DetailWindow inherits Window {
                             height: 18px;
                             Text {
                                 horizontal-stretch: 1;
-                                text: root.percent-text;
+                                // A message hides the tiles, so the size moves here.
+                                text: !root.has-message || root.downloaded-text == "" ? root.percent-text
+                                    : root.percent-text + " \u{00B7} " + root.downloaded-text
+                                        + (root.has-size ? " / " + root.size-text : "");
                                 color: root.done ? UdmState.ok
                                     : root.failed ? UdmState.err
                                     : root.tone == 4 ? UdmState.warn
@@ -411,59 +356,77 @@ export component DetailWindow inherits Window {
                             }
                         }
                         ProgressBar {
-                            fraction: root.percent-value;
-                            failed: root.failed;
-                            done: root.done;
+                            value: max(0, root.percent-value);
+                            state: root.failed ? ProgressState.error
+                                : root.done ? ProgressState.success
+                                : root.tone == 4 ? ProgressState.paused
+                                : root.percent-value < 0 ? ProgressState.indeterminate
+                                : ProgressState.normal;
                             bar-height: 6px;
+                            glass-droplet: false;
                         }
                     }
 
-                    // Three stat tiles.
-                    HorizontalLayout {
+                    // Three stat tiles, or what went wrong: a stopped download
+                    // has no speed or connections to show.
+                    if !root.has-message: HorizontalLayout {
                         vertical-stretch: 0;
                         spacing: 10px;
                         StatTile {
+                            dense: true;
+                            horizontal-stretch: 1;
+                            preferred-width: 0px;
                             icon: Glyphs.all-downloads;
-                            caption: I18n.tr("Received");
+                            label: I18n.tr("Received");
                             value: root.downloaded-text;
-                            note: root.size-text == "" || root.size-text == "\u{2014}" ? "" : I18n.tr("of") + " " + root.size-text;
+                            Tooltip { text: @markdown("\{root.downloaded-text}"); }
+                            note: !root.has-size ? "" : I18n.tr("of") + " " + root.size-text;
                         }
                         StatTile {
+                            dense: true;
+                            horizontal-stretch: 1;
+                            preferred-width: 0px;
                             icon: Glyphs.speed;
-                            caption: I18n.tr("Speed");
+                            label: I18n.tr("Speed");
                             value: root.speed-text;
+                            Tooltip { text: @markdown("\{root.speed-text}"); }
                             value-color: UdmState.speed;
                             note: root.average-text == "" ? "" : I18n.tr("average") + " " + root.average-text;
                         }
                         StatTile {
+                            dense: true;
+                            horizontal-stretch: 1;
+                            preferred-width: 0px;
                             icon: Glyphs.connections;
-                            caption: I18n.tr("Connections");
+                            label: I18n.tr("Connections");
                             value: root.connections-text;
+                            Tooltip { text: @markdown("\{root.connections-text}"); }
                             note: root.transport-text;
                         }
                     }
 
-                    if root.waiting || root.notice-text != "" || root.error-text != "": VerticalLayout {
-                        spacing: 4px;
-                        if root.waiting: Text {
-                            text: root.status-text;
-                            color: UdmState.warn;
-                            font-size: 12px * UdmState.text-scale;
-                            font-weight: 600;
-                            wrap: word-wrap;
-                        }
-                        if root.notice-text != "": Text {
-                            text: root.notice-text;
-                            color: UdmState.err;
-                            font-size: 12px * UdmState.text-scale;
-                            wrap: word-wrap;
-                        }
-                        if root.error-text != "": Text {
-                            text: root.error-text;
-                            color: UdmState.err;
-                            font-size: 12px * UdmState.text-scale;
-                            font-weight: 600;
-                            wrap: word-wrap;
+                    if root.has-message: Rectangle {
+                        height: 67px + 3 * Theme.line-grow;
+                        background: root.waiting ? UdmState.warn.with-alpha(0.10) : UdmState.err.with-alpha(0.10);
+                        border-radius: Theme.r-group;
+                        clip: true;
+                        VerticalLayout {
+                            padding-left: 14px; padding-right: 14px;
+                            padding-top: 6px; padding-bottom: 6px;
+                            alignment: center;
+                            if root.waiting: Text {
+                                text: root.status-text;
+                                color: UdmState.warn;
+                                font-size: 12px * UdmState.text-scale;
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+                            if root.notice-text != "": MessageText { text: root.notice-text; }
+                            if root.error-text != "": MessageText {
+                                text: root.error-text;
+                                font-weight: 600;
+                                room: 54px + 3 * Theme.line-grow;
+                            }
                         }
                     }
 
@@ -479,7 +442,6 @@ export component DetailWindow inherits Window {
                                 icon: Glyphs.link;
                                 key: I18n.tr("URL");
                                 value: root.url-text;
-                                max-lines: root.value-lines;
                                 copyable: true;
                                 copy-description: I18n.tr("Copy URL");
                                 copy => { root.copy-url(); }
@@ -488,7 +450,6 @@ export component DetailWindow inherits Window {
                                 icon: Glyphs.folder;
                                 key: I18n.tr("Save to");
                                 value: root.destination-text;
-                                max-lines: root.value-lines;
                                 copyable: true;
                                 copy-description: I18n.tr("Copy Destination");
                                 copy => { root.copy-destination(); }
@@ -503,7 +464,9 @@ export component DetailWindow inherits Window {
                 // Open UDM and the one Pause/Resume/Retry toggle on the right.
                 Rectangle { height: 1px; background: Theme.separator; }
                 HorizontalLayout {
-                    padding-left: 20px; padding-right: 20px;
+                    // The first button has no outline: its glyph, not its edge,
+                    // starts at the content edge.
+                    padding-left: 6px; padding-right: 20px;
                     padding-top: 14px; padding-bottom: 18px;
                     spacing: 8px;
                     ActionButton {
@@ -524,7 +487,7 @@ export component DetailWindow inherits Window {
                         icon: Glyphs.link;
                         clicked => { root.replace-link(); }
                     }
-                    Rectangle { horizontal-stretch: 1; }
+                    Rectangle { horizontal-stretch: 1; preferred-width: 0px; }
                     OpenUdmButton {
                         description: I18n.tr("Open UDM");
                         is-enabled: root.can-open-udm;
