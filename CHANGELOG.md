@@ -2,6 +2,28 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.12.0
+
+### Changed
+
+- UDM downloads streaming media (HLS and DASH) as one MP4, with a choice of quality, audio only or subtitles.
+- The browser extension finds the media on a page and shows a download button on the video, without interrupting what you watch. Live streams and protected media are not downloaded, and UDM says why.
+- Queues collect files to download later, or start and stop on the days and times you set while UDM is open.
+- A download whose link expired continues from a fresh link, and Replace link takes a new one by hand.
+- Language and accent colour can be set to Auto.
+- Download details is more compact and shows the reason clearly when a download fails.
+- HTTP/3 works over IPv6, and stays off for addresses that go through the system proxy.
+- Finished files carry the Windows mark for files from the Internet, so Windows can check them when you open them.
+- About is laid out again, and lists, number boxes and buttons share one style with Cino UI 0.15.3.
+
+### Fixed
+
+- HTTP/3 downloads no longer stall for a long time before they finish.
+- Download details no longer cuts off its buttons, and shows times in your time zone.
+- After an in-app update, the installed apps list in Windows shows the new version.
+- Text stays readable on thin light glass over a dark wallpaper.
+- The browser connection for Chromium no longer asks for an extension ID when you use the store version.
+
 ## 0.11.0
 
 ### Changed
