@@ -182,6 +182,12 @@ checkpoint version, snapshot, file identity and coverage against file length.
 Missing or invalid proof resets reusable coverage conservatively.
 
 Interrupted Probing, Downloading and Verifying tasks become **Paused**.
+Downloads often end up on a signed address that stops working after a while.
+When such an address answers 401, 403, 404 or 410, Usagi asks the original link
+for a fresh one. If the original link has expired too, **Replace link** gives
+the task a new one. Either way the strong ETag and the size must still match
+before saved bytes are reused; a different file is refused and the partial kept.
+
 On resume, Usagi probes again and compares the representation before
 reusing eligible ranges. File length alone is never enough: preallocation
 or an interrupted write can leave a long file without valid coverage.

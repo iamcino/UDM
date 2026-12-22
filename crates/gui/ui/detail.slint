@@ -270,6 +270,7 @@ export component DetailWindow inherits Window {
     callback open-file;
     callback open-udm;
     callback copy-url;
+    callback replace-link;
     callback copy-destination;
     callback close-window;
     callback chrome-minimize;
@@ -510,8 +511,18 @@ export component DetailWindow inherits Window {
                         label: I18n.tr("Cancel download");
                         icon: Glyphs.stop;
                         tint: UdmState.err;
+                        shown: !root.can-retry;
                         is-enabled: root.can-cancel;
                         clicked => { root.cancel(); }
+                    }
+                    // A failed download has nothing to cancel; what it often
+                    // needs is a fresh link.
+                    ActionButton {
+                        horizontal-stretch: 0;
+                        shown: root.can-retry;
+                        label: I18n.tr("Replace link...");
+                        icon: Glyphs.link;
+                        clicked => { root.replace-link(); }
                     }
                     Rectangle { horizontal-stretch: 1; }
                     OpenUdmButton {

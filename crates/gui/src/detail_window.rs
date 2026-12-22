@@ -283,6 +283,16 @@ fn wire_transport(window: &crate::DetailWindow, g: &Rc<Gui>, key: &AssocKey) {
             show_main_window(&g);
         }
     });
+    let weak = Rc::downgrade(g);
+    let link_key = key.clone();
+    window.on_replace_link(move || {
+        let Some(g) = weak.upgrade() else { return };
+        let phase = g.detail.borrow().book.slot(&link_key).map(|slot| slot.phase);
+        if let Some(Phase::Bound { task_id }) = phase {
+            show_main_window(&g);
+            crate::state::open_replace_link(&g, task_id);
+        }
+    });
     // DLG1 Unit 4: composed-row copy buttons copy the exact text the
     // window currently paints (elided in the row, full in the Tooltip).
     let weak_window = window.as_weak();

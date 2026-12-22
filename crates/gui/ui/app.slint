@@ -213,6 +213,7 @@ import { DownloadsView } from "views/downloads.slint";
 import { AddView } from "views/add.slint";
 import { SettingsView, SettingsNavItem, SettingsPages } from "views/settings.slint";
 import { AboutView } from "views/about.slint";
+import { ReplaceLinkDialog } from "relink.slint";
 import { PopupWindow } from "popup.slint";
 export { PopupWindow }
 import { IntegrationWindow } from "integration.slint";
@@ -556,6 +557,15 @@ export component AppWindow inherits Window {
     callback remove(float);
     callback delete-file(float);
     callback copy-url(float);
+    // Replace link dialog: Rust opens it for one task and closes it once the
+    // engine took the new link.
+    callback replace-link(float);
+    callback relink-accept();
+    in-out property <bool> relink-open: false;
+    in-out property <float> relink-id;
+    in-out property <string> relink-url;
+    in property <string> relink-filename;
+    in-out property <string> relink-error;
     callback open-file(float);
     callback open-folder(float);
     callback add-submitted;
@@ -936,6 +946,7 @@ export component AppWindow inherits Window {
                             dismiss(key) => { root.dismiss-notice(key); }
                             delete-file(id) => { root.delete-file(id); }
                             copy-url(id) => { root.copy-url(id); }
+                            replace-link(id) => { root.replace-link(id); }
                             open-file(id) => { root.open-file(id); }
                             open-folder(id) => { root.open-folder(id); }
                         }
@@ -1327,6 +1338,16 @@ export component AppWindow inherits Window {
         y: 4px;
         width: 120px;
         clicked => { root.view = 0; root.library = 0; }
+    }
+    ReplaceLinkDialog {
+        width: 100%;
+        height: 100%;
+        open: root.relink-open;
+        filename: root.relink-filename;
+        url <=> root.relink-url;
+        error: root.relink-error;
+        accept => { root.relink-accept(); }
+        cancel => { root.relink-open = false; shell-scope.focus(); }
     }
         ResizeFrame {
             frame: root.frame;

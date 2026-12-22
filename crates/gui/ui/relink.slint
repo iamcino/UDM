@@ -1,0 +1,94 @@
+import { Theme, TextField, DialogFrame, DialogHeader, DialogBody, DialogFooter } from "@cino-ui";
+import { I18n } from "i18n.slint";
+import { UdmState } from "state.slint";
+import { ActionButton } from "widgets.slint";
+
+// Give a stopped download a new link when the old one has expired. Same
+// scrim and DialogFrame pattern as the category editor: Esc cancels, Enter
+// continues the download.
+export component ReplaceLinkDialog inherits Rectangle {
+    in property <bool> open;
+    in property <string> filename;
+    in-out property <string> url;
+    in property <string> error;
+    callback accept();
+    callback cancel();
+
+    visible: root.open;
+    background: Theme.scrim;
+
+    TouchArea { }
+
+    FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.cancel();
+                return EventResult.accept;
+            }
+            if (event.text == Key.Return) {
+                root.accept();
+                return EventResult.accept;
+            }
+            reject
+        }
+
+        DialogFrame {
+            x: max(24px, (root.width - self.width) / 2);
+            y: max(24px, (root.height - self.height) / 2);
+            content-width: min(560px, root.width - 48px);
+
+            DialogHeader { title: I18n.tr("Replace link"); }
+            DialogBody {
+                VerticalLayout {
+                    spacing: 12px;
+                    Text {
+                        text: root.filename;
+                        color: Theme.label;
+                        font-size: 13px * UdmState.text-scale;
+                        font-weight: 600;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: I18n.tr("Open the page you downloaded from, copy the new link and paste it here. UDM checks that it is the same file and continues from where it stopped.");
+                        color: Theme.label2;
+                        font-size: 12px * UdmState.text-scale;
+                        wrap: word-wrap;
+                    }
+                    url-field := TextField {
+                        text <=> root.url;
+                        placeholder: "https://";
+                        label: I18n.tr("New link");
+                        accepted(value) => { root.accept(); }
+                    }
+                    if root.error != "": Text {
+                        text: root.error;
+                        color: UdmState.err;
+                        font-size: 12px * UdmState.text-scale;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            DialogFooter {
+                ActionButton { label: I18n.tr("Cancel"); clicked => { root.cancel(); } }
+                ActionButton {
+                    label: I18n.tr("Continue download");
+                    primary: true;
+                    is-enabled: root.url != "";
+                    clicked => { root.accept(); }
+                }
+            }
+        }
+    }
+
+    changed open => { focus-grab.running = root.open; }
+    focus-grab := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (root.open) { url-field.focus-input(); }
+        }
+    }
+}

@@ -22,7 +22,7 @@ use crate::error::{Error, Result};
 use crate::hash;
 use crate::net::stack::{FamilyPaths, FamilyRoute};
 use crate::net::stack::{Opened, ProbeInfo, RequestSpec};
-use crate::store::records::{RouteState, SegmentState, TaskState, OPEN_ENDED};
+use crate::store::records::{LinkRefresh, RouteState, SegmentState, TaskState, OPEN_ENDED};
 use crate::util;
 
 /// What the task runner is allowed to touch.
@@ -109,6 +109,7 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
     // B3: register the run generation once per run so a policy enabled mid-run
     // can hand out a context. Preserves scope buckets: retries mint no burst.
     ctx.state.budget.begin_run(id, ctx.generation);
+    let mut revisited_at: Option<u64> = None;
 
     loop {
         if token.is_cancelled() {
@@ -157,6 +158,25 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
                     ));
                     fail(&ctx, &cell, &final_error);
                     return;
+                }
+                // A redirect target is often a signed link that expires while
+                // the task's own URL still works. Ask that URL for a fresh
+                // one. No new byte since the last time means it did not help.
+                if e.is_expired_link() && !attempt_relinquished(&ctx, &cell, &token) {
+                    let received = cell.received.load(Ordering::Relaxed);
+                    if revisited_at != Some(received) && revisit_original(&ctx, &cell) {
+                        revisited_at = Some(received);
+                        ctx.state.log(
+                            LogLevel::Info,
+                            format!(
+                                "#{} {}: {} - asking the original link again",
+                                id,
+                                filename_of(&cell),
+                                e.short()
+                            ),
+                        );
+                        continue;
+                    }
                 }
                 // A representation mismatch is not a network hiccup and does
                 // not consume `attempts`. The budget is `representation_restarts`
@@ -252,6 +272,26 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
             }
         }
     }
+}
+
+/// Send the next attempt back to the task's own URL. `false` when the failed
+/// request already went there.
+fn revisit_original(ctx: &RunCtx, cell: &TaskCell) -> bool {
+    let mut record = cell.record.write();
+    let _segments = cell.segments.write();
+    if cell.fence(ctx.generation).is_err()
+        || record.final_url.trim().is_empty()
+        || record.final_url == record.url
+    {
+        return false;
+    }
+    record.final_url = record.url.clone();
+    if record.link_refresh == LinkRefresh::None {
+        record.link_refresh = LinkRefresh::Revisit;
+    }
+    *cell.recorded_probe.write() = None;
+    cell.bump_persist_epoch();
+    true
 }
 
 /// Clears `running` even if a worker panics.
@@ -469,7 +509,9 @@ async fn acquire_probe(
     // A capture-store context must ride the probe itself; a cached or
     // recorded probe taken without it cannot stand in for this task.
     let has_capture = capture_context(ctx, cell)?.is_some();
-    if is_integration && !has_capture {
+    // A probe cached before the link was refreshed names the expired one.
+    let refreshing = cell.record.read().link_refresh != LinkRefresh::None;
+    if is_integration && !has_capture && !refreshing {
         if let Some(probe) = cell.recorded_probe.read().clone() {
             return Ok(probe);
         }
@@ -2722,13 +2764,14 @@ fn compare_bound(
     bound: &crate::store::records::RepresentationBound,
     probe: &ProbeInfo,
     flushed: bool,
+    refresh: LinkRefresh,
 ) -> BoundCompare {
     if bound.header_scope != crate::store::records::HEADER_SCOPE_NONE
         || !crate::net::vary_allows_none_scope(crate::net::vary(&probe.headers).as_deref())
     {
         return BoundCompare::Mismatch("header scope");
     }
-    if bound.final_url != probe.final_url {
+    if bound.final_url != probe.final_url && refresh == LinkRefresh::None {
         return BoundCompare::Mismatch("final_url");
     }
     match probe.etag.as_deref() {
@@ -2773,6 +2816,7 @@ fn commit_identity(
         record.representation_bound = Some(bound.clone());
     }
     record.logical_url_identity = true;
+    record.link_refresh = LinkRefresh::None;
     record.final_url = probe.final_url.clone();
     record.etag = probe.etag.clone();
     record.last_modified = probe.last_modified.clone();
@@ -2807,8 +2851,19 @@ async fn reconcile_representation(
     ) {
         return Err(Error::UnsupportedCoding);
     }
-    let bound = cell.record.read().representation_bound.clone();
+    let (bound, refresh, known_size) = {
+        let record = cell.record.read();
+        (
+            record.representation_bound.clone(),
+            record.link_refresh,
+            record.total_size,
+        )
+    };
     if bound.is_none() && segments_flushed(cell) {
+        // Without a strong ETag only the length can tell files apart.
+        if refresh == LinkRefresh::Replaced && known_size.is_some() && known_size != probe.size {
+            return Err(Error::DifferentFile);
+        }
         ctx.state.log(
             LogLevel::Warn,
             format!(
@@ -2831,10 +2886,18 @@ async fn reconcile_representation(
     let flushed = segments_flushed(cell);
     let bound = cell.record.read().representation_bound.clone();
     match bound {
-        Some(bound) => match compare_bound(&bound, probe, flushed) {
-            BoundCompare::Same => commit_identity(ctx, cell, probe, None),
+        Some(bound) => match compare_bound(&bound, probe, flushed, refresh) {
+            BoundCompare::Same if bound.final_url == probe.final_url => {
+                commit_identity(ctx, cell, probe, None)
+            }
+            BoundCompare::Same => {
+                let mut updated = bound;
+                updated.final_url = probe.final_url.clone();
+                commit_identity(ctx, cell, probe, Some(updated))
+            }
             BoundCompare::Upgrade(size) => {
                 let mut updated = bound;
+                updated.final_url = probe.final_url.clone();
                 updated.total_size = Some(size);
                 commit_identity(ctx, cell, probe, Some(updated))
             }
@@ -2844,6 +2907,9 @@ async fn reconcile_representation(
                     url = %url_for_log(&probe.final_url),
                     "representation mismatch"
                 );
+                if refresh == LinkRefresh::Replaced && flushed {
+                    return Err(Error::DifferentFile);
+                }
                 Err(Error::RemoteChanged)
             }
         },
