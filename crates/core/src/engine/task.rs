@@ -1412,6 +1412,9 @@ async fn transfer(
             && ctx.state.net.effective_pref(plan.pref) != TransportPref::Http3Only
         {
             plan.pref = TransportPref::NoHttp3;
+            if matches!(e, Error::Stall { .. }) {
+                ctx.state.net.pause_h3(&plan.request_url);
+            }
         }
         *cell.segment_retry.lock() = Some(SegmentRetry {
             segment: index as u32,

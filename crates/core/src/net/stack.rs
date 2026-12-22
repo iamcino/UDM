@@ -348,6 +348,13 @@ impl Opened {
     }
 }
 
+/// How long an HTTP/3 request may go without response headers before the
+/// request moves to TCP. The pool's own timeouts add up to a minute, which
+/// the user sees as a download stuck at 0%.
+const H3_HEADER_WAIT: Duration = Duration::from_secs(3);
+/// How long an origin whose HTTP/3 went silent stays on TCP.
+const H3_PAUSE: Duration = Duration::from_secs(600);
+
 struct Inner {
     h2_experiment: RwLock<Option<FamilyPaths>>,
     h2_experiment_task: Arc<tokio::sync::Mutex<()>>,
@@ -376,6 +383,10 @@ struct Inner {
     host_cooldowns: RwLock<
         std::collections::HashMap<(String, String, u16), std::time::Instant>,
     >,
+    /// Origins whose HTTP/3 went silent, and when to try it again. Apart
+    /// from the Alt-Svc failure count, which any answered request resets:
+    /// a path can answer HEAD and still lose the download. In-memory only.
+    h3_paused: RwLock<std::collections::HashMap<String, std::time::Instant>>,
 }
 
 /// Holds the segment tail flush after the response body has been dropped.
@@ -484,6 +495,7 @@ impl NetStack {
                 tail_flush: RwLock::new(None),
                 probe_cache: RwLock::new(std::collections::HashMap::new()),
                 host_cooldowns: RwLock::new(std::collections::HashMap::new()),
+                h3_paused: RwLock::new(std::collections::HashMap::new()),
             }),
         })
     }
@@ -874,7 +886,9 @@ impl NetStack {
         }
 
         if let Some(entry) = self.h3_target(&parsed, effective) {
-            match self.probe_h3(&parsed, &entry, headers).await {
+            let probe = self.probe_h3(&parsed, &entry, headers);
+            let only_h3 = effective == TransportPref::Http3Only;
+            match self.h3_or_give_up(url, only_h3, probe).await {
                 Ok(info) => {
                     self.record_h3_success(&entry.origin);
                     return Ok(info);
@@ -1133,8 +1147,12 @@ impl NetStack {
         if let Some(route) = &spec.family_route {
             // IPv6 dispatch never enters H3. IPv4 uses only the endpoint frozen
             // before admission, even if a later response advertises another port.
-            if let Some((pool, entry)) = &route.h3 {
-                match self.h3_exchange(pool, spec.clone(), entry).await {
+            let h3 = route.h3.as_ref().filter(|_| !self.h3_is_paused(&parsed));
+            if let Some((pool, entry)) = h3 {
+                let exchange = self.h3_exchange(pool, spec.clone(), entry);
+                // A captured POST must not be sent twice just for being slow.
+                let patient = spec.body.is_some();
+                match self.h3_or_give_up(&spec.url, patient, exchange).await {
                     Ok((response, final_url)) => {
                         self.record_h3_success(&entry.origin);
                         self.learn_alt_svc_headers(&response.headers, &final_url);
@@ -1156,12 +1174,13 @@ impl NetStack {
         let effective = self.effective_pref(pref);
 
         if let Some(entry) = self.h3_target(&parsed, effective) {
-            let result = async {
+            let exchange = async {
                 let pool = self.h3_pool()?;
                 self.h3_exchange(&pool, spec.clone(), &entry).await
-            }
-            .await;
-            match result {
+            };
+            // A captured POST must not be sent twice just for being slow.
+            let patient = effective == TransportPref::Http3Only || spec.body.is_some();
+            match self.h3_or_give_up(&spec.url, patient, exchange).await {
                 Ok((response, final_url)) => {
                     self.record_h3_success(&entry.origin);
                     self.learn_alt_svc_headers(&response.headers, &final_url);
@@ -1243,6 +1262,9 @@ impl NetStack {
         }
         let https_port = url.port_or_known_default().unwrap_or(443);
         let key = origin_key(&host, https_port);
+        if pref != TransportPref::Http3Only && self.h3_is_paused(url) {
+            return None;
+        }
 
         if let Some(entry) = self.inner.alt_svc.get(&key) {
             if entry.host.eq_ignore_ascii_case(&host)
@@ -1257,6 +1279,51 @@ impl NetStack {
             return Some(AltSvcEntry::new(&host, https_port, 0));
         }
         None
+    }
+
+    /// Run an HTTP/3 exchange, but unless `patient` stop waiting for its
+    /// headers after [`H3_HEADER_WAIT`] and keep the origin off HTTP/3.
+    async fn h3_or_give_up<T>(
+        &self,
+        url: &str,
+        patient: bool,
+        exchange: impl std::future::Future<Output = Result<T>>,
+    ) -> Result<T> {
+        if patient {
+            return exchange.await;
+        }
+        match tokio::time::timeout(H3_HEADER_WAIT, exchange).await {
+            Ok(result) => result,
+            Err(_) => {
+                self.pause_h3(url);
+                Err(Error::Timeout {
+                    secs: H3_HEADER_WAIT.as_secs(),
+                })
+            }
+        }
+    }
+
+    /// Keep `url`'s origin on HTTP/2 and HTTP/1.1 for [`H3_PAUSE`]. Tasks set
+    /// to HTTP/3 only ignore this.
+    pub(crate) fn pause_h3(&self, url: &str) {
+        let Some(origin) = Url::parse(url).ok().as_ref().and_then(origin_of) else {
+            return;
+        };
+        let now = std::time::Instant::now();
+        let mut paused = self.inner.h3_paused.write();
+        paused.retain(|_, until| *until > now);
+        paused.insert(origin, now + H3_PAUSE);
+    }
+
+    fn h3_is_paused(&self, url: &Url) -> bool {
+        let Some(origin) = origin_of(url) else {
+            return false;
+        };
+        self.inner
+            .h3_paused
+            .read()
+            .get(&origin)
+            .is_some_and(|until| *until > std::time::Instant::now())
     }
 
     fn record_h3_failure(&self, origin: &str) {
@@ -1343,6 +1410,10 @@ impl NetStack {
         self.inner.alt_svc.put(entry.clone());
         Some(entry)
     }
+}
+
+fn origin_of(url: &Url) -> Option<String> {
+    Some(origin_key(url.host_str()?, url.port_or_known_default()?))
 }
 
 fn opened_from_http12(response: reqwest::Response, read_timeout: bool) -> Opened {
