@@ -283,10 +283,10 @@ pub fn snapshot_speed_text(snapshot: &TaskSnapshot, vietnamese: bool) -> String 
         format!(
             "{} {}",
             if vietnamese { "xác minh" } else { "verifying" },
-            util::human_speed(snapshot.verify_bps)
+            crate::num::human_speed(snapshot.verify_bps)
         )
     } else if snapshot.state == TaskState::Downloading && snapshot.speed_bps > 0.0 {
-        util::human_speed(snapshot.speed_bps)
+        crate::num::human_speed(snapshot.speed_bps)
     } else {
         String::new()
     }
@@ -602,10 +602,10 @@ fn live_model(
         url: snapshot.url.clone(),
         status: text(snapshot.state.label(), vietnamese),
         size_text: match snapshot.total_size {
-            Some(total) => util::human_bytes(total as f64),
+            Some(total) => crate::num::human_bytes(total as f64),
             None => text("unknown", vietnamese),
         },
-        downloaded_text: util::human_bytes(snapshot.received as f64),
+        downloaded_text: crate::num::human_bytes(snapshot.received as f64),
         percent_text,
         percent,
         speed_text: if speed.is_empty() {
@@ -668,7 +668,7 @@ pub fn average_speed_text(snapshot: &TaskSnapshot, _now_ms: i64) -> String {
     match snapshot.state {
         TaskState::Downloading => {
             if snapshot.avg_speed_bps > 0.5 && snapshot.avg_speed_bps.is_finite() {
-                util::human_speed(snapshot.avg_speed_bps)
+                crate::num::human_speed(snapshot.avg_speed_bps)
             } else {
                 String::new()
             }
@@ -676,7 +676,7 @@ pub fn average_speed_text(snapshot: &TaskSnapshot, _now_ms: i64) -> String {
         TaskState::Completed => match (snapshot.started_at, snapshot.finished_at) {
             (Some(start), Some(end)) if end > start + 1000 && snapshot.received > 0 => {
                 let secs = (end - start) as f64 / 1000.0;
-                util::human_speed(snapshot.received as f64 / secs)
+                crate::num::human_speed(snapshot.received as f64 / secs)
             }
             _ => String::new(),
         },
@@ -1579,8 +1579,8 @@ mod tests {
         assert_eq!(model.percent_text, "50%");
         assert!(!model.speed_text.is_empty() && model.speed_text != MISSING);
         assert!(model.eta_text.contains("left"));
-        assert_eq!(model.size_text, util::human_bytes(4096.0));
-        assert_eq!(model.downloaded_text, util::human_bytes(2048.0));
+        assert_eq!(model.size_text, crate::num::human_bytes(4096.0));
+        assert_eq!(model.downloaded_text, crate::num::human_bytes(2048.0));
     }
 
     #[test]
@@ -1675,7 +1675,7 @@ mod tests {
         live.received = 10 * 1024 * 1024;
         live.started_at = Some(1_000);
         live.avg_speed_bps = 1024.0 * 1024.0;
-        assert_eq!(average_speed_text(&live, 11_000), util::human_speed(1024.0 * 1024.0));
+        assert_eq!(average_speed_text(&live, 11_000), crate::num::human_speed(1024.0 * 1024.0));
         live.avg_speed_bps = 0.0;
         assert_eq!(average_speed_text(&live, 11_000), "");
         live.state = TaskState::Paused;
@@ -1683,7 +1683,7 @@ mod tests {
         assert_eq!(average_speed_text(&live, 60_000), "");
         live.state = TaskState::Completed;
         live.finished_at = Some(11_000);
-        assert_eq!(average_speed_text(&live, 90_000), util::human_speed(1024.0 * 1024.0));
+        assert_eq!(average_speed_text(&live, 90_000), crate::num::human_speed(1024.0 * 1024.0));
         live.started_at = None;
         assert_eq!(average_speed_text(&live, 11_000), "");
 

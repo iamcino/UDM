@@ -8,7 +8,7 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use usagi::engine::queue_run::{QueuePlan, QueueView};
 use usagi::engine::schedule::{LocalTime, Naive, WeekdaySet};
 use usagi::engine::TaskSnapshot;
-use usagi::{util, TaskState};
+use usagi::TaskState;
 
 use crate::state::{refresh, toast, Gui};
 use crate::{AppWindow, QueueFile, QueuePage, QueueTab};
@@ -137,10 +137,10 @@ fn file_row(task: &TaskSnapshot, waiting: bool, vietnamese: bool) -> QueueFile {
     let size = match task.total_size {
         Some(total) if task.received > 0 => format!(
             "{} / {}",
-            util::human_bytes(task.received as f64),
-            util::human_bytes(total as f64)
+            crate::num::human_bytes(task.received as f64),
+            crate::num::human_bytes(total as f64)
         ),
-        Some(total) => util::human_bytes(total as f64),
+        Some(total) => crate::num::human_bytes(total as f64),
         None => String::new(),
     };
     QueueFile {

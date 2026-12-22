@@ -2,6 +2,29 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.12.0
+
+### Thay đổi
+
+- UDM tải media dạng luồng (HLS và DASH) thành một tệp MP4, cho chọn chất lượng, chỉ âm thanh hoặc phụ đề.
+- Tiện ích trình duyệt tìm media trên trang và hiện nút tải ngay trên video, không làm gián đoạn việc xem. Nội dung phát trực tiếp và media được bảo vệ thì không tải, và UDM nói rõ lý do.
+- Hàng đợi gom tệp lại để tải sau, hoặc chạy và dừng theo ngày giờ bạn đặt khi UDM đang mở.
+- Lượt tải có đường dẫn hết hạn sẽ tải tiếp bằng đường dẫn mới, và mục Thay đường dẫn cho bạn tự dán đường dẫn mới.
+- Ngôn ngữ và màu nhấn có thêm lựa chọn Tự động.
+- Cửa sổ Chi tiết lượt tải gọn hơn, khi có lỗi thì hiện rõ lý do.
+- HTTP/3 chạy được qua IPv6, và tự tắt với địa chỉ đi qua proxy hệ thống.
+- Tệp tải xong mang dấu "từ Internet" của Windows, để Windows kiểm tra khi bạn mở tệp.
+- Trang Giới thiệu được sắp xếp lại, danh sách chọn, ô số và nút bấm đồng bộ một kiểu theo Cino UI 0.15.3.
+
+### Sửa lỗi
+
+- Lượt tải qua HTTP/3 không còn đứng lâu rồi mới tải xong.
+- Cửa sổ Chi tiết lượt tải không còn cắt mất nút, và hiện giờ theo múi giờ của bạn.
+- Sau khi cập nhật trong ứng dụng, danh sách ứng dụng của Windows hiện đúng phiên bản mới.
+- Chữ vẫn dễ đọc trên kính mỏng ở chế độ sáng khi hình nền tối.
+- Kết nối trình duyệt Chromium không còn đòi nhập ID tiện ích khi bạn dùng bản trên cửa hàng.
+- Dung lượng và tốc độ dùng dấu phẩy thập phân ở mọi nơi khi UDM hiển thị tiếng Việt.
+
 ## 0.11.0
 
 ### Thay đổi

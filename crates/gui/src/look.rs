@@ -39,6 +39,7 @@ pub fn resolve(ui: &AppWindow) {
         let vietnamese = events.get_has_os_language() && !events.get_os_english();
         ui.set_language_index(if vietnamese { 1 } else { 0 });
     }
+    crate::num::set_vietnamese(ui.get_language_index() == 1);
 }
 
 /// Reads the Windows values and calls `changed` each time they move. Keep

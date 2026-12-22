@@ -1311,6 +1311,10 @@ fn landing_pictures() {
         ("disk-images", "2"),
     ];
     for (language, l) in [(0, "en"), (1, "vi")] {
+        // As the app writes numbers in each language.
+        let num = |text: &str| -> slint::SharedString {
+            if language == 1 { text.replace('.', ",").into() } else { text.into() }
+        };
         let say = |text: &str| -> slint::SharedString {
             if language == 1 { crate::i18n::vi(text).into() } else { text.into() }
         };
@@ -1319,9 +1323,9 @@ fn landing_pictures() {
                 let mut r = row(i as i32 + 1, f.1, &say(f.2));
                 r.name = f.0.into();
                 r.percent = f.3;
-                r.received_text = f.4.into();
-                r.total_text = f.5.into();
-                r.speed_text = f.6.into();
+                r.received_text = num(f.4);
+                r.total_text = num(f.5);
+                r.speed_text = num(f.6);
                 r.glyph = crate::state::glyph_for(f.0).into();
                 r
             });
@@ -1347,9 +1351,9 @@ fn landing_pictures() {
                 queued_count: 1,
                 paused_count: 1,
                 completed_count: 2,
-                speed_text: "24.6 MiB/s".into(),
+                speed_text: num("24.6 MiB/s"),
                 disk_text: "517.0 GiB free of 930.4 GiB".into(),
-                disk_free_text: "517.0 GiB".into(),
+                disk_free_text: num("517.0 GiB"),
                 disk_note_text: say("free"),
                 disk_fraction: 0.5,
                 ..Default::default()

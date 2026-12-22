@@ -723,13 +723,13 @@ fn drain_probe(g: &Rc<Gui>) {
                 .or_else(|| draft::suggest_filename(&session.draft.url));
             session.preview_resolved = true;
             session.preview_resumable = item.accept_ranges;
-            session.preview_size_text = util::human_bytes_opt(item.size);
+            session.preview_size_text = crate::num::human_bytes_opt(item.size);
             session.preview_type_text = preview_type_text(g, name.as_deref());
             session.preview_text = format!(
                 "{}: {} - {}",
                 tr(g, "Metadata"),
                 name.unwrap_or_else(|| tr(g, "(unknown)")),
-                util::human_bytes_opt(item.size)
+                crate::num::human_bytes_opt(item.size)
             );
             if !session.filename_dirty {
                 if let Some(hint) = hint {
