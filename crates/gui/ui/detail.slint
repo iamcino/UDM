@@ -66,9 +66,19 @@ component CardRow inherits Rectangle {
     in property <string> copy-description;
     in property <bool> last: false;
     callback copy;
+    // Most lines the value may take. The window has a fixed height, so a
+    // signed CDN link must not grow the card into the footer; the rest is
+    // elided, and the Tooltip and the copy button still give all of it.
+    in property <int> max-lines: 1;
     // Grow with Windows text size; wrap long Save-to paths instead of
     // clipping the row (Shen r4 Desert detail).
-    height: max(44px + Theme.line-grow, value-text.preferred-height + 16px);
+    height: max(44px + Theme.line-grow, root.value-height + 16px);
+    property <length> value-height: min(value-text.preferred-height, root.max-lines * line-probe.preferred-height);
+    line-probe := Text {
+        visible: false;
+        text: "Ag";
+        font-size: 12.5px * UdmState.text-scale;
+    }
     HorizontalLayout {
         padding-left: 14px;
         padding-right: root.copyable ? 6px : 14px;
@@ -86,17 +96,23 @@ component CardRow inherits Rectangle {
             font-size: 12.5px * UdmState.text-scale;
             overflow: elide;
         }
-        value-text := Text {
+        Rectangle {
             horizontal-stretch: 1;
             min-width: 0px;
             preferred-width: 0px;
-            vertical-alignment: center;
-            text: root.value;
-            color: Theme.label;
-            font-size: 12.5px * UdmState.text-scale;
-            wrap: word-wrap;
-            overflow: elide;
-            Tooltip { text: @markdown("\{root.value}"); }
+            value-text := Text {
+                // Its own height, so a cut value keeps its first lines.
+                x: 0px;
+                y: (parent.height - self.height) / 2;
+                width: parent.width;
+                height: root.value-height;
+                text: root.value;
+                color: Theme.label;
+                font-size: 12.5px * UdmState.text-scale;
+                wrap: root.max-lines == 1 ? no-wrap : word-wrap;
+                overflow: elide;
+                Tooltip { text: @markdown("\{root.value}"); }
+            }
         }
         if root.copyable: VerticalLayout {
             horizontal-stretch: 0;
@@ -207,6 +223,9 @@ export component DetailWindow inherits Window {
     in-out property <bool> window-maximized: false;
     // W4 kit frame state, written by bind_frame's changed callback.
     in-out property <WindowFrame> frame: { active: true, resizable: false, minimize: true, maximize: false, radius: 8px, caption-height: 32px, button-width: 46px };
+
+    // A message above the card needs the room the second line would take.
+    property <int> value-lines: root.waiting || root.notice-text != "" || root.error-text != "" ? 1 : 2;
 
     in property <string> filename-text;
     in property <string> url-text;
@@ -323,7 +342,9 @@ export component DetailWindow inherits Window {
                 VerticalLayout {
                     vertical-stretch: 1;
                     padding-left: 20px; padding-right: 20px;
-                    padding-top: 4px; padding-bottom: 14px;
+                    padding-top: 4px;
+                    // Room for a two-line error above the card.
+                    padding-bottom: root.value-lines == 1 ? 4px : 14px;
                     spacing: 12px;
 
                     // Header: file-type tile, name, state badges.
@@ -457,6 +478,7 @@ export component DetailWindow inherits Window {
                                 icon: Glyphs.link;
                                 key: I18n.tr("URL");
                                 value: root.url-text;
+                                max-lines: root.value-lines;
                                 copyable: true;
                                 copy-description: I18n.tr("Copy URL");
                                 copy => { root.copy-url(); }
@@ -465,6 +487,7 @@ export component DetailWindow inherits Window {
                                 icon: Glyphs.folder;
                                 key: I18n.tr("Save to");
                                 value: root.destination-text;
+                                max-lines: root.value-lines;
                                 copyable: true;
                                 copy-description: I18n.tr("Copy Destination");
                                 copy => { root.copy-destination(); }

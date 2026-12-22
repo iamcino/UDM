@@ -311,6 +311,46 @@ fn assert_title_icon(pixels: &[Rgb8Pixel], width: u32, name: &str, theme: i32) {
 }
 
 #[test]
+fn detail_long_link_and_path_keep_the_footer_in_place() {
+    // A signed Discord link wrapped to six lines and pushed the buttons out
+    // of the fixed-height window (owner report 2026-12-22).
+    install();
+    let (width, height) = (560u32, 528u32);
+    let footer = |long: bool, error: &str| {
+        let ui = build_detail(0, 1);
+        let window = crate::state::test_platform::latest_window();
+        if long {
+            ui.set_url_text(
+                format!(
+                    "https://cdn.example.com/attachments/1000000000000000001/1000000000000000002/report.pdf?ex=00000001&is=00000002&hm={}&",
+                    "0123456789abcdef".repeat(4)
+                )
+                .into(),
+            );
+            ui.set_destination_text(
+                format!("C:\\Users\\Cino\\Downloads\\{}report.pdf", "long-folder-name\\".repeat(8)).into(),
+            );
+        }
+        ui.set_error_text(error.into());
+        let pixels = render_frame(&window, width, height);
+        if let Some(dir) = std::env::var_os("UDM_SECTION2_RENDER_DIR") {
+            let name = format!("detail-link-{long}-error-{}.png", !error.is_empty());
+            save(std::path::Path::new(&dir), &name, &pixels, width, height);
+        }
+        ui.hide().unwrap();
+        // The hairline above the buttons and everything under it.
+        pixels[(width * (height - 66)) as usize..].to_vec()
+    };
+    let expected = footer(false, "");
+    assert!(footer(true, "") == expected, "a long link moved the footer");
+    let error = "destination already exists: C:/Users/Cino/Downloads/a-very-long-path-component/failed-download.bin.udm.part";
+    assert!(
+        footer(true, error) == expected,
+        "a long link under an error moved the footer"
+    );
+}
+
+#[test]
 fn detail_footer_spreads_full_content_width() {
     install();
     let ui = build_detail(0, 1);

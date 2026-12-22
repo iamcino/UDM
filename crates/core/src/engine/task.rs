@@ -1295,7 +1295,6 @@ async fn transfer(
         cell.uses_family_paths.store(true, Ordering::Release);
         return transfer_families(ctx, cell, &plan, token, experiment.is_some()).await;
     }
-    let plan = &plan;
     *cell.segment_retry.lock() = None;
     let count = cell.segments.read().len();
     // Per-segment supervision (0.2.2): a segment that fails with a
@@ -1338,7 +1337,7 @@ async fn transfer(
         });
     }
     for index in 0..count {
-        spawn_segment(&mut set, ctx, cell, plan, token, index, Duration::ZERO);
+        spawn_segment(&mut set, ctx, cell, &plan, token, index, Duration::ZERO);
     }
 
     let mut errors: Vec<Error> = Vec::new();
@@ -1366,9 +1365,9 @@ async fn transfer(
             // multi-segment download, split the largest remaining segment so
             // idle connections help finish slow tails.
             if count > 1 && !abort && !token.is_cancelled() {
-                if let Some(stolen_idx) = try_steal_segment(ctx, cell, plan, max_segments) {
+                if let Some(stolen_idx) = try_steal_segment(ctx, cell, &plan, max_segments) {
                     seg_retries.push(0);
-                    spawn_segment(&mut set, ctx, cell, plan, token, stolen_idx, Duration::ZERO);
+                    spawn_segment(&mut set, ctx, cell, &plan, token, stolen_idx, Duration::ZERO);
                 }
             }
             continue;
@@ -1405,6 +1404,15 @@ async fn transfer(
             continue;
         }
         seg_retries[index] += 1;
+        // `open` only falls back when QUIC fails before the headers. A body
+        // that goes silent after them counts as an HTTP/3 success there, so
+        // without this every retry would wait out the stall on the same
+        // path. Later attempts of this run use HTTP/2 or HTTP/1.1.
+        if matches!(e, Error::Stall { .. } | Error::Timeout { .. } | Error::Http3(_))
+            && ctx.state.net.effective_pref(plan.pref) != TransportPref::Http3Only
+        {
+            plan.pref = TransportPref::NoHttp3;
+        }
         *cell.segment_retry.lock() = Some(SegmentRetry {
             segment: index as u32,
             attempt: seg_retries[index],
@@ -1428,7 +1436,7 @@ async fn transfer(
                 util::human_duration_ms(delay.as_millis() as i64)
             ),
         );
-        spawn_segment(&mut set, ctx, cell, plan, token, index, delay);
+        spawn_segment(&mut set, ctx, cell, &plan, token, index, delay);
     }
 
     if token.is_cancelled() {
