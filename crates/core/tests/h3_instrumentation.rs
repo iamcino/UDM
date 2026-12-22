@@ -1303,3 +1303,28 @@ fn assert_tree_has_no_harness_ca(dir: &Path) -> Result<(), String> {
     }
     Ok(())
 }
+
+/// HTTP/3 reaches an origin that only listens on IPv6, and stays off it while
+/// the pool is the IPv4 half of a dual-path transfer.
+#[tokio::test(flavor = "multi_thread")]
+async fn http3_dials_ipv6() -> Result<(), String> {
+    let loopback = std::net::Ipv6Addr::LOCALHOST;
+    let resolves = std::net::ToSocketAddrs::to_socket_addrs("localhost:0")
+        .is_ok_and(|mut addrs| addrs.any(|addr| addr.ip() == loopback));
+    if !resolves || std::net::UdpSocket::bind((loopback, 0)).is_err() {
+        eprintln!("skipped: localhost has no IPv6 address here");
+        return Ok(());
+    }
+    let ca = HarnessCa::generate()?;
+    let server = ca.spawn_h3_on(loopback.into()).await?;
+    let url = origin_url(server.addr);
+    let pool = harness_pool(&ca, Duration::from_secs(2))?;
+    pool.set_ipv4_only(true);
+    if fetch(&pool, &url).await.is_ok() {
+        return Err("an IPv4-only pool reached an IPv6 origin".to_string());
+    }
+    pool.set_ipv4_only(false);
+    fetch(&pool, &url).await?;
+    server.shutdown().await;
+    Ok(())
+}

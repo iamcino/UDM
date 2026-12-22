@@ -135,11 +135,13 @@ impl HarnessCa {
 
     /// Bind `127.0.0.1:0` and answer HTTP/3 on the certificate from this CA.
     pub async fn spawn_h3(&self) -> Result<QuicHarness, String> {
-        let endpoint = quinn::Endpoint::server(
-            self.quic_server_config()?,
-            SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
-        )
-        .map_err(|e| format!("quic bind: {e}"))?;
+        self.spawn_h3_on(Ipv4Addr::LOCALHOST.into()).await
+    }
+
+    /// [`Self::spawn_h3`] on another loopback address, such as `::1`.
+    pub async fn spawn_h3_on(&self, ip: std::net::IpAddr) -> Result<QuicHarness, String> {
+        let endpoint = quinn::Endpoint::server(self.quic_server_config()?, (ip, 0).into())
+            .map_err(|e| format!("quic bind: {e}"))?;
         let addr = endpoint
             .local_addr()
             .map_err(|e| format!("quic address: {e}"))?;

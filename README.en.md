@@ -121,7 +121,7 @@ Queue state (`udm.redb`), logs (`logs\udm.log`), and browser handoff over Native
 - **Why do downloads fail on some sites that work in the browser?**
   Version 0.6.2 addresses two common causes: (1) if another task's `.udm.part` already occupies the target filename, UDM treats it as occupied and applies your conflict policy rather than colliding; (2) browser handoff now carries the referring-page URL (`Referer`) when supplied by the browser so servers requiring `Referer` accept probes and segment requests. In 0.7.0, cookies and `Authorization` headers are forwarded when the context switch is on; if it is off, downloads tied to a browser login session may still need the browser itself.
 - **Behind a corporate HTTP proxy?**
-  In **Settings > TRANSPORT**, keep **Use the system proxy for HTTP/1.1-2** on and select **Never HTTP/3** (QUIC uses UDP and bypasses HTTP proxies).
+  In **Settings > TRANSPORT**, keep **Use the system proxy for HTTP/1.1-2** on. HTTP/3 turns itself off for addresses that go through the proxy; don't select the HTTP/3-only choice.
 - **Zen Browser cannot pair with the extension?**
   Zen Browser 1.21.15b and later has an upstream Native Messaging regression (Zen issue #15432) that can make pairing fail even though UDM is registered correctly; that is a Zen bug, not a UDM registration fault. UDM shows this notice in **Settings > BROWSER INTEGRATION** when it detects the case.
 - **`UDM-cli` cannot open the database?**

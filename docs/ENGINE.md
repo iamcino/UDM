@@ -77,8 +77,13 @@ is negotiated with the server on the TCP/TLS path; HTTP/1.1 remains the
 compatibility path. Failures on a fallback-enabled H3 attempt update the
 learned-service failure state and allow the HTTP path to continue.
 
-System HTTP proxies apply to HTTP/1.1 and HTTP/2 when enabled. QUIC uses
-direct UDP and does not use that proxy. The task badge shows the protocol
+HTTP/3 dials IPv6 and IPv4. The system's address order decides which goes
+first, the next address starts 250 ms later or as soon as one fails, and the
+first to connect is kept. With `dual_stack_paths` on, QUIC stays on IPv4.
+
+System HTTP proxies apply to HTTP/1.1 and HTTP/2 when enabled. QUIC cannot use
+them, so an address the system routes through a proxy does not get HTTP/3
+unless the task is set to HTTP/3 only. The task badge shows the protocol
 used; it does not prove a particular physical connection count.
 
 ## 4. Bind bytes to one representation

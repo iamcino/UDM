@@ -14,6 +14,8 @@ bytes = { workspace = true }
 dunce = { workspace = true }
 flume = { workspace = true }
 futures-util = { workspace = true }
+# The proxy rules reqwest itself applies; same version, already locked.
+hyper-util = { version = "0.1.21", default-features = false, features = ["client-proxy", "client-proxy-system"] }
 h3 = { workspace = true }
 h3-quinn = { workspace = true }
 hex = { workspace = true }
