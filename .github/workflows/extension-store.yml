@@ -2,7 +2,7 @@ name: Extension store preparation
 
 on:
   pull_request:
-    paths: ['extension/**', 'tools/*extension*', 'tools/store-asset-placeholders.py', 'docs/store/**', '.github/workflows/extension-store.yml']
+    paths: ['extension/**', 'tools/*extension*', 'tools/store_listing.py', 'tools/store-pictures.js', 'docs/store/**', '.github/workflows/extension-store.yml']
   workflow_dispatch:
 
 concurrency:
@@ -26,8 +26,13 @@ jobs:
         run: python tools/test-package-extension.py
       - name: Package current extension version
         run: python tools/package-extension.py --out dist/extension-store
-      - name: Verify asset planning dimensions
-        run: python tools/store-asset-placeholders.py --out dist/asset-placeholders
+      - name: Notes, descriptions and pictures for this version
+        run: python tools/store_listing.py --pack dist/store-listing
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-listing
+          path: dist/store-listing/
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: extension-store-dry-run

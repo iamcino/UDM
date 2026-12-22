@@ -2062,27 +2062,64 @@ mod tests {
         let task = engine.task(id).unwrap();
         assert_eq!(task.state, TaskState::Completed, "{:?}", task.error);
         assert!(task.final_path.ends_with("Talk.m4a"));
-        close(&g, true);
 
-        let handoff = crate::IntegrationWindow::new().unwrap();
-        handoff
-            .global::<crate::I18n>()
-            .on_translate(|key, _| crate::i18n::vi(&key).into());
-        handoff.set_language_index(1);
-        handoff.invoke_apply_appearance();
-        handoff.set_filename_text("Talk.mp4".into());
-        handoff.set_host_text("video.example".into());
-        handoff.set_size_text("~512 MB \u{b7} 12:30".into());
-        handoff.set_size_state(2);
-        handoff.set_media_labels(ModelRc::new(VecModel::from(
-            labels
-                .into_iter()
-                .map(SharedString::from)
-                .collect::<Vec<_>>(),
-        )));
-        handoff.show().unwrap();
-        save(handoff.window(), "handoff");
-        let _ = handoff.hide();
+        // The handoff window for the store pictures, with sample data.
+        for (index, language) in ["en", "vi"].into_iter().enumerate() {
+            let tr = move |key: &str| match index {
+                0 => key.to_string(),
+                _ => crate::i18n::vi(key).to_string(),
+            };
+            let list = |items: &[String]| {
+                ModelRc::new(VecModel::from_iter(items.iter().map(SharedString::from)))
+            };
+            let handoff = crate::IntegrationWindow::new().unwrap();
+            handoff
+                .global::<crate::I18n>()
+                .on_translate(move |key, _| tr(&key).into());
+            handoff.set_language_index(index as i32);
+            handoff.set_theme_index(1);
+            handoff.invoke_apply_appearance();
+            handoff.set_filename_text("Aurora over the fjord.mp4".into());
+            handoff.set_host_text("video.example".into());
+            handoff.set_size_text("~512 MiB \u{b7} 12:30".into());
+            handoff.set_size_state(2);
+            handoff.set_media_labels(list(&[
+                "2160p".into(),
+                "1080p".into(),
+                "720p".into(),
+                tr("Audio only"),
+                format!("{}: English", tr("Subtitles")),
+            ]));
+            handoff.set_media_index(1);
+            handoff.set_dir_text(r"C:\Users\Public\Videos".into());
+            handoff.set_category_ids(list(
+                &[
+                    "documents",
+                    "music",
+                    "videos",
+                    "images",
+                    "archives",
+                    "programs",
+                ]
+                .map(String::from),
+            ));
+            handoff.set_category_index(2);
+            handoff.set_category_labels(list(
+                &[
+                    "Documents",
+                    "Music",
+                    "Videos",
+                    "Images",
+                    "Archives",
+                    "Programs",
+                ]
+                .map(tr),
+            ));
+            handoff.show().unwrap();
+            save(handoff.window(), &format!("handoff-{language}"));
+            let _ = handoff.hide();
+        }
+        close(&g, true);
         let _ = ui.hide();
         engine.shutdown();
     }

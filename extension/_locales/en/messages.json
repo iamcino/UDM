@@ -1,7 +1,7 @@
 {
   "appDesc": {
     "description": "Extension short description",
-    "message": "Send browser downloads to the local UDM app."
+    "message": "Send browser downloads, and the media you watch, to the UDM app on your computer."
   },
   "appName": {
     "description": "Extension name",

@@ -1,0 +1,29 @@
+{
+  "reviewed_for": "0.11.0",
+  "summary": {
+    "en": "Send browser downloads, and the media you watch, to the UDM app on your computer.",
+    "vi": "Chuyển lượt tải và media bạn đang xem sang ứng dụng UDM trên máy."
+  },
+  "pictures": [
+    {
+      "name": "1-button",
+      "en": "Download the video you are watching with one button",
+      "vi": "Tải video đang xem bằng một nút"
+    },
+    {
+      "name": "2-quality",
+      "en": "Choose the quality and folder in UDM",
+      "vi": "Chọn chất lượng và nơi lưu trong UDM"
+    },
+    {
+      "name": "3-popup",
+      "en": "See everything the page plays in one list",
+      "vi": "Xem mọi media trên trang trong một danh sách"
+    },
+    {
+      "name": "4-options",
+      "en": "Decide which sites and files stay in the browser",
+      "vi": "Tự chọn trang và loại tệp để trình duyệt tải"
+    }
+  ]
+}

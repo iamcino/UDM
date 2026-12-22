@@ -12,7 +12,10 @@ name: Extension store submit
 # named, so a dispatch can never supersede a pending AMO review by default.
 # patch_notes_plan names a repo-relative patch-notes plan.json (orch gate
 # shape, EN+VI extension notes). Every run validates it before packaging,
-# dry run included, and amo is refused without it. See docs/store/RUNBOOK.md.
+# dry run included, and amo is refused without it. Empty means
+# docs/store/patch-notes/<version>.json. A version without its notes,
+# descriptions or pictures is refused for every store. See
+# docs/store/RUNBOOK.md.
 on:
   workflow_dispatch:
     inputs:
@@ -33,7 +36,7 @@ on:
         type: string
         default: chrome,edge
       patch_notes_plan:
-        description: Repo-relative patch-notes plan.json (EN+VI notes; required when stores include amo)
+        description: Repo-relative patch-notes plan.json (empty means the one named after the version)
         type: string
         default: ""
 
@@ -56,6 +59,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Collect the listing for the two dashboards
+        run: python3 tools/store_listing.py --pack target/store-listing
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-listing
+          path: target/store-listing/
+          retention-days: 30
       - name: Submit or dry-run the extension stores
         env:
           HEAD_INPUT: ${{ inputs.head }}

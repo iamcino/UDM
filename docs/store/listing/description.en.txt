@@ -1,0 +1,35 @@
+Universal Download Manager sends your browser downloads and the media you watch to the UDM app on Windows, which downloads them faster and can resume them.
+
+HOW IT WORKS
+• Install UDM for Windows, then turn your browser on in UDM under Settings > Browser.
+• New downloads go to UDM, and you choose where to save them.
+• Right-click a link, an image or a page to download it with UDM.
+• When UDM isn't running, the browser downloads as usual.
+
+MEDIA ON A PAGE
+• Point at a video and press the button in its corner, or open the list from the toolbar button.
+• Choose the quality, audio only or subtitles in UDM. The page keeps playing.
+• For media the website lets you download. Live streams and copy-protected (DRM) media are not downloaded, and YouTube is not supported.
+
+YOU STAY IN CONTROL
+• Turn sending on or off from the toolbar button.
+• Switch the button on videos off for one site or everywhere.
+• Keep chosen sites or file types in the browser.
+[chromium] • Hide the browser's own download bar while UDM is in charge.
+• See the downloads that need your attention in one place.
+
+FILES THAT NEED YOU TO BE SIGNED IN
+To download files behind a login, the extension passes that request's cookies and Authorization header to UDM on your computer. This is on by default. You can turn it off in UDM under Settings > Browser.
+
+PRIVACY
+• Links and request details go only to the UDM app on your computer. UDM then uses them to contact the download site.
+• No ads, no telemetry, and nothing is sold or shared.
+• The extension doesn't run in private windows.
+Privacy policy: https://github.com/iamcino/UDM/blob/main/docs/store/PRIVACY.en.md
+
+[chromium] WHAT'S NEW IN {version}
+[chromium] {whats_new}
+
+The extension needs the UDM app for Windows and does not download files by itself.
+Get UDM: https://github.com/iamcino/UDM
+Help: https://github.com/iamcino/UDM/issues

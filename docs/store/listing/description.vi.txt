@@ -1,0 +1,35 @@
+Universal Download Manager chuyển lượt tải và media bạn đang xem từ trình duyệt sang ứng dụng UDM trên Windows, giúp tải nhanh hơn và tải tiếp được khi bị ngắt.
+
+CÁCH DÙNG
+• Cài UDM cho Windows, rồi bật trình duyệt của bạn trong UDM, mục Cài đặt > Trình duyệt.
+• Lượt tải mới được chuyển sang UDM, bạn chọn nơi lưu.
+• Nhấp chuột phải vào liên kết, ảnh hoặc trang để tải bằng UDM.
+• Khi UDM không chạy, trình duyệt tự tải như bình thường.
+
+MEDIA TRÊN TRANG
+• Đưa chuột lên video rồi bấm nút ở góc, hoặc mở danh sách từ nút trên thanh công cụ.
+• Chọn chất lượng, chỉ lấy âm thanh hoặc phụ đề trong UDM. Trang vẫn phát tiếp.
+• Dành cho media mà trang web cho phép tải. Không tải nội dung phát trực tiếp và nội dung được bảo vệ bản quyền (DRM), không hỗ trợ YouTube.
+
+BẠN LUÔN KIỂM SOÁT
+• Bật hoặc tắt việc chuyển lượt tải ngay từ nút trên thanh công cụ.
+• Tắt nút trên video cho một trang web hoặc cho tất cả.
+• Giữ lại trong trình duyệt những trang hoặc loại tệp bạn chọn.
+[chromium] • Ẩn thanh tải của trình duyệt khi UDM đang lo việc tải.
+• Xem các lượt tải cần chú ý ở một chỗ.
+
+TỆP CẦN ĐĂNG NHẬP
+Để tải tệp cần đăng nhập, tiện ích chuyển cookie và tiêu đề Authorization của yêu cầu đó cho UDM trên máy bạn. Tính năng này được bật sẵn. Bạn có thể tắt trong UDM, mục Cài đặt > Trình duyệt.
+
+QUYỀN RIÊNG TƯ
+• Liên kết và thông tin yêu cầu chỉ gửi đến ứng dụng UDM trên máy bạn. UDM dùng chúng để kết nối với trang chứa tệp.
+• Không quảng cáo, không thu thập số liệu, không bán hay chia sẻ dữ liệu.
+• Tiện ích không chạy trong cửa sổ riêng tư.
+Chính sách quyền riêng tư: https://github.com/iamcino/UDM/blob/main/docs/store/PRIVACY.vi.md
+
+[chromium] CÓ GÌ MỚI TRONG {version}
+[chromium] {whats_new}
+
+Tiện ích cần có ứng dụng UDM trên Windows và không tự tải tệp.
+Tải UDM: https://github.com/iamcino/UDM
+Hỗ trợ: https://github.com/iamcino/UDM/issues

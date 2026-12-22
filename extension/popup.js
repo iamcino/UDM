@@ -24,6 +24,7 @@ if (el("version")) {
     api.runtime && typeof api.runtime.getManifest === "function" ? api.runtime.getManifest() || {} : {};
   el("version").textContent = manifest.version ? `${T.extension} ${manifest.version}` : T.extension;
 }
+if (el("newsLink")) el("newsLink").textContent = T.whatsNew;
 
 // Connection badge: asks the worker which way UDM answers. No network work
 // happens here; the worker owns the loopback socket. Hidden when unknown.
