@@ -172,7 +172,8 @@ Compilation alone cannot establish that the layout is readable.
 The window has menu entries for a scheduler and a speed limit, and both stay
 disabled. There is no queue-management screen. Batch download, clipboard
 review, the category editor, column settings and the detail window are
-shipped. Torrents and media grabbing are not. Media grabbing is planned for
-0.6.0 and must not be drawn as a current control. N2 dual-stack and N3
+shipped, and so are streams (HLS, DASH): a link to a playlist shows its
+qualities as chips in Add download and in the browser handoff. Torrents are
+not. N2 dual-stack and N3
 multi-family transfers are not built. The updater is a shipped Apply flow,
 not a silent install.

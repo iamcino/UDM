@@ -1,6 +1,6 @@
-# Chính sách quyền riêng tư của tiện ích UDM - 0.7.0
+# Chính sách quyền riêng tư của tiện ích UDM - 0.11.0
 
-Ngày 15 tháng 12 năm 2026 | [English](PRIVACY.en.md)
+Ngày 22 tháng 12 năm 2026 | [English](PRIVACY.en.md)
 
 ## Khi nào tiện ích theo dõi yêu cầu
 
@@ -8,12 +8,16 @@ Ngày 15 tháng 12 năm 2026 | [English](PRIVACY.en.md)
 
 Tính năng bắt lượt tải được bật mặc định. Với lượt tải HTTP(S) đủ điều kiện, tiện ích có thể gửi đề nghị chuyển giao cho UDM trước khi bạn quyết định có tiếp tục hay không. Bạn cũng có thể nhấp chuột phải vào liên kết, ảnh hoặc trang để bắt đầu tải.
 
+## Media trên trang
+
+Khi trang phát video hoặc âm thanh, tiện ích ghi nhớ địa chỉ của tệp hoặc danh sách phát, địa chỉ trang và các tiêu đề mà trình duyệt đã gửi cho yêu cầu đó, kể cả cookie. Tiện ích liệt kê chúng trong bảng tiện ích và có thể hiện nút tải trên video. Các thông tin này nằm trong vùng lưu trữ theo phiên, chỉ trong bộ nhớ của trình duyệt, cho đến khi thẻ mở trang khác hoặc đóng lại. Chúng chỉ được gửi đến UDM khi bạn bấm nút. Tiện ích không tự gửi yêu cầu nào để lấy chúng và không làm gì trên YouTube.
+
 ## Dữ liệu có thể có trong đề nghị chuyển giao
 
 - **Thông tin xác thực** - cookie và tiêu đề Authorization có thể cho phép truy cập tệp riêng tư hoặc tài khoản.
 - **Lịch sử duyệt web** - URL ban đầu, URL cuối cùng, các bước chuyển hướng và URL trang giới thiệu.
 - **Hoạt động của người dùng** - cách bắt đầu lượt tải, phương thức yêu cầu và mã định danh của thẻ, khung trang, yêu cầu và lượt tải.
-- **Nội dung trang web** - các tiêu đề yêu cầu đã lọc, chuỗi nhận diện trình duyệt, phần thân yêu cầu nếu có (gồm trường biểu mẫu hoặc dữ liệu thô), trạng thái phản hồi, tên, loại và kích thước tệp cùng khả năng tải theo khoảng byte. Đề nghị không chứa tiêu đề trang, văn bản hiển thị trên trang hay phần thân phản hồi.
+- **Nội dung trang web** - các tiêu đề yêu cầu đã lọc, chuỗi nhận diện trình duyệt, phần thân yêu cầu nếu có (gồm trường biểu mẫu hoặc dữ liệu thô), trạng thái phản hồi, tên, loại và kích thước tệp cùng khả năng tải theo khoảng byte. Với luồng media bạn chọn tải, tiêu đề trang được gửi kèm làm tên tệp gợi ý. Đề nghị không chứa văn bản hiển thị trên trang hay phần thân phản hồi.
 
 Trong phần tích hợp trình duyệt của UDM, tùy chọn gửi cookie và tiêu đề đăng nhập được bật mặc định. Sau khi nhận thiết lập tắt, tiện ích loại Cookie và Authorization khỏi đề nghị. Các tiêu đề khác, URL và trường biểu mẫu vẫn có thể chứa dữ liệu nhạy cảm.
 
@@ -25,7 +29,7 @@ Tiện ích không gửi dữ liệu đo lường từ xa, không hiển thị q
 
 ## Lưu trữ và quản lý dữ liệu
 
-Tiện ích giữ toàn bộ đề nghị trong bộ nhớ. Nếu có, vùng lưu trữ theo phiên giữ thông tin kết nối và trạng thái chuyển giao. Vùng lưu trữ cục bộ của tiện ích giữ tùy chọn, danh sách loại trừ, lượt chuyển giao đang chờ và các mục cần chú ý. Các bản ghi này có thể chứa URL, địa chỉ trang giới thiệu và tên tệp. Nút Xóa trong bảng tiện ích xóa lịch sử các mục cần chú ý và giữ lại các lượt chuyển giao chưa giải quyết.
+Tiện ích giữ toàn bộ đề nghị trong bộ nhớ. Nếu có, vùng lưu trữ theo phiên giữ thông tin kết nối, trạng thái chuyển giao và danh sách media nêu trên. Vùng lưu trữ cục bộ của tiện ích giữ tùy chọn, danh sách loại trừ, các trang web không hiện nút tải, lượt chuyển giao đang chờ và các mục cần chú ý. Các bản ghi này có thể chứa URL, địa chỉ trang giới thiệu và tên tệp. Nút Xóa trong bảng tiện ích xóa lịch sử các mục cần chú ý và giữ lại các lượt chuyển giao chưa giải quyết.
 
 Trên Windows, UDM có thể lưu ngữ cảnh yêu cầu của tác vụ chưa hoàn tất bằng cơ chế bảo vệ dữ liệu Windows (DPAPI) cho người dùng hiện tại. Khi ghi tác vụ đã hoàn tất, UDM bỏ phần ngữ cảnh được bảo vệ này. Xóa trong bảng tiện ích không ảnh hưởng đến tác vụ trong ứng dụng UDM.
 

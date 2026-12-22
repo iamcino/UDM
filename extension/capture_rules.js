@@ -108,6 +108,9 @@ function decide(offer, rules) {
   if (offer.body_truncated || (method !== "GET" && !(method === "POST" && offer.body_replayable))) {
     return leave("not-replayable");
   }
+  // The user pressed the download button for this media, so what it is
+  // and how big its playlist is no longer matter.
+  if (offer.trigger === "media") return take("media");
   if (typeof offer.content_length === "number" && rules.min_size > 0 && offer.content_length < rules.min_size) {
     return leave("too-small");
   }

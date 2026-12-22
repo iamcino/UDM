@@ -96,12 +96,12 @@ test("no inline script and no remote resources beyond the two repo links", () =>
   }
 });
 
-test("manifests gain no new permission", () => {
+test("manifests ask for exactly the listed permissions", () => {
   const chrome = JSON.parse(read(path.join(extDir, "manifest.json")));
   const firefox = JSON.parse(read(path.join(extDir, "manifest.firefox.json")));
   assert.deepStrictEqual(
     chrome.permissions,
-    ["downloads", "downloads.shelf", "contextMenus", "nativeMessaging", "storage", "webRequest", "tabs"],
+    ["downloads", "downloads.shelf", "contextMenus", "nativeMessaging", "scripting", "storage", "webRequest", "tabs"],
     "manifest.json permissions must not change",
   );
   assert.deepStrictEqual(
@@ -111,7 +111,7 @@ test("manifests gain no new permission", () => {
   );
   assert.deepStrictEqual(
     firefox.permissions,
-    ["downloads", "contextMenus", "nativeMessaging", "storage", "webRequest", "webRequestBlocking", "tabs"],
+    ["downloads", "contextMenus", "nativeMessaging", "scripting", "storage", "webRequest", "webRequestBlocking", "tabs"],
     "manifest.firefox.json permissions must not change",
   );
   assert.deepStrictEqual(

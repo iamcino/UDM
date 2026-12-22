@@ -8,6 +8,14 @@ When you start a download in Chromium or Firefox (and Gecko-based browsers such 
 - **Firefox / Gecko**: `webRequest.onHeadersReceived` inspects eligible responses and cancels the browser download only when UDM accepts the offer.
 - **Rules**: UDM matches filenames and MIME types against your capture rules (archives, installers, disk images, media, documents, plus any exclusions you configure).
 
+### Media on a page
+
+While a page plays media, the extension notes the video and audio files and the HLS or DASH playlists the player loads. It reads only the addresses and headers of requests the page makes anyway: it makes no request of its own and never delays playback. The popup lists what it found, and a button appears in a video's corner while the pointer is over it. Nothing goes to UDM until you press one of them.
+
+- Live streams and copy-protected (DRM) media are not downloaded; pressing the button says why.
+- YouTube is not supported: no button, no list.
+- **Turn the button off** for one site with its × or in the popup, or everywhere in **Options > Show a download button on videos**.
+
 ### Request context (ON by default) and what is sent
 
 To download files from sites that require a login or session check, **"Send cookies and sign-in headers to UDM"** is **ON by default** in UDM Settings.
@@ -19,7 +27,7 @@ When capture sends an offer to UDM, it includes:
 - **`Cookie` and `Authorization` headers**, plus raw request body bytes if present (when context sending is ON).
 - Response hints (`Content-Length`, `Content-Disposition` filename, `Accept-Ranges`).
 
-Before handoff, request context stays only in a short-lived in-memory cache in the extension (30 seconds, up to 256 entries) and is never written to browser storage. After handoff, UDM stores it encrypted at rest.
+Before handoff, request context stays only in a short-lived in-memory cache in the extension (30 seconds, up to 256 entries) and is never written to disk. For media listed in the popup, the address, page address and request headers stay in the browser's in-memory session storage until the tab opens another page or closes. After handoff, UDM stores it encrypted at rest.
 
 ### How to turn it off
 

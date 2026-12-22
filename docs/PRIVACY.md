@@ -234,7 +234,10 @@ offers only what the browser's download entry shows.
 **Where it is kept.**
 
 - **In the extension:** a memory-only cache of the last 30 seconds (at
-  most 256 requests). It is never written to browser storage.
+  most 256 requests). It is never written to disk. For media a page
+  plays, the address and request headers stay in the browser's in-memory
+  session storage until the tab opens another page or closes, so the
+  popup can list it.
 - **In UDM before you accept the download:** in memory only, keyed by
   browser and transaction. It is not written to the handoff journal.
   If UDM exits before you accept, the context is gone and the download

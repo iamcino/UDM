@@ -218,6 +218,8 @@ function createContextCache(now) {
       e.responseHeaders = headerList(details.responseHeaders);
       prune();
     },
+    /** The context of one request, while it is remembered. */
+    get: (requestId) => entries.get(String(requestId)) || null,
     /** Most recent entry whose url/finalUrl matches, within 10 s. */
     match(urls, at) {
       prune();
@@ -473,12 +475,17 @@ async function geckoHeadersHold({ offer, deps }) {
   return { response: { cancel: true }, path: "take", reason: verdict.reason };
 }
 
+/** A response's MIME type, without parameters. */
+function contentType(details) {
+  return (findHeader(headerList(details.responseHeaders), "content-type") || "").split(";")[0].trim().toLowerCase();
+}
+
 /** Whether a Gecko response looks like a download worth offering (D6). */
 function geckoLooksLikeDownload(details) {
   const headers = headerList(details.responseHeaders);
   const disposition = findHeader(headers, "content-disposition");
   if (disposition && /^\s*attachment/i.test(disposition)) return true;
-  const type = (findHeader(headers, "content-type") || "").split(";")[0].trim().toLowerCase();
+  const type = contentType(details);
   if (!type) return false;
   const renderable = /^(text\/|image\/|application\/(json|javascript|xml|xhtml\+xml|pdf)$)/;
   return !renderable.test(type);
@@ -830,6 +837,7 @@ const captureApi = {
   awaitVerdict,
   chromiumHold,
   geckoHeadersHold,
+  contentType,
   geckoLooksLikeDownload,
   dispositionFilename,
 };

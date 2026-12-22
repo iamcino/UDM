@@ -249,9 +249,26 @@ Browser transactions are handled by the separate coordinator and associated
 using `handoff_tx`; **Needs recovery** is coordinator presentation, not an
 engine task state. See [Architecture](ARCHITECTURE.md#browser-handoff).
 
-There is no torrent engine. The `media` module is the native HLS/DASH
-manifest parser and original-object transfer planner; browser capture,
-product selection UI and muxing are not built. N2 dual-stack (IPv4/IPv6
+## Streams (HLS and DASH)
+
+`engine/task/media.rs` runs a task whose record carries a `MediaTask`. It
+reads the playlist, downloads its parts into `<file>.udm.part.d` with up to
+eight workers, joins them and finishes like any other task. No outside
+program is used.
+
+- **Choice**: best, a height, audio only or one subtitle track. Video is
+  saved as MP4 (from MPEG-TS or fragmented MP4, without re-encoding), audio
+  as M4A, subtitles as VTT or SRT. A WebM stream stays WebM.
+- **Resume**: finished parts survive a pause, a restart and expired links;
+  the playlist is read again and only missing parts are fetched.
+- **Refused**: live streams, DRM and encrypted media. The reason is the task's
+  error; no key is ever requested.
+- **Request context**: a part on another host gets the page's origin as
+  Referer and no cookies.
+
+## Not built
+
+There is no torrent engine. N2 dual-stack (IPv4/IPv6
 selection) and N3 multi-family transfers (splitting one download across
 address families) are not built. The byte budget above is in the transport
 path; queue schedules and automatic retry of a failed queue member are

@@ -14,6 +14,7 @@ if (typeof importScripts === "function") {
     importScripts("menus.js");
     importScripts("capture_rules.js");
     importScripts("capture.js");
+    importScripts("media.js");
     importScripts("theme.js");
   } catch {
     /* Firefox script-list loading already provided UdmIntegration. */
@@ -44,6 +45,8 @@ async function getSettings() {
     enabled: s.enabled !== false, // auto-capture when the extension is enabled (product contract)
     exclusions: Array.isArray(s.exclusions) ? s.exclusions : [],
     hideShelf: s.hideShelf !== false, // suppress the browser shelf while capture is on (U2 default)
+    mediaButton: s.mediaButton !== false, // the download button on videos
+    mediaOff: Array.isArray(s.mediaOff) ? s.mediaOff : [], // sites without that button
   };
 }
 
@@ -565,6 +568,7 @@ function captureConnect() {
         const hello = captureTransport.hello();
         if (hello && hello.rules) captureRules = hello.rules;
         await persistAppearance(hello).catch(() => {});
+        await noteMediaSupport(hello).catch(() => {});
         return mode;
       },
       () => "none",
@@ -686,10 +690,222 @@ function followTaken(tx, offer) {
   });
 }
 
+// ---------------------------------------------------------------------
+// Media on a page. The requests a player makes anyway show what it plays;
+// nothing here fetches, delays or changes one, so watching is untouched.
+// Pages get the button only after media was seen on them, and only when the
+// app can download streams: an older one would save the playlist itself.
+// ---------------------------------------------------------------------
+const MEDIA = globalThis.UdmMedia;
+const MEDIA_KEY = "udmMedia";
+const MEDIA_READY_KEY = "udmMediaReady";
+let mediaStore = null;
+let mediaReady = null; // null: nobody has said yet
+// One step at a time, so a page is given its script once.
+let mediaChain = Promise.resolve();
+
+function mediaStep(step) {
+  const run = mediaChain.then(async () => {
+    if (!mediaStore) {
+      const [local, session] = await Promise.all([
+        api.storage.local.get(MEDIA_READY_KEY),
+        api.storage.session ? api.storage.session.get(MEDIA_KEY) : {},
+      ]);
+      if (mediaReady === null) mediaReady = !!(local && local[MEDIA_READY_KEY]);
+      mediaStore = MEDIA.createStore(session && session[MEDIA_KEY]);
+    }
+    return step();
+  });
+  mediaChain = run.then(
+    () => {},
+    () => {},
+  );
+  return run;
+}
+
+/** Session storage stays in memory; the browser drops it when it closes. */
+function saveMedia() {
+  if (!api.storage.session) return Promise.resolve();
+  return api.storage.session.set({ [MEDIA_KEY]: mediaStore.dump() });
+}
+
+/** Remember whether the app takes media, also while it is not running. */
+async function noteMediaSupport(hello) {
+  if (!hello || hello.status !== "ok") return;
+  const ready = Array.isArray(hello.caps) && hello.caps.includes("media");
+  if (ready === mediaReady) return;
+  mediaReady = ready;
+  await api.storage.local.set({ [MEDIA_READY_KEY]: ready });
+}
+
+function noteMedia(details) {
+  if (!MEDIA || !(details.tabId >= 0)) return;
+  const type = CAP.contentType(details);
+  const newPage = details.type === "main_frame" && !CAP.geckoLooksLikeDownload(details);
+  const found = MEDIA.classify(details);
+  if (!newPage && !found) return;
+  const page = details.documentUrl || details.originUrl || details.initiator || "";
+  const allowed = found && !MEDIA.unsupported(details.url) && !MEDIA.unsupported(page);
+  const ctx = captureCache.get(details.requestId);
+  const at = ctx ? ctx.at : Date.now();
+  mediaStep(async () => {
+    if (newPage || details.type === "main_frame") mediaStore.clear(details.tabId);
+    if (allowed) {
+      const frameId = Math.max(details.frameId, 0);
+      mediaStore.add(details.tabId, {
+        kind: found.kind,
+        size: found.size,
+        url: details.url,
+        from: ctx ? ctx.url : details.url,
+        frameId,
+        at,
+        type,
+        headers: ctx ? ctx.requestHeaders : [],
+        page,
+      });
+      await showMedia(details.tabId, frameId);
+    }
+    await saveMedia();
+  }).catch(() => {});
+}
+
+function siteOff(settings, host) {
+  return !settings.enabled || !settings.mediaButton || settings.mediaOff.includes(host);
+}
+
+/** Tell one frame what it plays, adding the button's script the first time. */
+async function showMedia(tabId, frameId) {
+  if (!mediaReady || !api.scripting || !api.tabs) return;
+  const [settings, tab] = await Promise.all([getSettings(), invoke(api.tabs.get, api.tabs, [tabId])]);
+  const url = (tab && tab.url) || "";
+  if (MEDIA.unsupported(url)) return;
+  const msg = {
+    type: "udm-media-items",
+    enabled: !siteOff(settings, MEDIA.hostOf(url)),
+    items: mediaStore.list(tabId).filter((item) => item.frameId === frameId).map(MEDIA.publicItem),
+  };
+  const tell = () => invoke(api.tabs.sendMessage, api.tabs, [tabId, msg, { frameId }]);
+  try {
+    if (await tell()) return;
+  } catch {
+    /* no script in this frame yet */
+  }
+  if (!msg.enabled) return;
+  await api.scripting.executeScript({
+    target: { tabId, frameIds: [frameId] },
+    files: ["strings.js", "media_button.js"],
+  });
+  await tell();
+}
+
+async function refreshMediaTabs() {
+  for (const tabId of mediaStore.tabs()) {
+    const frames = new Set(mediaStore.list(tabId).map((item) => item.frameId));
+    for (const frameId of frames) await showMedia(tabId, frameId).catch(() => {});
+  }
+}
+
+function mediaName(item, title) {
+  const plain = String(title || "").replace(/^\(\d+\)\s*/, "").trim();
+  if (item.kind === "stream") return plain || MEDIA.hostOf(item.page || item.url);
+  return filenameFromUrl(item.url) || plain;
+}
+
+/** What the popup shows for one tab. */
+async function mediaList(tab) {
+  const settings = await getSettings();
+  const site = MEDIA.hostOf(tab.url || "");
+  const items = mediaStore.list(tab.id);
+  const refused = {};
+  for (const frameId of new Set(items.map((item) => item.frameId))) {
+    const reply = await invoke(api.tabs.sendMessage, api.tabs, [tab.id, { type: "udm-media-refusals" }, { frameId }]).catch(
+      () => null,
+    );
+    Object.assign(refused, reply);
+  }
+  return {
+    supported: mediaReady,
+    unsupportedSite: MEDIA.unsupported(tab.url || ""),
+    site,
+    button: !siteOff(settings, site),
+    buttonAllowed: settings.enabled && settings.mediaButton,
+    items: items.map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      size: item.size,
+      name: mediaName(item, tab.title),
+      host: MEDIA.hostOf(item.url),
+      refusal: refused[item.id] || null,
+    })),
+  };
+}
+
+/** Offer one item to UDM; answers the text to show. The page keeps playing. */
+async function sendMedia(tab, id) {
+  const item = mediaStore.get(tab.id, id);
+  if (!item || !captureTransport) return "mediaFailed";
+  await captureConnectWithin(CAP.CONNECT_WAIT_MS);
+  if (!mediaReady) return "mediaFailed";
+  const offer = captureOffer({
+    trigger: "media",
+    hold: "none",
+    ctx: {
+      url: item.from,
+      finalUrl: item.url,
+      method: "GET",
+      tabId: tab.id,
+      frameId: item.frameId,
+      requestHeaders: item.headers,
+      responseHeaders: [["content-type", item.type]],
+      redirects: [],
+    },
+  });
+  offer.request.referrer = offer.request.referrer || item.page || tab.url || null;
+  offer.response.content_length = item.size;
+  offer.hints = { filename: item.kind === "stream" ? mediaName(item, tab.title) : null, size: item.size, media: item.kind === "stream" };
+  const deps = captureDeps();
+  if (deps.rules && deps.prefilter && !deps.prefilter(CAP.offerView(offer), deps.rules).take) return "mediaLeft";
+  // UDM may have to start first.
+  const budget = captureTransport.mode() === "none" ? CAP.COLD_VERDICT_BUDGET_MS : CAP.VERDICT_BUDGET_MS;
+  const verdict = await CAP.awaitVerdict(deps.sendOffer, offer, budget);
+  if (!verdict.take) return verdict.answered ? "mediaLeft" : "mediaFailed";
+  await deps.release({ v: 2, op: "release", tx: offer.tx, browser_cancelled: true, how: "media" });
+  return "mediaSent";
+}
+
+async function setMediaSite(host, on) {
+  if (!host) return;
+  const got = await api.storage.local.get(SETTINGS_KEY);
+  const s = Object.assign({}, got[SETTINGS_KEY]);
+  const off = (Array.isArray(s.mediaOff) ? s.mediaOff : []).filter((site) => site !== host);
+  s.mediaOff = on ? off : off.concat(host);
+  await api.storage.local.set({ [SETTINGS_KEY]: s });
+}
+
+/** Media messages from a page's button or the popup (which names its tab). */
+async function answerMedia(msg, sender) {
+  const tab = typeof msg.tabId === "number" ? await invoke(api.tabs.get, api.tabs, [msg.tabId]) : sender.tab;
+  if (msg.type === "udm-media-list") return mediaStep(() => mediaList(tab));
+  if (msg.type === "udm-media-site") {
+    await setMediaSite(MEDIA.hostOf(tab.url || ""), msg.on === true);
+    return { ok: true };
+  }
+  await mediaStep(() => {}); // the list is loaded
+  return { say: await sendMedia(tab, msg.id) };
+}
+
+if (MEDIA && api.tabs && api.tabs.onRemoved) {
+  api.tabs.onRemoved.addListener((tabId) => {
+    mediaStep(async () => {
+      if (mediaStore.clear(tabId)) await saveMedia();
+    }).catch(() => {});
+  });
+}
+
 if (captureCache && api.webRequest) {
   // Context cache (D3). Without host permission the browser simply
   // reports nothing and offers carry only what the download item has.
-  const filter = { urls: ["<all_urls>"], types: ["main_frame", "sub_frame", "other", "xmlhttprequest"] };
+  const filter = { urls: ["<all_urls>"], types: ["main_frame", "sub_frame", "other", "xmlhttprequest", "media"] };
   const extra = IS_FIREFOX ? [] : ["extraHeaders"];
   const listen = (event, fn, opts) => {
     try {
@@ -705,9 +921,15 @@ if (captureCache && api.webRequest) {
   listen(api.webRequest.onBeforeRequest, cacheInput((d) => captureCache.onBeforeRequest(d)), ["requestBody"]);
   listen(api.webRequest.onSendHeaders, cacheInput((d) => captureCache.onSendHeaders(d)), ["requestHeaders", ...extra]);
   listen(api.webRequest.onBeforeRedirect, cacheInput((d) => captureCache.onBeforeRedirect(d)));
-  if (!IS_FIREFOX) {
-    listen(api.webRequest.onHeadersReceived, cacheInput((d) => captureCache.onHeadersReceived(d)), ["responseHeaders", ...extra]);
-  }
+  listen(
+    api.webRequest.onHeadersReceived,
+    cacheInput((d) => {
+      // Gecko fills the cache in its blocking listener below.
+      if (!IS_FIREFOX) captureCache.onHeadersReceived(d);
+      noteMedia(d);
+    }),
+    ["responseHeaders", ...extra],
+  );
 }
 
 // Gecko hold (D6): blocking onHeadersReceived; {cancel:true} only on take.
@@ -836,7 +1058,11 @@ if (captureTransport && !IS_FIREFOX && api.downloads.onDeterminingFilename) {
 // sent.html is intentionally thin: the page owns presentation, while this
 // worker owns every wire request and every browser download re-issue.
 if (api.runtime && api.runtime.onMessage && api.runtime.onMessage.addListener) {
-  api.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    if (MEDIA && msg && ["udm-media-list", "udm-media-site", "udm-media-download"].includes(msg.type)) {
+      answerMedia(msg, sender).then(sendResponse, () => sendResponse(null));
+      return true;
+    }
     if (msg && msg.type === "udm-appearance-refresh" && typeof msg.tx === "undefined") {
       if (!captureTransport) {
         sendResponse({});
@@ -1034,5 +1260,6 @@ if (api.storage.onChanged) {
   api.storage.onChanged.addListener((changes, area) => {
     if (area !== "local" || !changes[SETTINGS_KEY]) return;
     getSettings().then(applyShelfPreference).catch(() => {});
+    if (MEDIA) mediaStep(refreshMediaTabs).catch(() => {});
   });
 }

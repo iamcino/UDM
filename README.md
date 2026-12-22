@@ -25,6 +25,7 @@ Universal Download Manager (UDM) là trình quản lý tải xuống mã nguồn
 
 - **Tải nhiều luồng song song** qua HTTP/1.1, HTTP/2 và HTTP/3 (QUIC).
 - **Tạm dừng và tiếp tục an toàn**: lưu tiến trình thành tệp `<tên-tệp>.udm.part` và chỉ dùng lại dữ liệu cũ khi máy chủ xác nhận đúng cùng tệp.
+- **Tải media**: lưu luồng HLS và DASH thành một tệp MP4, chọn chất lượng, chỉ lấy âm thanh hoặc phụ đề. Không tải nội dung phát trực tiếp, nội dung có DRM và YouTube.
 - **Kiểm tra toàn vẹn**: hỗ trợ xác minh mã băm SHA-256, SHA-512, SHA-1, MD5 và BLAKE3 trước khi hoàn tất.
 - **Tiếp nhận từ trình duyệt**: tích hợp với nhóm trình duyệt Chromium và Gecko thông qua `UDM-host.exe` trên máy.
 - **Riêng tư, xử lý cục bộ**: không có tài khoản, không quảng cáo, không gửi dữ liệu đo lường hay lịch sử tải xuống ra ngoài.

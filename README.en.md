@@ -25,6 +25,7 @@ Universal Download Manager (UDM) is an open-source download manager built with R
 
 - **Concurrent transfers** over HTTP/1.1, HTTP/2, and HTTP/3 (QUIC).
 - **Safe pause and resume**: saves partial data to `<filename>.udm.part` and reuses saved bytes only when strong server validators confirm the file is unchanged.
+- **Media**: saves HLS and DASH streams as one MP4, with a choice of quality, audio only or subtitles. Live streams, DRM and YouTube are not downloaded.
 - **Integrity checks**: verifies SHA-256, SHA-512, SHA-1, MD5, or BLAKE3 checksums before marking a download complete.
 - **Browser handoff**: connects Chromium and Gecko browsers to the local app through `UDM-host.exe`.
 - **Private and local-only**: no account, no ads, and no telemetry or download history sent to the developer.

@@ -21,6 +21,9 @@ $("enabledLabel").textContent = T.enabled;
 $("enabledHint").textContent = T.enabledHint;
 $("hideShelfLabel").textContent = T.hideShelf;
 $("hideShelfHint").textContent = T.hideShelfHint;
+$("mediaButtonLabel").textContent = T.mediaButton;
+$("mediaButtonHint").textContent = T.mediaButtonHint;
+$("mediaSitesLabel").textContent = T.mediaSites;
 $("chromeOnly").textContent = T.chromeOnly;
 $("chromeOnly").hidden = isFirefox;
 $("sitesGroup").textContent = T.groupSites;
@@ -49,6 +52,8 @@ const hideShelfBox = $("hideShelf");
 const chipsEl = $("exclusionChips");
 const exclusionInput = $("exclusionInput");
 let exclusions = [];
+const mediaBox = $("mediaButton");
+let mediaOff = []; // sites without the button on videos
 
 // Every change saves at once: read-modify-write (popup.js pattern), since a
 // full replace would wipe keys this page does not render.
@@ -63,27 +68,49 @@ async function save(patch) {
   savedTimer = setTimeout(() => (saved.textContent = ""), 1500);
 }
 
+/** One chip with a remove button; removing keeps the focus on the page. */
+function chip(label, remove) {
+  const row = document.createElement("span");
+  row.className = "chip";
+  row.setAttribute("role", "listitem");
+  const text = document.createElement("span");
+  text.textContent = label;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "\u00d7";
+  button.title = `${T.remove} ${label}`;
+  button.setAttribute("aria-label", `${T.remove} ${label}`);
+  button.addEventListener("click", remove);
+  row.append(text, button);
+  return row;
+}
+
 function renderExclusions() {
   chipsEl.textContent = "";
   for (const item of exclusions) {
-    const chip = document.createElement("span");
-    chip.className = "chip";
-    chip.setAttribute("role", "listitem");
-    const text = document.createElement("span");
-    text.textContent = item;
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.textContent = "\u00d7";
-    remove.title = `${T.remove} ${item}`;
-    remove.setAttribute("aria-label", `${T.remove} ${item}`);
-    remove.addEventListener("click", async () => {
-      exclusions = exclusions.filter((e) => e !== item);
-      renderExclusions();
-      await save({ exclusions });
-      exclusionInput.focus();
-    });
-    chip.append(text, remove);
-    chipsEl.append(chip);
+    chipsEl.append(
+      chip(item, async () => {
+        exclusions = exclusions.filter((e) => e !== item);
+        renderExclusions();
+        await save({ exclusions });
+        exclusionInput.focus();
+      }),
+    );
+  }
+}
+
+function renderMediaSites() {
+  $("mediaSiteChips").textContent = "";
+  $("mediaSites").hidden = mediaOff.length === 0;
+  for (const site of mediaOff) {
+    $("mediaSiteChips").append(
+      chip(site, async () => {
+        mediaOff = mediaOff.filter((other) => other !== site);
+        renderMediaSites();
+        await save({ mediaOff });
+        mediaBox.focus();
+      }),
+    );
   }
 }
 
@@ -94,8 +121,12 @@ async function load() {
   hideShelfBox.checked = s.hideShelf !== false;
   exclusions = Array.isArray(s.exclusions) ? s.exclusions.slice() : [];
   renderExclusions();
+  mediaBox.checked = s.mediaButton !== false;
+  mediaOff = Array.isArray(s.mediaOff) ? s.mediaOff.slice() : [];
+  renderMediaSites();
 }
 
+mediaBox.addEventListener("change", () => save({ mediaButton: mediaBox.checked }));
 enabledBox.addEventListener("change", () => save({ enabled: enabledBox.checked }));
 hideShelfBox.addEventListener("change", () => save({ hideShelf: hideShelfBox.checked }));
 

@@ -19,7 +19,21 @@ the bundled zip as a temporary add-on). The extension passes the request context
 URL, redirect chain, Referer, User-Agent, permitted request headers and
 cookies when context sending is on. POST bodies up to 256 KiB are replayed
 once with no automatic retry; larger or undecodable bodies stay in the
-browser. It does not grab media.
+browser.
+
+**Media on a page.** When a page plays a video or audio file, or an HLS or
+DASH stream, the popup lists it and a small button appears in the video's
+corner while the pointer is over it. Pressing either sends the link to UDM,
+which asks for the quality; the page keeps playing. Live streams and
+copy-protected (DRM) media are refused with the reason, and YouTube is not
+supported. The button can be switched off per site or in Options. This needs
+a UDM version whose `hello` lists the `media` capability; without it nothing
+is shown.
+
+| File | Role |
+|---|---|
+| `media.js` | Which responses are media, one entry per stream |
+| `media_button.js` | The button, added to a page only after media was seen on it |
 
 ## Before you start
 
