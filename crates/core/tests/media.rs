@@ -132,8 +132,8 @@ fn hls_aes_encrypted_segments_are_refused_without_key_use() {
         &[],
     )
     .unwrap_err();
-    assert!(matches!(refusal, MediaError::EncryptedMedia(_)));
-    assert!(refusal.to_string().contains("AES-128"));
+    // The sentence people read stays plain; the method is kept for the log.
+    assert!(matches!(&refusal, MediaError::EncryptedMedia(how) if how.contains("AES-128")));
 }
 
 #[test]
