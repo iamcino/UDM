@@ -56,6 +56,7 @@ class FakeTransport:
         self.amo_versions = None
         self.amo_validation_null = False
         self.amo_version_create_status = 201
+        self.amo_preview_status = 201
         self.requests = []
         self.chrome_publish_state = "PENDING_REVIEW"
         self.chrome_submitted = "full"
@@ -130,6 +131,13 @@ class FakeTransport:
             if self.amo_validation_null:
                 return 200, json.dumps({"processed": True, "valid": False, "validation": None}).encode()
             return 200, json.dumps({"processed": processed, "valid": True}).encode()
+        addon = f"/addons/addon/{store_api.DEFAULTS['AMO_ADDON_ID_OR_SLUG']}/"
+        if url.endswith(addon):
+            return 200, json.dumps({"previews": [{"id": 7}, {"id": 8}]}).encode()
+        if addon + "previews/" in url:
+            if self.amo_preview_status >= 300:
+                return self.amo_preview_status, b"{}"
+            return (204, b"") if method == "DELETE" else (201, json.dumps({"id": 100}).encode())
         if url.endswith(f"/addons/addon/{store_api.DEFAULTS['AMO_ADDON_ID_OR_SLUG']}/versions/") and method == "POST":
             if self.amo_version_create_status >= 300:
                 return self.amo_version_create_status, b"{}"
@@ -618,6 +626,47 @@ def case_workflow_patch_notes_plan_input():
     assert_true("-PatchNotesPlan" in store_submit.USAGE, "store-submit.py usage does not document -PatchNotesPlan")
 
 
+def case_amo_page_follows_the_listing():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = fixture_root(tmp)
+        shutil.copytree(REPO / "docs" / "store", root / "docs" / "store")
+        ext = ext_version(root)
+        transport = FakeTransport(ext)
+        code, statuses, _lines, _out = run_submit(root, transport, submit=True, stores=["amo"], plan=None)
+        assert_true(code == 0 and statuses["amo"] == f"submitted ({ext}, listed)", f"notes named after the version not used: {statuses}")
+        edits = [r for r in transport.requests if r[0] == "PATCH" and r[1].endswith(f"{store_api.DEFAULTS['AMO_ADDON_ID_OR_SLUG']}/")]
+        page = json.loads(edits[0][3].decode("utf-8"))
+        assert_true(sorted(page) == ["description", "summary"] and sorted(page["description"]) == ["en-US", "vi"], f"page edit wrong: {sorted(page)}")
+        assert_true("download bar" not in page["description"]["en-US"] and "{" not in page["description"]["en-US"], "Firefox text carries Chromium lines or a blank field")
+        previews = [(method, url.rsplit("previews/", 1)[1]) for method, url in transport.log if "previews/" in url]
+        pictures = len(store_submit.store_listing.Listing(root).info["pictures"])
+        assert_true(previews == [("POST", ""), ("PATCH", "100/")] * pictures + [("DELETE", "7/"), ("DELETE", "8/")], f"picture order wrong: {previews}")
+        transport = FakeTransport(ext)
+        transport.amo_preview_status = 400
+        code, statuses, _lines, _out = run_submit(root, transport, submit=True, stores=["amo"], plan=None)
+        assert_true(code == 1 and statuses["amo"].startswith("submitted") and "page not fully updated" in statuses["amo"], f"half-updated page hidden: {statuses}")
+        assert_true(not any(method == "DELETE" for method, _url in transport.log), "old pictures deleted without new ones")
+
+
+def case_incomplete_listing_is_refused():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = fixture_root(tmp)
+        shutil.copytree(REPO / "docs" / "store", root / "docs" / "store")
+        for name in ("manifest.json", "manifest.firefox.json"):
+            path = root / "extension" / name
+            path.write_text(json.dumps(dict(json.loads(path.read_text(encoding="utf-8")), version="99.0.0")), encoding="utf-8")
+        listing = store_submit.store_listing.Listing(root)
+        assert_true("notes for 99.0.0" in listing.problems()[0], f"missing notes not named: {listing.problems()}")
+        write_plan(root / "docs" / "store" / "patch-notes", good_plan("99.0.0"), "99.0.0.json")
+        found = " | ".join(listing.problems())
+        for part in ("news.js", "reviewed for", "pictures were made for"):
+            assert_true(part in found, f"{part} not reported: {found}")
+        transport = FakeTransport("99.0.0")
+        code, statuses, _lines, _out = run_submit(root, transport, submit=True)
+        assert_true(code == 1 and all(x.startswith("refused [listing]") for x in statuses.values()), f"incomplete listing submitted: {statuses}")
+        assert_true(not transport.log, f"network touched: {transport.log}")
+
+
 def main():
     cases = [
         ("app-only zero network", case_app_only),
@@ -643,6 +692,8 @@ def main():
         ("T3 chrome pending review is success", case_chrome_pending_review_is_success),
         ("T4 chrome negatives stay failure", case_chrome_negatives_stay_failure),
         ("T5 patch notes plan validation", case_patch_notes_plan_validation),
+        ("AMO page follows the listing", case_amo_page_follows_the_listing),
+        ("incomplete listing refused", case_incomplete_listing_is_refused),
         ("T5 workflow patch notes plan input", case_workflow_patch_notes_plan_input),
     ]
     passed = 0

@@ -554,3 +554,36 @@ class AmoStore:
         body, content_type = multipart({}, files)
         request(self.transport, "PATCH", f"{url}{version_id}/", dict(self._headers(), **{"Content-Type": content_type}), body, upload=True)
         return "listed"
+
+    def update_listing(self, listing):
+        """Bring the add-on page's text and pictures to `listing` (store_listing.Listing)."""
+        url = f"{self.base}/addons/addon/{self.addon}/"
+
+        def send(method, target, body=None):
+            headers = self._headers()
+            data = None
+            if body is not None:
+                headers["Content-Type"] = "application/json"
+                data = json.dumps(body).encode("utf-8")
+            return request(self.transport, method, target, headers, data, upload=True)[0]
+
+        def both(texts):
+            return {"en-US": texts["en"], "vi": texts["vi"]}
+
+        old = send("GET", url).get("previews") or []
+        send("PATCH", url, {
+            "summary": both(listing.info["summary"]),
+            "description": both({lang: listing.description(lang, chromium=False) for lang in ("en", "vi")}),
+        })
+        # One picture set serves every language, so it is the English one with
+        # translated captions. The old set goes only once the new one is up.
+        for position, item in enumerate(listing.info["pictures"]):
+            image = listing.picture("en", item["name"])
+            body, content_type = multipart({"position": str(position)}, {"image": (image.name, image.read_bytes(), "image/png")})
+            headers = dict(self._headers(), **{"Content-Type": content_type})
+            created, _status, _body = request(self.transport, "POST", url + "previews/", headers, body, upload=True)
+            if not created.get("id"):
+                raise StoreRefused("transport", "AMO preview response carried no id")
+            send("PATCH", f"{url}previews/{created['id']}/", {"caption": both(item)})
+        for preview in old:
+            send("DELETE", f"{url}previews/{preview['id']}/")

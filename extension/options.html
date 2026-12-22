@@ -50,6 +50,8 @@
   }
   code { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 0.8125rem; overflow-wrap: anywhere; }
   #saved { min-height: 18px; margin: 0 4px 12px; }
+  .news { padding: 12px 14px 12px 32px; list-style: disc; }
+  .news li { display: list-item; min-height: 0; padding: 3px 0; border: 0; }
   .foot { margin-top: 0; padding: 14px 4px 0; }
 </style>
 </head>
@@ -152,6 +154,13 @@
     </div>
   </section>
 
+  <section id="news" class="group">
+    <h2 id="newsLabel">What's new</h2>
+    <div class="card">
+      <ul id="newsList" class="news"></ul>
+    </div>
+  </section>
+
   <p id="saved" class="secondary-text" role="status" aria-live="polite"></p>
 
   <footer class="foot">
@@ -163,6 +172,7 @@
   </footer>
 </div>
   <script src="strings.js"></script>
+  <script src="news.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

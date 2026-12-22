@@ -47,6 +47,14 @@ $("registrationHint").textContent =
 // (udm-integration@cino.pw), so UDM needs no value at all.
 $("registrationCmd").textContent = api.runtime.id;
 
+const news = globalThis.UdmNews;
+$("newsLabel").textContent = `${T.whatsNew} (${news.version})`;
+for (const line of news[globalThis.UdmStrings.udmLang()]) {
+  const row = document.createElement("li");
+  row.textContent = line;
+  $("newsList").append(row);
+}
+
 const enabledBox = $("enabled");
 const hideShelfBox = $("hideShelf");
 const chipsEl = $("exclusionChips");

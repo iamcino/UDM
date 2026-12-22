@@ -15,9 +15,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pscli import parse_ps_args, exit_with_error
 import extension_change
 import store_api
+import store_listing
 
 USAGE = "Usage: store-submit.py [-Base <ref>] [-Head <ref>] [-Files <a;b>] [-Stores chrome,edge,amo] [-Submit] [-PollMinutes 10] [-Out <dir>] [-PatchNotesPlan <plan.json>]"
 STORES = ("chrome", "edge", "amo")
+LISTING_FAILED = "page not fully updated"
 
 
 def repo_root():
@@ -61,7 +63,7 @@ def client_for(store, keys, transport, clock, sleep):
     return store_api.AmoStore(keys, transport, clock, sleep)
 
 
-def submit_one(store, ext_version, packages, submit, poll_minutes, transport, clock, sleep, env, escrow_dir, patch_notes=None):
+def submit_one(store, ext_version, packages, submit, poll_minutes, transport, clock, sleep, env, escrow_dir, patch_notes=None, listing=None):
     try:
         if store == "amo":
             store_api.amo_release_notes(patch_notes, ext_version)
@@ -82,6 +84,12 @@ def submit_one(store, ext_version, packages, submit, poll_minutes, transport, cl
             return f"dry-run-ready (would submit {ext_version}, store has {store_version})"
         if store == "amo":
             state = client.submit(packages[store], packages["amo-source"], ext_version, poll_minutes, patch_notes=patch_notes)
+            if listing is not None:
+                try:
+                    client.update_listing(listing)
+                except store_api.StoreRefused as exc:
+                    # The version is in; only the page still shows the old text.
+                    return f"submitted ({ext_version}, {state}), {LISTING_FAILED}: {exc.reason}"
         else:
             state = client.submit(packages[store], ext_version, poll_minutes)
         return f"submitted ({ext_version}, {state})"
@@ -107,6 +115,19 @@ def submit_all(root, base=None, head="HEAD", files=None, stores=STORES, submit=F
         out("store-submit: 0 store submits")
         write_status(out_dir, statuses)
         return 0, statuses
+
+    store_docs = root / "docs" / "store"
+    default_plan = store_docs / "patch-notes" / f"{decision.ext_version}.json"
+    if not patch_notes_plan and default_plan.is_file():
+        patch_notes_plan = default_plan
+    listing = store_listing.Listing(root) if (store_docs / "listing").is_dir() else None
+    problems = listing.problems() if listing else []
+    if problems:
+        for store in stores:
+            statuses[store] = store_api.StoreRefused("listing", "; ".join(problems)).status()
+            out(f"{store}: {statuses[store]}")
+        write_status(out_dir, statuses)
+        return 1, statuses
 
     patch_notes = None
     if patch_notes_plan:
@@ -136,10 +157,10 @@ def submit_all(root, base=None, head="HEAD", files=None, stores=STORES, submit=F
         if build_error is not None:
             statuses[store] = store_api.StoreRefused("package", build_error).status()
         else:
-            statuses[store] = submit_one(store, decision.ext_version, packages, submit, poll_minutes, transport, clock, sleep, env, escrow_dir, patch_notes)
+            statuses[store] = submit_one(store, decision.ext_version, packages, submit, poll_minutes, transport, clock, sleep, env, escrow_dir, patch_notes, listing)
         out(f"{store}: {statuses[store]}")
     write_status(out_dir, statuses)
-    return (1 if any(x.startswith("refused") for x in statuses.values()) else 0), statuses
+    return (1 if any(x.startswith("refused") or LISTING_FAILED in x for x in statuses.values()) else 0), statuses
 
 
 def write_status(out_dir, statuses):

@@ -1,0 +1,21 @@
+{
+  "amo_pending_version": null,
+  "amo_supersede_pending": false,
+  "extension": {
+    "changed": true,
+    "previous_version": "0.10.0",
+    "version": "0.11.0"
+  },
+  "patch_notes": {
+    "en": "Download the video you are watching: a button shows in its corner when you point at it.\nThe toolbar popup lists the video, audio and streams the page plays.\nLive and copy-protected media say why they can't be downloaded.\nTurn the button off for one site or everywhere.",
+    "scope": "extension",
+    "surface": "store-listing",
+    "version": "0.11.0",
+    "vi": "Tải video đang xem: nút tải hiện ở góc khi bạn đưa chuột lên video.\nCửa sổ tiện ích liệt kê video, âm thanh và luồng media mà trang đang phát.\nMedia phát trực tiếp hoặc được bảo vệ bản quyền sẽ nói rõ vì sao chưa tải được.\nTắt nút cho một trang web hoặc cho tất cả."
+  },
+  "stores": [
+    "chrome",
+    "edge",
+    "amo"
+  ]
+}

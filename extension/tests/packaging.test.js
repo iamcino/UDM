@@ -53,8 +53,8 @@ function manifestRefs(manifest) {
 function htmlRefs(html) {
   const refs = new Set();
   for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
-    const r = m[1];
-    if (/^(https?:|data:|#)/.test(r)) continue;
+    if (/^(https?:|data:|#)/.test(m[1])) continue;
+    const r = m[1].split("#")[0];
     refs.add(r);
   }
   return refs;
