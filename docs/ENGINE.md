@@ -203,6 +203,11 @@ local BLAKE3 digest for finalization recovery. Therefore **Verifying can
 appear even when no expected checksum was supplied**. This local digest
 proves continuity for the journal; it does not authenticate a publisher.
 
+On Windows the partial is marked as coming from the Internet
+(`Zone.Identifier`) just before the rename, as browsers do, so SmartScreen and
+Protected View apply to the finished file. The mark names the site, not the
+link. File systems without streams (FAT, exFAT) stay unmarked.
+
 Filesystem rename and redb completion cannot commit atomically. Usagi writes
 a durable finalize intent containing source/destination, identities, length,
 content digest and task context. It performs the rename under the selected
