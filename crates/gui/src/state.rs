@@ -3018,6 +3018,16 @@ pub(crate) fn transport_labels(s: &TaskSnapshot, vietnamese: bool) -> (&'static 
 /// The row/detail state label, with the segment-retry note appended
 /// while a transfer is recovering from a transport error (0.2.2): a
 /// task working through a stall must read as retrying, not frozen.
+/// Why the task failed, translated when the reason has words for it.
+pub(crate) fn error_text(s: &TaskSnapshot, vietnamese: bool) -> String {
+    let error = s.error.as_deref().unwrap_or_default();
+    if vietnamese {
+        crate::i18n::reason(error, |key| crate::i18n::vi(key).to_string())
+    } else {
+        error.to_string()
+    }
+}
+
 fn state_label_with_retry(s: &TaskSnapshot, vietnamese: bool) -> String {
     match (&s.segment_retry, s.state == TaskState::Downloading) {
         (Some(retry), true) => format!(
@@ -3220,7 +3230,7 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
                 .unwrap_or_else(|| "-".to_string()),
         ),
         attempts_text: SharedString::from(s.attempts.to_string()),
-        error_text: SharedString::from(s.error.clone().unwrap_or_default()),
+        error_text: SharedString::from(error_text(s, vietnamese)),
         expected_hash_text: SharedString::from(s.expected_hash.clone().unwrap_or_default()),
         computed_hash_text: SharedString::from(
             s.computed_hash
@@ -3478,7 +3488,7 @@ fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
             s.active_requests,
             if vietnamese { "yêu cầu" } else { "req" }
         )),
-        error_text: SharedString::from(s.error.clone().unwrap_or_default()),
+        error_text: SharedString::from(error_text(s, vietnamese)),
         path_text: SharedString::from(s.final_path.clone()),
         created_text: SharedString::from(util::format_timestamp(s.created_at)),
         can_pause: caps.can_pause,

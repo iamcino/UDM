@@ -595,7 +595,7 @@ fn live_model(
     } else {
         text("unknown", vietnamese)
     };
-    let task_error = snapshot.error.clone().unwrap_or_default();
+    let task_error = crate::state::error_text(snapshot, vietnamese);
     let caps = caps_for_state(snapshot.state);
     DetailModel {
         title,

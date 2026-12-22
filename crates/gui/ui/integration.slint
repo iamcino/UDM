@@ -164,6 +164,10 @@ export component IntegrationWindow inherits Window {
 
     in-out property <bool> remember-dir: false;
 
+    // Qualities of a stream; empty for an ordinary file.
+    in property <[string]> media-labels;
+    in property <int> media-index: 0;
+    callback media-picked(int);
     in-out property <string> filename-text;
 
     // DLG1 AC-DLG-EMPTY-CAT: selected category folder is empty/unset, so
@@ -429,6 +433,22 @@ export component IntegrationWindow inherits Window {
                                             overflow: elide;
                                         }
                                     }
+                                }
+                            }
+                        }
+
+                        if root.media-labels.length > 0: VerticalLayout {
+                            spacing: 6px;
+                            SectionTitle { label: I18n.tr("Quality"); }
+                            FlexboxLayout {
+                                flex-wrap: wrap;
+                                spacing-horizontal: 6px;
+                                spacing-vertical: 6px;
+                                for label[i] in root.media-labels: Chip {
+                                    label: label;
+                                    selected: i == root.media-index;
+                                    is-enabled: !root.expired;
+                                    clicked => { root.media-picked(i); }
                                 }
                             }
                         }

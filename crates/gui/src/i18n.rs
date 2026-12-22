@@ -58,6 +58,13 @@ pub fn vi(key: &str) -> &str {
         "Documents" => "Tài liệu",
         "Music" => "Nhạc",
         "Videos" => "Video",
+        "Quality" => "Chất lượng",
+        "Audio only" => "Chỉ âm thanh",
+        "Subtitles" => "Phụ đề",
+        "this is a live stream, try again once a recording is available" => "Đang phát trực tiếp, chưa tải được. Hãy thử lại khi có bản xem lại.",
+        "this media is protected (DRM), UDM does not download it" => "Nội dung được bảo vệ bản quyền (DRM), UDM không tải.",
+        "this media is encrypted, UDM does not download it" => "Nội dung được mã hoá, UDM không tải.",
+        "the site answered with a web page instead of the stream" => "Trang web trả về một trang thay vì nội dung media.",
         "Images" => "Hình ảnh",
         "Archives" => "Tệp nén",
         "Programs" => "Chương trình",
@@ -488,6 +495,20 @@ pub fn vi(key: &str) -> &str {
         "Files that match no other category" => "Tệp không khớp danh mục nào khác",
         "All settings" => "Toàn bộ cài đặt",
         _ => key,
+    }
+}
+
+/// Why something failed, in the user's words when there are any.
+pub fn reason(error: &str, tr: impl Fn(&str) -> String) -> String {
+    let plain = error.strip_prefix("not supported: ").unwrap_or(error);
+    let told = tr(plain);
+    if told != plain {
+        return told;
+    }
+    let mut letters = plain.chars();
+    match letters.next() {
+        Some(first) => first.to_uppercase().chain(letters).collect(),
+        None => String::new(),
     }
 }
 

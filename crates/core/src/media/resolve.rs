@@ -610,8 +610,8 @@ const GENERIC: [&str; 14] = [
     "stream",
     "video",
 ];
-const SUFFIXES: [&str; 12] = [
-    "m3u8", "mpd", "mp4", "m4a", "m4v", "ts", "aac", "webm", "mov", "mkv", "smil", "ism",
+const SUFFIXES: [&str; 13] = [
+    "m3u8", "mpd", "mp4", "m4a", "m4v", "ts", "aac", "webm", "mov", "mkv", "vtt", "smil", "ism",
 ];
 
 /// `name` without the endings a stream or its parts carry.
@@ -653,6 +653,21 @@ pub(crate) fn title_from_url(url: &str) -> String {
         .cloned()
         .or_else(|| url.host_str().map(str::to_string))
         .unwrap_or_else(|| "video".into())
+}
+
+/// The name a stream will most likely get: `title`, or one read from the
+/// address. The engine corrects the ending once it has seen the stream.
+pub fn suggested_name(url: &str, title: Option<&str>, choice: &MediaChoice) -> String {
+    let title = title
+        .map(|title| crate::util::sanitize_filename(stem(title)))
+        .filter(|title| !title.is_empty())
+        .unwrap_or_else(|| title_from_url(url));
+    let ending = match choice {
+        MediaChoice::Best | MediaChoice::Height(_) => "mp4",
+        MediaChoice::Audio => "m4a",
+        MediaChoice::Subtitle(_) => "vtt",
+    };
+    format!("{title}.{ending}")
 }
 
 /// The ending of a subtitle file.

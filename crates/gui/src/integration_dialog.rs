@@ -16,9 +16,12 @@ use std::time::{Duration, Instant};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use usagi::category::{classify, validate_categories, CategoryRule};
-use usagi::integration::{DiscoveryEntry, IntegrationIntent, IntegrationState, IntegrationStatus, UserDecision};
+use usagi::integration::{
+    DiscoveryEntry, IntegrationIntent, IntegrationState, IntegrationStatus, UserDecision,
+};
 use usagi::util::{self, display_path};
 
+use crate::media_pick::{self, MediaPick};
 use crate::state::Gui;
 
 /// Newest-first cap for `settings.recent_download_dirs`.
@@ -525,7 +528,13 @@ pub fn initial_filename(intent: &IntegrationIntent) -> String {
         .map(str::trim)
         .filter(|hint| !hint.is_empty())
     {
-        return hint.to_string();
+        return match intent.is_media() {
+            true => usagi::media::suggested_name(&intent.url, Some(hint), &Default::default()),
+            false => hint.to_string(),
+        };
+    }
+    if intent.is_media() {
+        return usagi::media::suggested_name(&intent.url, None, &Default::default());
     }
     url::Url::parse(&intent.url)
         .ok()
@@ -697,6 +706,7 @@ impl DialogDraft {
             filename: preview.filename,
             // DLG1 Q1=B: no Add (paused) path from this dialog.
             start_paused: false,
+            media: None,
         }
     }
 }
@@ -867,6 +877,8 @@ struct OpenRow {
     expires_at_ms: Option<i64>,
     locked: bool,
     context_lost: bool,
+    /// The browser handed over a stream.
+    is_media: bool,
 }
 
 struct ProbeDone {
@@ -876,6 +888,7 @@ struct ProbeDone {
     landed: bool,
     filename: Option<String>,
     size: Option<u64>,
+    media: Option<MediaPick>,
     error: Option<String>,
 }
 
@@ -895,6 +908,8 @@ pub struct DialogSession {
     probe_rx: Option<mpsc::Receiver<ProbeDone>>,
     probed: ProbeState,
     probe_error: Option<String>,
+    /// What the stream offers, once read.
+    media: Option<MediaPick>,
     suppress_dir: bool,
     suppress_name: bool,
     suppress_category: bool,
@@ -933,6 +948,7 @@ impl Default for DialogSession {
             probe_rx: None,
             probed: ProbeState::Pending,
             probe_error: None,
+            media: None,
             suppress_dir: false,
             suppress_name: false,
             suppress_category: false,
@@ -1068,6 +1084,22 @@ fn ensure_window(g: &Rc<Gui>) {
             return;
         }
         gui.integration_ui.borrow_mut().remember_dir = checked;
+    });
+    let gui = Rc::clone(g);
+    created.on_media_picked(move |index| {
+        {
+            let mut ui = gui.integration_ui.borrow_mut();
+            let Some(media) = ui.media.as_mut() else {
+                return;
+            };
+            media.selected = index.max(0) as usize;
+            let choice = media.choice();
+            // Keep the title and change its ending with the choice.
+            let name = usagi::media::suggested_name("", Some(&ui.draft.filename_raw), &choice);
+            let rules = ui.rules.clone();
+            ui.draft.note_probe_filename(&name, &rules);
+        }
+        paint(&gui);
     });
     let gui = Rc::clone(g);
     created.on_category_picked(move |index| {
@@ -1243,6 +1275,10 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
         .map(|intent| intent.url.clone())
         .unwrap_or_default();
     let browser_size = entry.intent.as_ref().and_then(|intent| intent.size_hint);
+    let is_media = entry
+        .intent
+        .as_ref()
+        .is_some_and(IntegrationIntent::is_media);
     let context_lost = entry.context_expected
         && g.integration
             .borrow()
@@ -1267,6 +1303,7 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
         }
         ui.probed = ProbeState::Pending;
         ui.probe_error = None;
+        ui.media = None;
         ui.error.clear();
         ui.status.clear();
         ui.status_until = None;
@@ -1280,6 +1317,7 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
             expires_at_ms: entry.expires_at_ms,
             locked: false,
             context_lost,
+            is_media,
         });
     }
     paint(g);
@@ -1738,15 +1776,17 @@ fn paint(g: &Gui) {
     let now = util::now_millis();
     let snap = {
         let mut ui = g.integration_ui.borrow_mut();
-        let Some((url, browser_size, expires_at_ms, locked_row, context_lost)) = ui.open.as_ref().map(|open| {
-            (
-                open.url.clone(),
-                open.browser_size,
-                open.expires_at_ms,
-                open.locked,
-                open.context_lost,
-            )
-        }) else {
+        let Some((url, browser_size, expires_at_ms, locked_row, context_lost)) =
+            ui.open.as_ref().map(|open| {
+                (
+                    open.url.clone(),
+                    open.browser_size,
+                    open.expires_at_ms,
+                    open.locked,
+                    open.context_lost,
+                )
+            })
+        else {
             return;
         };
         if ui.status_until.is_some_and(|until| Instant::now() >= until) {
@@ -1792,7 +1832,14 @@ fn paint(g: &Gui) {
             size_view(browser_size, ui.probed),
             ui.probe_error.as_deref(),
         );
-        let size_state_now = size_state(browser_size, ui.probed);
+        let size = match ui.media.as_ref().map(MediaPick::summary) {
+            Some(summary) if !summary.is_empty() => summary,
+            _ => size,
+        };
+        let size_state_now = match ui.media {
+            Some(_) => 2,
+            None => size_state(browser_size, ui.probed),
+        };
         let sanitized = if preview.filename_differs {
             format!("{} {}", tr(g, "Will save as"), preview.filename)
         } else {
@@ -1873,6 +1920,12 @@ fn paint(g: &Gui) {
     window.set_countdown_text(SharedString::from(snap.countdown.as_str()));
     window.set_size_text(SharedString::from(snap.size.as_str()));
     window.set_size_state(snap.size_state);
+    {
+        let ui = g.integration_ui.borrow();
+        let media = ui.media.as_ref();
+        window.set_media_labels(media_pick::model(media, |key| tr(g, key)));
+        window.set_media_index(media.map_or(0, |media| media.selected as i32));
+    }
     window.set_countdown_low(snap.countdown_low);
     window.set_category_inferred(snap.category_inferred);
     window.set_sanitized_text(SharedString::from(snap.sanitized.as_str()));
@@ -1950,7 +2003,10 @@ struct Paint {
 pub fn url_host(raw: &str) -> String {
     url::Url::parse(raw)
         .ok()
-        .and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_string()))
+        .and_then(|u| {
+            u.host_str()
+                .map(|h| h.trim_start_matches("www.").to_string())
+        })
         .unwrap_or_default()
 }
 
@@ -2097,7 +2153,8 @@ fn submit(g: &Rc<Gui>) {
     let (decision, remember_category) = {
         let ui = g.integration_ui.borrow();
         let root = g.engine.settings().download_dir();
-        let decision = ui.draft.decision(&root, &ui.rules);
+        let mut decision = ui.draft.decision(&root, &ui.rules);
+        decision.media = ui.media.as_ref().map(MediaPick::choice);
         // U4: capture the category before abandon() clears the draft, so a
         // checked commit can remember the confirmed folder for it.
         let remember_category = if ui.remember_dir {
@@ -2114,7 +2171,10 @@ fn submit(g: &Rc<Gui>) {
             return;
         }
     };
-    if commit_accepted(reply.status, reply.state == Some(IntegrationState::Committed)) {
+    if commit_accepted(
+        reply.status,
+        reply.state == Some(IntegrationState::Committed),
+    ) {
         let open_detail = crate::detail_assoc::opens_detail_window(
             crate::detail_assoc::DetailSource::IntegrationDownload,
         );
@@ -2180,7 +2240,8 @@ fn submit(g: &Rc<Gui>) {
         }
         return;
     }
-    if reply.status == IntegrationStatus::Expired || reply.state == Some(IntegrationState::Expired) {
+    if reply.status == IntegrationStatus::Expired || reply.state == Some(IntegrationState::Expired)
+    {
         if let Some(open) = g.integration_ui.borrow_mut().open.as_mut() {
             open.locked = true;
         }
@@ -2418,11 +2479,12 @@ fn set_error(g: &Gui, message: &str) {
 }
 
 fn start_probe(g: &Gui, url: &str, referrer: Option<&str>, caller: &str, tx: &str) {
-    let generation = {
+    let (generation, is_media) = {
         let mut ui = g.integration_ui.borrow_mut();
+        let is_media = ui.open.as_ref().is_some_and(|open| open.is_media);
         ui.probe_generation = ui.probe_generation.wrapping_add(1);
         ui.probed = ProbeState::Pending;
-        ui.probe_generation
+        (ui.probe_generation, is_media)
     };
     let net = g.engine.net();
     let pref = g.engine.settings().transport_pref;
@@ -2437,14 +2499,15 @@ fn start_probe(g: &Gui, url: &str, referrer: Option<&str>, caller: &str, tx: &st
         .name("udm-integration-probe".into())
         .spawn(move || {
             let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
-                probe_blocking(net, &url, referrer.as_deref(), pref, timeout)
+                probe_blocking(net, &url, referrer.as_deref(), pref, timeout, is_media)
             }));
-            let (landed, filename, size, error) = match result {
-                Ok(Ok((filename, size))) => (true, filename, size, None),
-                Ok(Err(error)) => (false, None, None, Some(error)),
+            let (landed, (filename, size, media), error) = match result {
+                Ok(Ok(read)) => (true, read, None),
+                Ok(Err(error)) => (false, Default::default(), Some(error)),
                 Err(_) => {
                     tracing::warn!("integration: probe thread panicked");
-                    (false, None, None, Some("probe thread panicked".to_string()))
+                    let error = Some("probe thread panicked".to_string());
+                    (false, Default::default(), error)
                 }
             };
             let _ = sender.send(ProbeDone {
@@ -2454,6 +2517,7 @@ fn start_probe(g: &Gui, url: &str, referrer: Option<&str>, caller: &str, tx: &st
                 landed,
                 filename,
                 size,
+                media,
                 error,
             });
         })
@@ -2469,7 +2533,8 @@ fn probe_blocking(
     referrer: Option<&str>,
     pref: usagi::config::TransportPref,
     timeout: Duration,
-) -> std::result::Result<(Option<String>, Option<u64>), String> {
+    is_media: bool,
+) -> std::result::Result<(Option<String>, Option<u64>, Option<MediaPick>), String> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -2478,6 +2543,16 @@ fn probe_blocking(
         let headers = referrer
             .map(|referrer| vec![("Referer".to_string(), referrer.to_string())])
             .unwrap_or_default();
+        let late = || format!("probe timed out after {}s", timeout.as_secs());
+        if is_media {
+            let read = media_pick::read(&net, url, pref, &headers);
+            let media = tokio::time::timeout(timeout, read)
+                .await
+                .map_err(|_| late())??;
+            if media.is_some() {
+                return Ok((None, None, media));
+            }
+        }
         match tokio::time::timeout(timeout, net.probe_with_headers(url, pref, &headers)).await {
             Ok(Ok(info)) => {
                 let suggestion = util::probe_filename_suggestion(
@@ -2485,10 +2560,10 @@ fn probe_blocking(
                     &info.final_url,
                     info.filename_hint.as_deref(),
                 );
-                Ok((suggestion, info.size))
+                Ok((suggestion, info.size, None))
             }
             Ok(Err(error)) => Err(error.to_string()),
-            Err(_) => Err(format!("probe timed out after {}s", timeout.as_secs())),
+            Err(_) => Err(late()),
         }
     })
 }
@@ -2520,12 +2595,19 @@ fn drain_probe(g: &Gui) {
         }
         if !item.landed {
             ui.probed = ProbeState::Failed;
-            ui.probe_error = item.error;
+            // A stream that cannot be taken says why where errors stand.
+            if ui.open.as_ref().is_some_and(|open| open.is_media) {
+                let error = item.error.unwrap_or_default();
+                ui.error = crate::i18n::reason(&error, |key| tr(g, key));
+            } else {
+                ui.probe_error = item.error;
+            }
             dirty = true;
             continue;
         }
         ui.probe_error = None;
         ui.probed = ProbeState::Done(item.size);
+        ui.media = item.media;
         if let Some(hint) = item.filename.filter(|hint| !hint.trim().is_empty()) {
             let rules = ui.rules.clone();
             if ui.draft.note_probe_filename(&hint, &rules) {
@@ -2556,6 +2638,7 @@ mod tests {
             dest_dir: None,
             referrer: None,
             body_sha256: None,
+            media: false,
         }
     }
 
@@ -2983,7 +3066,11 @@ mod tests {
     fn probe_failure_reason_reaches_the_dialog_size_line() {
         let view = size_view(Some(10), ProbeState::Failed);
         assert_eq!(
-            append_probe_error("Probe failed".to_string(), view, Some("server returned HTTP 403")),
+            append_probe_error(
+                "Probe failed".to_string(),
+                view,
+                Some("server returned HTTP 403")
+            ),
             "Probe failed: server returned HTTP 403"
         );
         assert_eq!(
@@ -3574,7 +3661,9 @@ mod tests {
             Some(9_000_001),
         );
         first.validate_and_normalize().unwrap();
-        coordinator.prepare(CALLER, "tx-ask-off", first, true).unwrap();
+        coordinator
+            .prepare(CALLER, "tx-ask-off", first, true)
+            .unwrap();
         let mut second = intent(
             "http://127.0.0.1:1/notes.pdf",
             Some("notes.pdf"),
@@ -3611,7 +3700,9 @@ mod tests {
             Some(9_000_003),
         );
         third.validate_and_normalize().unwrap();
-        coordinator.prepare(CALLER, "tx-three", third, true).unwrap();
+        coordinator
+            .prepare(CALLER, "tx-three", third, true)
+            .unwrap();
         crate::state::test_platform::set_event_loop_proxy(true);
         discover_and_tick(&g);
         assert_eq!(open_tx(&g).as_deref(), Some("tx-three"));

@@ -32,6 +32,7 @@ fn intent() -> IntegrationIntent {
         dest_dir: None,
         referrer: None,
         body_sha256: None,
+        media: false,
     }
 }
 

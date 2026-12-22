@@ -381,6 +381,11 @@ pub fn decide(offer: &OfferView, rules: &CaptureRules) -> Verdict {
     if offer.body_truncated || (method != "GET" && !(method == "POST" && offer.body_replayable)) {
         return Verdict::leave("not-replayable");
     }
+    // The user pressed the download button for this media, so what it is
+    // and how big its playlist is no longer matter.
+    if offer.trigger.as_deref() == Some("media") {
+        return Verdict::take("media");
+    }
     if let Some(len) = offer.content_length {
         if rules.min_size > 0 && len < rules.min_size {
             return Verdict::leave("too-small");

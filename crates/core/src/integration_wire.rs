@@ -40,7 +40,7 @@ pub const WIRE_V2: u64 = 2;
 
 /// Capabilities a v2 `hello` advertises. The extension uses `offer` only
 /// when the server lists it; otherwise it runs the v1 flow (A2).
-pub const V2_CAPS: &[&str] = &["offer", "release", "return", "show"];
+pub const V2_CAPS: &[&str] = &["offer", "release", "return", "show", "media"];
 
 /// Turn one wire request into one wire reply against the coordinator.
 /// `caller` is the identity the transport established at pairing; a
@@ -363,6 +363,8 @@ pub struct OfferResponse {
 pub struct OfferHints {
     pub filename: Option<String>,
     pub size: Option<u64>,
+    /// `url` is a playlist, whatever its ending says.
+    pub media: bool,
 }
 
 impl Offer {
@@ -442,6 +444,7 @@ impl Offer {
                 .clone()
                 .filter(|s| !s.trim().is_empty()),
             body_sha256: None,
+            media: self.hints.media,
         }
     }
 

@@ -25,7 +25,7 @@ pub use hls::{
     HlsPlaylistSelection, HlsRendition, HlsRenditionKind, HlsSegment, HlsVariant, Resolution,
 };
 
-pub use resolve::{inspect, MediaChoice, MediaInfo, MediaQuality, MediaSubtitle};
+pub use resolve::{inspect, suggested_name, MediaChoice, MediaInfo, MediaQuality, MediaSubtitle};
 
 /// Largest segment list the resolver expands from one manifest. This is a
 /// malformed-input guard, not a product limit users are expected to reach.
@@ -39,13 +39,14 @@ pub enum MediaError {
     Malformed(String),
     #[error("unsupported media manifest feature: {0}")]
     Unsupported(String),
-    #[error("the media is DRM-protected ({0}); UDM will not download protected media")]
+    /// The detail is for logs; people get the plain reason.
+    #[error("this media is protected (DRM), UDM does not download it")]
     DrmProtected(String),
-    #[error("the media segments are encrypted ({0}); UDM will not download encrypted media")]
+    #[error("this media is encrypted, UDM does not download it")]
     EncryptedMedia(String),
     #[error("a media URL expired at Unix time {expiry}: {url}")]
     ExpiredUrl { url: String, expiry: u64 },
-    #[error("this is a live stream; UDM can download it once a recording is available")]
+    #[error("this is a live stream, try again once a recording is available")]
     Live,
     #[error("no complete media segments are available for the selected rendition")]
     NoCompleteSegments,

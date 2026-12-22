@@ -545,6 +545,7 @@ fn integration_intent(url: &str, referrer: Option<&str>) -> IntegrationIntent {
         dest_dir: None,
         referrer: referrer.map(str::to_string),
         body_sha256: None,
+        media: false,
     }
 }
 
