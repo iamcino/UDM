@@ -670,11 +670,7 @@ def launch_and_stop(app):
     check(alive, "UDM.exe still alive after bounded wait (<=30s)")
     # Give it a moment to possibly rewrite the host manifest, then stop.
     time.sleep(3)
-    # A second start shows the window of the running one.
-    second = subprocess.Popen([str(exe)])
-    check_window_icons()
     stop_udm_processes()
-    second.wait(timeout=15)
     try:
         proc.wait(timeout=15)
     except subprocess.TimeoutExpired:
@@ -687,6 +683,15 @@ def launch_and_stop(app):
         timeout=30,
     )
     check("UDM.exe" not in (probe.stdout or ""), "UDM.exe process gone after stop")
+    # --minimized opens no window, so start once more the normal way.
+    shown = subprocess.Popen([str(exe)])
+    check_window_icons()
+    check(shown.poll() is None, "UDM.exe stayed alive with its window open")
+    stop_udm_processes()
+    try:
+        shown.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        shown.kill()
 
 
 def cleanup_leg(app, scratch, snap_dirs):
