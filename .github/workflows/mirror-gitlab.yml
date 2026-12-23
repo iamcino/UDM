@@ -1,0 +1,79 @@
+# Push main + the release tag to GitLab after a GitHub release publishes,
+# so the GitLab tag pipeline (.gitlab-ci.yml mirror-release / mirror-verify)
+# mirrors the release assets automatically. Nothing is built or signed here;
+# GitLab verifies the GitHub release (SHA256SUMS, Sigstore, sidecars) itself.
+#
+# Secret: GITLAB_TOKEN, a GitLab project access token for cino-group/udm
+# with write_repository scope only, allowed to push protected main and v*
+# tags. Without it this workflow fails loud and mirrors nothing; the manual
+# lane (push main + tag to GitLab by hand) still works.
+#
+# Backfill: workflow_dispatch with an existing tag re-pushes main and the
+# tag; if both already match GitLab it is a no-op and starts no pipeline.
+
+name: Mirror release to GitLab
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to mirror, for example v0.12.1"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-gitlab
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    name: Push main and tag to GitLab
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TAG: ${{ github.event.inputs.tag || github.event.workflow_run.head_branch }}
+      GH_TOKEN: ${{ github.token }}
+      GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Require the GitLab token secret and a version tag
+        run: |
+          if [ -z "$GITLAB_TOKEN" ]; then
+            echo "::error::GITLAB_TOKEN secret is not set. Create a GitLab project access token for cino-group/udm with write_repository scope, allowed to push protected main and v* tags, add it as the GITLAB_TOKEN repository secret, then re-run this workflow."
+            exit 1
+          fi
+          case "$TAG" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error::tag '$TAG' does not look like a release tag"; exit 1 ;;
+          esac
+
+      - name: Wait for the GitHub release to be published
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::GitHub release $TAG not found after waiting"
+          exit 1
+
+      - name: Push main and the tag to GitLab (fast-forward only)
+        run: |
+          set -euo pipefail
+          git fetch origin "refs/tags/$TAG:refs/tags/$TAG"
+          remote="https://oauth2:${GITLAB_TOKEN}@gitlab.com/cino-group/udm.git"
+          git push "$remote" "refs/heads/main:refs/heads/main"
+          git push "$remote" "refs/tags/$TAG:refs/tags/$TAG"
+          echo "Pushed main and $TAG to GitLab; the tag pipeline mirrors the release."

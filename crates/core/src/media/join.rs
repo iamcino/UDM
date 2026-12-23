@@ -123,6 +123,7 @@ pub(crate) fn join(
             }
         }
         let kind = recognize(&head).map_err(io::Error::other)?;
+        let sound = sound_only || *role == MediaRole::Audio;
         let found = match kind.format {
             Format::Plain(_) => return append(pieces, out, stop),
             Format::Ts => {
@@ -135,7 +136,7 @@ pub(crate) fn join(
                         demuxer.piece(&piece.path, piece.restart)?;
                     }
                 }
-                demuxer.finish()?
+                demuxer.finish(!sound)?
             }
             Format::Mp4 => match fragments(pieces) {
                 // Not fragments but one ordinary MP4: nothing to do.
@@ -145,7 +146,6 @@ pub(crate) fn join(
                 found => found?,
             },
         };
-        let sound = sound_only || *role == MediaRole::Audio;
         tracks.extend(found.into_iter().filter(|track| {
             let is_sound = track.kind == TrackKind::Audio;
             if sound {

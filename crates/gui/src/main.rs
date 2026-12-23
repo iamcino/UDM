@@ -145,6 +145,20 @@ fn heal_notice_text(heal: &usagi::paths::HealNotice, vietnamese: bool) -> String
     }
 }
 
+/// How long a start waits for the data folder. Longer than a closing UDM
+/// needs to stop its downloads (`Engine::shutdown`: 6 s + 3 s).
+const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(12);
+
+/// Arguments for the start after an update. The person just pressed Update,
+/// so the new build shows its window even when this one was started hidden.
+fn relaunch_args(args: &[String]) -> Vec<&str> {
+    args.iter()
+        .skip(1)
+        .map(String::as_str)
+        .filter(|arg| !startup::start_hidden_from_args([*arg]))
+        .collect()
+}
+
 fn main() {
     // Debug-only evidence hook: force this thread to unaware DPI so a
     // PrintWindow rig at a scaled desktop still renders the popup at its
@@ -209,8 +223,36 @@ fn main() {
         usagi::updater::finish_previous_update(layout);
     }
 
+    let args: Vec<String> = std::env::args().collect();
+    let hidden = startup::start_hidden_from_args(args.iter().map(String::as_str));
+    #[cfg(windows)]
+    let data_folder = paths.root.display().to_string();
+    #[cfg(windows)]
+    tray::set_data_folder(&data_folder);
+
     let integration_paths = paths.clone();
-    let engine = match EngineBuilder::new().paths(paths).build() {
+    // The data folder can be locked for a moment: after an update the old
+    // process is still closing when the new one starts. Keep trying, or UDM
+    // would seem to have vanished.
+    let deadline = std::time::Instant::now() + LOCK_WAIT;
+    let built = loop {
+        let built = EngineBuilder::new().paths(paths.clone()).build();
+        if !matches!(built, Err(usagi::error::Error::DatabaseLocked(_))) {
+            break built;
+        }
+        // UDM already runs, often hidden in the tray: a start from the
+        // Start menu shows its window. A --minimized start stays quiet.
+        #[cfg(windows)]
+        if !hidden && tray::show_running_instance(&data_folder) {
+            tracing::info!("UDM already runs; asked it to show its window");
+            std::process::exit(0);
+        }
+        if std::time::Instant::now() >= deadline {
+            break built;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    };
+    let engine = match built {
         Ok(e) => Arc::new(e),
         Err(usagi::error::Error::DatabaseLocked(p)) => {
             tracing::error!(path = %p.display(), "another udm instance holds the database");
@@ -269,8 +311,6 @@ fn main() {
     // G3: the Start-with-Windows entry appends --minimized when the
     // start_minimized setting is on; the app then starts hidden in the
     // tray (see state::setup). A normal launch shows the window as usual.
-    let args: Vec<String> = std::env::args().collect();
-    let hidden = startup::start_hidden_from_args(args.iter().map(String::as_str));
     let layout = update_layout.clone();
     let relaunch = relaunch_after_apply.clone();
     let eng = engine.clone();
@@ -278,6 +318,7 @@ fn main() {
     // the first UI says so (state::setup raises it as a toast).
     let notice = usagi::paths::take_heal_notice()
         .map(|heal| heal_notice_text(&heal, look::speaks_vietnamese(&engine.settings())));
+    window_ops::fit_main_window(ui.window());
     let gui = state::setup(&ui, eng, integration, hidden, notice, layout, relaunch);
     // Windows contrast theme and text size, read now and followed while
     // UDM runs. The timer lives until the event loop ends.
@@ -316,6 +357,9 @@ fn main() {
     }
     let result = slint::run_event_loop_until_quit();
     let _ = ui.hide();
+    // From here a second start must wait for this process to end, not ask
+    // it to show its window.
+    gui.tray.borrow_mut().take();
     // Graceful: stop the supervisor, flush redb, close QUIC connections.
     engine.shutdown();
     tracing::info!("udm stopped");
@@ -326,14 +370,14 @@ fn main() {
     }
 
     // An explicit Apply succeeded, so start the new build now. The
-    // swap target is the install base's UDM.exe. Arguments carry over
-    // (e.g. --minimized). A failed spawn is logged; the files are
-    // already swapped, so the next manual start runs the new build.
+    // swap target is the install base's UDM.exe. A failed spawn is logged;
+    // the files are already swapped, so the next manual start runs the
+    // new build.
     if relaunch_after_apply.load(std::sync::atomic::Ordering::SeqCst) {
         if let Some(layout) = &update_layout {
             let exe = layout.base().join(usagi::caps::GUI_EXE);
             let mut command = std::process::Command::new(&exe);
-            command.args(std::env::args().skip(1));
+            command.args(relaunch_args(&args));
             match command.spawn() {
                 Ok(_) => tracing::info!(path = %exe.display(), "relaunched the updated build"),
                 Err(e) => tracing::error!(
@@ -404,5 +448,14 @@ mod heal_notice_tests {
         let vi = heal_notice_text(&heal, true);
         assert!(vi.contains("udm.redb.set-aside-1764000000"), "vi: {vi}");
         assert!(!vi.contains("{files}"));
+    }
+}
+
+#[cfg(test)]
+mod relaunch_tests {
+    #[test]
+    fn the_start_after_an_update_is_never_hidden() {
+        let args = ["UDM.exe", "--minimized", "--other"].map(String::from);
+        assert_eq!(super::relaunch_args(&args), ["--other"]);
     }
 }
