@@ -40,6 +40,8 @@ jobs:
         run: python3 tools/junk-guard.py
       - name: No internal material tracked
         run: python3 tools/leak-guard.py
+      - name: Documentation links and pictures
+        run: python3 tools/docs-check.py
       - name: Guard contract tests
         run: |
           python3 tools/test-junk-guard.py

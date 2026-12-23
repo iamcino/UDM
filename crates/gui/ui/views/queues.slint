@@ -121,7 +121,8 @@ component CardTitle inherits Text {
 }
 
 export component QueuesView inherits Rectangle {
-    property <length> form-w: max(0px, min(root.width - 56px, 760px));
+    // 56px of side padding and the scroll view's 12px gutter, as in Settings.
+    property <length> form-w: max(0px, min(root.width - 56px - 12px, 760px));
     property <bool> has-queue: QueuePage.current != 0;
 
     changed visible => { QueuePage.delete-armed = false; }

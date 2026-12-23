@@ -749,7 +749,7 @@ fn quickadd_canvas_render_dump() {
     }
 }
 
-/// The Add download dialog for the product page at 200%, not a check (the
+/// The Add download dialog and Download details at 200%, not a check (the
 /// rest is `mainwin_redesign_tests::landing_pictures`).
 #[test]
 fn landing_dialog_pictures() {
@@ -788,7 +788,32 @@ fn landing_dialog_pictures() {
             let scale = |scale_factor| slint::platform::WindowEvent::ScaleFactorChanged { scale_factor };
             window.dispatch_event(scale(2.0));
             let pixels = render_frame(&window, 1120, 1168);
-            save(&dir, &format!("udm-dialog-{t}-{l}.png"), &pixels, 1120, 1168);
+            save(&dir, &format!("dialog-{t}-{l}.png"), &pixels, 1120, 1168);
+            window.dispatch_event(scale(1.0));
+            ui.hide().unwrap();
+
+            let ui = build_detail(language, theme);
+            let num = |text: &str| -> slint::SharedString {
+                if vi { text.replace('.', ",").into() } else { text.into() }
+            };
+            ui.set_filename_text("ubuntu-26.04-desktop-amd64.iso".into());
+            ui.set_url_text("https://releases.ubuntu.com/26.04/ubuntu-26.04-desktop-amd64.iso".into());
+            ui.set_kind_id("disk-images".into());
+            ui.set_status_text(if vi { "Đang tải" } else { "Downloading" }.into());
+            ui.set_category_text(if vi { "Đĩa ảnh" } else { "Disk images" }.into());
+            ui.set_destination_text(if vi { "D:\\Tải xuống\\Đĩa ảnh" } else { "D:\\Downloads\\Disk images" }.into());
+            ui.set_size_text(num("6.20 GiB"));
+            ui.set_downloaded_text(num("3.84 GiB"));
+            ui.set_percent_text("62%".into());
+            ui.set_percent_value(0.62);
+            ui.set_speed_text(num("18.4 MiB/s"));
+            ui.set_average_text(num("17.9 MiB/s"));
+            ui.set_eta_text("2:11".into());
+            ui.set_started_text("2026-12-23 09:12".into());
+            let window = crate::state::test_platform::latest_window();
+            window.dispatch_event(scale(2.0));
+            let pixels = render_frame(&window, 1120, 952);
+            save(&dir, &format!("details-{t}-{l}.png"), &pixels, 1120, 952);
             window.dispatch_event(scale(1.0));
             ui.hide().unwrap();
         }

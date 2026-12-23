@@ -3,7 +3,7 @@
 **Usagi** is UDM's download engine, packaged as `usagi` in `crates/core`.
 It owns the path from a requested URL to a completed file: probing,
 transport choice, category routing, transfer, recovery and finalization.
-This guide describes the safety rules in 0.5.0.
+
 
 [Architecture](ARCHITECTURE.md) covers storage and process boundaries.
 [Operations](OPERATIONS.md) explains the controls available to users.

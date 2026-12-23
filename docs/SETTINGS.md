@@ -1,0 +1,56 @@
+# Settings
+
+**English** · [Tiếng Việt](SETTINGS.vi.md) · [Index](README.md)
+
+Settings save as soon as you change them; there is no Save button. They stay on this computer.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/settings-dark-en.png"><img src="screenshots/settings-light-en.png" width="760" alt="The Settings page"></picture>
+
+## General
+
+| Setting | Default | Notes |
+|---|---|---|
+| Color mode, Accent color, Language | | **Auto** uses what Windows uses. |
+| Start with Windows | Off | Needs no administrator. Keep UDM in a permanent folder. |
+| Open hidden in the tray | Off | |
+| When you close the window | Keep in tray | UDM keeps downloading. Choose Quit if you prefer. |
+| Minimizing also goes to the tray | Off | |
+| Show a Windows notification | On | When a download finishes or fails for good. |
+| Open the file | Off | When a download finishes. |
+
+In the tray: left-click opens the window, right-click shows the running downloads and Quit.
+
+## Downloads
+
+| Setting | Default | Notes |
+|---|---|---|
+| Default folder | The Windows Downloads folder | |
+| Sort into category subfolders | Off | For example `Downloads\Documents`. |
+| When the file already exists | Rename the new file | You can replace it or not download. |
+| Check the checksum before finishing | On | When the link or you give one. |
+| Downloads at once | 3 | |
+| Connections per download | 8 | More is usually faster; some servers limit them. |
+| Speed limit | None | For all downloads together. |
+| Try again after an error | On | Up to 3 times, 30 seconds apart, when the network fails. |
+
+## Categories
+
+Each category puts a group of file extensions into one subfolder. Changes apply to new downloads; files you already have don't move.
+
+## Connection
+
+| Setting | Default | Notes |
+|---|---|---|
+| HTTP/3 | Auto | Used when the server offers it. |
+| Use the system proxy | On | Addresses that go through a proxy don't use HTTP/3. |
+| User-Agent | `udm/<version>` | The name UDM sends to servers. |
+
+## Browser and Clipboard
+
+- **Browser**: see [Browser and media](BROWSER.md).
+- **Watch the clipboard** (off by default): when you copy a link, UDM opens the add window. It looks only for HTTP and HTTPS links and downloads nothing until you press the button.
+- **Drop target**: a small window you drop links on.
+
+## Updates & data
+
+UDM checks for a new version at startup and every 6 hours (on by default) and installs it when you say so. **Restore defaults** resets every setting.

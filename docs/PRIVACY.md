@@ -4,7 +4,7 @@
 files you request and keeps its working data under your control. No account,
 licence server or cloud service is needed to use it.
 
-This policy describes UDM 0.5.0. It distinguishes network downloads from local
+It distinguishes network downloads from local
 diagnostics and the optional Windows registrations.
 
 ## What leaves your computer
@@ -152,9 +152,9 @@ and outcome messages rather than request payloads, but the transaction
 journal needs the intent URL and hints for recovery. Protect pairing keys
 and inspect logs, screenshots or database exports before sharing them.
 
-The desktop log is checked at startup and truncated when already over
-approximately 8 MiB; it is not a continuously enforced 8 MiB quota. The
-separate host log is append-only and has no size cap in this revision.
+The desktop log starts a new file at 1 MiB and keeps at most two older ones
+for 7 days, about 3 MiB in total. The
+separate host log is append-only and has no size cap.
 
 ## Where application data lives
 

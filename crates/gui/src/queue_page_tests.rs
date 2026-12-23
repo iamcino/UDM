@@ -239,3 +239,20 @@ fn the_page_renders_in_both_languages_and_themes() {
     f.ui.set_view(1);
     f.render("queues-add-vi", (1060, 640));
 }
+
+/// The page fits the width it gets: at the default size it once grew a
+/// sideways scroll bar in the strip below the content.
+#[test]
+fn the_page_has_no_sideways_scroll_bar() {
+    let f = fixture();
+    with_queue(&f);
+    f.ui.set_view(4);
+    tick(&f);
+    let (w, h) = (1040usize, 640usize);
+    let pixels = f.render("queues-width", (w as u32, h as u32));
+    // The scroll view's bottom gutter; the banner starts at 579.
+    for y in 569..577 {
+        let row = &pixels[y * w + 240..y * w + 1000];
+        assert!(row.iter().all(|p| *p == row[0]), "something is drawn at y={y}");
+    }
+}

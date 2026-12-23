@@ -42,7 +42,7 @@
 Unicode true
 !define APPNAME        "UDM"
 !ifndef VERSION
-!define VERSION        "0.12.0"
+!define VERSION        "0.12.1"
 !endif
 !define PUBLISHER      "Cino"
 !define EXE            "UDM.exe"
@@ -89,6 +89,10 @@ RequestExecutionLevel user          ; elevation is by relaunch, never by manifes
 ; for a matching size in UdmArtLoad.
 ManifestDPIAware true
 SetCompressor /solid lzma
+; Larger than the 8 MB default, so the app, the CLI and the host share
+; one window: about 1.4 MB off the installer. Setup needs that much memory
+; while it unpacks.
+SetCompressorDictSize 64
 ShowInstDetails show
 ShowUninstDetails show
 

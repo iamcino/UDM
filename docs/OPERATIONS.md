@@ -1,19 +1,19 @@
 # Run, maintain and troubleshoot UDM
 
-UDM runs under your own Windows account. You do not need administrator
-rights or a background service. This guide covers 0.5.0; see
-[Build](BUILD.md) to produce the binaries and packages.
+The reference for people who look after a UDM installation: data files, the
+command line, recovery. To use the app, start with [Install](INSTALL.md) and
+[Downloads](DOWNLOADS.md). UDM needs no background service.
 
 ## Choose an installation
 
 | Form | How to run it | Default application data |
 |---|---|---|
-| Per-user installer | Run `UDM-0.12.0-setup.exe`; it installs under `%LOCALAPPDATA%\Programs\UDM` and creates shortcuts. | `%LOCALAPPDATA%\UDM` |
+| Installer | Run `UDM-0.12.1-setup.exe`; it installs under `%PROGRAMFILES%\UDM` for all users, or `%LOCALAPPDATA%\Programs\UDM` for one user. | `%LOCALAPPDATA%\UDM` |
 | Portable ZIP | Extract the archive, then run `UDM.exe` inside the extracted program folder with its `UDM.portable` marker. | `data\` beside the executable |
 | Bare executable | Put `UDM.exe` in a user-writable location and run it without a portable marker. | `%LOCALAPPDATA%\UDM` |
 
 Both `UDM.portable` and the older lowercase `udm.portable` marker are
-accepted. This release's portable zip still carries lowercase entry names
+accepted. The portable zip carries lowercase entry names
 (`udm.exe`, `udm-cli.exe`, `udm-host.exe`, `udm.portable`); the app renames
 the executables to caps on first start. See [Build](BUILD.md) for the
 zip-member bridge.
@@ -24,42 +24,11 @@ in Settings/Add Download. Partials are saved in that destination as
 `<filename>.udm.part`, not in the application's `tmp\` directory.
 
 The packages contain the GUI, the CLI and the browser host
-(`UDM-host.exe` beside the app). The extension itself is still loaded
-manually; [browser setup](../extension/README.md) explains registration,
-which is done from Settings → Browser integration or with
-`UDM-host --register`. The host does not launch UDM
-when the desktop app is closed.
+(`UDM-host.exe` beside the app). Registration is done in Settings → Browser or
+with `UDM-host --register`; see [browser setup](../extension/README.md). When
+**Let the browser open UDM** is on, the host can start UDM minimized.
 
-## Everyday desktop use
-
-Paste an HTTP/HTTPS file link into the toolbar and press Enter. The full
-Add Download form accepts multiple links, a folder, checksum and task
-options. Use the library views and text filter to find tasks, and their
-available row/menu actions to pause, resume, cancel, retry, inspect or remove.
-
-Closing the main window hides it to the tray by default. Either click on
-the tray icon opens a popover with a summary, rows for queued, probing,
-downloading, verifying and paused tasks, pause, resume and open-folder
-actions, **Open UDM** and **Quit**. The same popover can be
-opened from the main window. Use **Quit** to stop the app and release its
-database lock. There is no native tray menu.
-
-Settings offers Dark/Light/Auto, English/Vietnamese and accent colours.
-Language and accent also offer Auto on Windows: the ones Windows uses.
-Auto follows the Windows app theme. Close to tray is on by default;
-minimize to tray, start minimized and start with Windows default off.
-Settings → Browser integration registers the browsers: each row has a
-toggle, a status light and an Install extension button. The toggle
-registers or unregisters immediately (no Save, no restart); the status
-light reads the registration and the handoff journal directly.
-
-Settings → Clipboard & drop offers opt-in clipboard monitoring (off by
-default) and an **Open Drop Target** button. With monitoring on, copying
-an HTTP(S) link opens the review draft - a list of links opens the batch
-preview - and nothing downloads until you press Start. Copies made from
-UDM itself are ignored. The drop target is a small floating window for
-URL text; files and programs are never accepted or run. Turning
-monitoring off stops the watch immediately and drops its pending text.
+## Start with Windows
 
 **Start with Windows** writes the `UDM` value under
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, using the quoted
@@ -80,7 +49,7 @@ the GUI.
 | Location | Contents |
 |---|---|
 | `udm.redb` | Tasks, segments, settings, counters, Alt-Svc cache and, once a queue exists, managed-queue rows. Schema marker 5. |
-| `logs\udm.log` | Local desktop diagnostic log, with size-based truncation. |
+| `logs\udm.log` | Local desktop diagnostic log, a new file at 1 MiB, two older ones kept for 7 days. |
 | `tmp\` | Application scratch directory; not the download-partial directory. |
 | `handoff\records.json` | Durable browser transaction journal. |
 | `handoff\callers.json` | Registered browser callers. |
@@ -101,10 +70,9 @@ the migration is retried on the next start. The database filename migrates
 from `quget.redb` to `udm.redb` when possible. Check the resolved directory
 before assuming an upgrade started with an empty history.
 
-The first start of 0.5.0 writes schema 5. UDM 0.4.0 refuses to open that
-store. Copy the data folder before you upgrade if you might need to run
-0.4.0 again. Downgrading without that copy leaves the old build unable to
-start on the upgraded database.
+The database carries a schema marker (now 5). A build refuses to open a store
+with a newer marker than it knows, so copy the data folder before you upgrade
+if you might go back to an older version.
 
 ## Back up or move an installation
 
@@ -170,7 +138,7 @@ claimed partials from deletion.
 Settings use positional `key=value` pairs, not `--set`, `--show` or a settings
 file. `--list` prints them and `--reset` restores defaults. Not every stored
 field has a CLI setter: in particular, handoff lease and lifecycle/startup
-fields are not accepted by `Settings::apply_pair` at this revision. Use the
+fields are not accepted by `Settings::apply_pair`. Use the
 desktop controls where provided; do not assume an undocumented JSON config
 file exists.
 
@@ -237,7 +205,7 @@ limitation described in [its guide](../extension/README.md#recovery-and-current-
 | Category routing did not move an old task | Routing is captured for eligible new tasks; existing/explicit destinations keep their route. |
 | Browser capture does nothing | Check the Browser integration rows in Settings (status light), the caller list, the matching data root and the running GUI; see [browser setup](../extension/README.md). |
 
-The About actions open the data directory and log. At this revision the
+The About actions open the data directory and log. The
 desktop logger initializes from `UDM_LOG` at launch (default `info`); although
 Settings saves a log-level field, it does not reload or configure that logger.
 CLI `--log` controls console logging. When reporting a problem, include version,
@@ -248,20 +216,21 @@ include pairing keys or private URLs.
 
 1. Turn off **Start with Windows** in UDM while its current executable still
    exists. This removes the per-user Run value.
-2. If registered, turn the browsers off in Settings → Browser integration,
+2. If registered, turn the browsers off in Settings → Browser,
    or run `UDM-host --unregister chrome` and/or
    `UDM-host --unregister firefox` using the registered host/data root.
    Disable or remove the extension in the browser. (You can skip this:
    the uninstaller unregisters both browsers for you.)
 3. Exit UDM and other processes using its data.
-4. Run the per-user uninstaller, or delete the portable/program folder.
+4. Run the uninstaller, or delete the portable/program folder.
 
-At this revision the NSIS uninstaller removes its own app files, shortcuts
+The uninstaller removes its own app files, shortcuts
 and uninstall entry, and it unregisters both browsers (deletes their host
 keys, strips their entries from `handoff\callers.json` and removes
 `udm-host.caller`). It does **not** undo the separately configured startup
-setting; turn that off first. It deliberately keeps application data
-and downloaded files. Delete those separately only if you no longer need
+setting; turn that off first. It keeps application data
+and downloaded files unless "Remove all UDM data from this computer" is ticked,
+which also removes the startup setting. Delete those separately only if you no longer need
 history, recovery or downloaded content. Removing a portable folder can
 also remove its `data\` directory, so back it up first if needed.
 

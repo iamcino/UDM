@@ -54,7 +54,7 @@ def _init_temp_repo(base: Path) -> Path:
     _git(repo, "config", "user.email", "duongtheson@proton.me")
     (repo / "tools").mkdir(exist_ok=True)
     # Minimal guard stubs so the guard legs can execute in the temp repo.
-    for guard in ("junk-guard.py", "leak-guard.py", "workflow-guard.py", "test-workflow-guard.py", "test-changelog-tool.py"):
+    for guard in ("junk-guard.py", "docs-check.py", "leak-guard.py", "workflow-guard.py", "test-workflow-guard.py", "test-changelog-tool.py"):
         (repo / "tools" / guard).write_text(
             "import sys; sys.exit(0)\n", encoding="utf-8"
         )
@@ -78,7 +78,7 @@ class PrePushTests(unittest.TestCase):
         legs = pre_push.plan_legs(
             REPO_ROOT, ["docs/BUILD.md", "README.md", "docs/guide.md"], jobs=2
         )
-        self.assertEqual([l.name for l in legs], ["junk-guard", "leak-guard", "workflow-guard", "workflow-guard-tests", "changelog-current-section"])
+        self.assertEqual([l.name for l in legs], ["junk-guard", "docs-check", "leak-guard", "workflow-guard", "workflow-guard-tests", "changelog-current-section"])
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -118,7 +118,7 @@ class PrePushTests(unittest.TestCase):
             ]
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["result"], "pass")
-            self.assertEqual([l["name"] for l in rows[0]["legs"]], ["junk-guard", "leak-guard", "workflow-guard", "workflow-guard-tests", "changelog-current-section"])
+            self.assertEqual([l["name"] for l in rows[0]["legs"]], ["junk-guard", "docs-check", "leak-guard", "workflow-guard", "workflow-guard-tests", "changelog-current-section"])
 
     def test_rebased_force_push_maps_only_branch_changes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
