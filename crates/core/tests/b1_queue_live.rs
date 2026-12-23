@@ -843,6 +843,7 @@ fn every_day(start: &str, stop: Option<&str>) -> QueuePlan {
 
 /// Seconds to add to the wall clock so the plans read `time` today (UTC here:
 /// other systems than Windows run plans in UTC).
+#[cfg(not(windows))]
 fn skew_to(time: &str) -> i64 {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
