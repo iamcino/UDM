@@ -2,6 +2,17 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.13.0
+
+### Thay đổi
+
+- Icon trong menu và nút bấm mượt hơn, logo thỏ và icon cửa sổ luôn nét ở mọi tỉ lệ hiển thị của Windows.
+- Luồng MPEG-TS có video HEVC hoặc âm thanh MP3, AC-3 hay E-AC-3 nay lưu được thành MP4.
+
+### Sửa lỗi
+
+- UDM hiện lại đáng tin cậy sau khi cập nhật hoặc khi bạn mở lại lúc ứng dụng đang ẩn dưới khay hệ thống.
+
 ## 0.12.1
 
 ### Thay đổi

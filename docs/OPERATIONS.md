@@ -8,7 +8,7 @@ command line, recovery. To use the app, start with [Install](INSTALL.md) and
 
 | Form | How to run it | Default application data |
 |---|---|---|
-| Installer | Run `UDM-0.12.1-setup.exe`; it installs under `%PROGRAMFILES%\UDM` for all users, or `%LOCALAPPDATA%\Programs\UDM` for one user. | `%LOCALAPPDATA%\UDM` |
+| Installer | Run `UDM-0.13.0-setup.exe`; it installs under `%PROGRAMFILES%\UDM` for all users, or `%LOCALAPPDATA%\Programs\UDM` for one user. | `%LOCALAPPDATA%\UDM` |
 | Portable ZIP | Extract the archive, then run `UDM.exe` inside the extracted program folder with its `UDM.portable` marker. | `data\` beside the executable |
 | Bare executable | Put `UDM.exe` in a user-writable location and run it without a portable marker. | `%LOCALAPPDATA%\UDM` |
 

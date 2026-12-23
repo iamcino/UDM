@@ -2,6 +2,17 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.13.0
+
+### Changed
+
+- Menu and button icons are smoother, and the rabbit logo and window icons stay sharp at every Windows display scale.
+- MPEG-TS streams with HEVC video or MP3, AC-3, or E-AC-3 audio can now be saved as MP4.
+
+### Fixed
+
+- UDM comes back reliably after an update or when you start it again while it is hidden in the tray.
+
 ## 0.12.1
 
 ### Changed

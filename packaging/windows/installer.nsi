@@ -42,7 +42,7 @@
 Unicode true
 !define APPNAME        "UDM"
 !ifndef VERSION
-!define VERSION        "0.12.1"
+!define VERSION        "0.13.0"
 !endif
 !define PUBLISHER      "Cino"
 !define EXE            "UDM.exe"
