@@ -350,7 +350,7 @@ jobs:
     # and release.yml under the 2026-12-10 CI reduction ruling.
     if: ${{ !github.event.repository.private && github.event.pull_request.draft != true && needs.changes.outputs.rust == 'true' }}
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -372,6 +372,17 @@ jobs:
         if: ${{ needs.changes.outputs.gui == 'true' }}
         shell: pwsh
         run: cargo test -p udm-gui --locked --no-default-features
+      # The release job runs every test on Windows, and a tag is a bad place to
+      # learn of a failure (0.12.0: playlists checked out with CRLF). Same
+      # trigger as the update journey: version bumps, packaging, this file.
+      - name: Test engine, host and CLI on Windows (as the release does)
+        if: ${{ needs.changes.outputs.update == 'true' }}
+        shell: pwsh
+        run: |
+          $names = python -c "import runpy; print(*runpy.run_path('tools/release-core.py')['RELEASE_TEST_SKIPS'], sep='\n')"
+          if ($LASTEXITCODE -ne 0 -or -not $names) { throw "release test skips unreadable" }
+          $skips = @($names | ForEach-Object { '--skip'; $_ })
+          cargo test --workspace --exclude udm-gui --locked --no-default-features --no-fail-fast -- @skips
 
   # ------------------------------------------- automated update journey
   # Previous published release -> candidate setup: settings/queue sentinel,
