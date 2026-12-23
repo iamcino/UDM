@@ -1,8 +1,9 @@
 //! Read MPEG transport stream and raw AAC pieces into [`Track`]s.
 //!
-//! HLS video is usually cut into `.ts` pieces. This takes H.264 and AAC out
-//! of them, so the result can be an MP4 like any other. Samples go to one
-//! plain file next to the pieces; nothing is re-encoded.
+//! HLS video is usually cut into `.ts` pieces. This takes H.264, H.265 (HEVC),
+//! AAC, MP3, AC-3, and E-AC-3 out of them, so the result can be an MP4 like
+//! any other. Samples go to one plain file next to the pieces; nothing is
+//! re-encoded.
 
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
@@ -21,6 +22,33 @@ const RATES: [u32; 13] = [
     7_350,
 ];
 
+/// AC-3 syncframe sizes in 16-bit words, indexed by `[fscod][frmsizecod]`
+/// (ETSI TS 102 366 Table 5.18).
+const AC3_FRAME_WORDS: [[u16; 38]; 3] = [
+    // 48 kHz
+    [
+        64, 64, 80, 80, 96, 96, 112, 112, 128, 128, 160, 160, 192, 192, 224, 224, 256, 256, 320,
+        320, 384, 384, 448, 448, 512, 512, 640, 640, 768, 768, 896, 896, 1024, 1024, 1152, 1152,
+        1280, 1280,
+    ],
+    // 44.1 kHz
+    [
+        69, 70, 87, 88, 104, 105, 121, 122, 139, 140, 174, 175, 208, 209, 243, 244, 278, 279, 348,
+        349, 417, 418, 487, 488, 557, 558, 696, 697, 835, 836, 975, 976, 1114, 1115, 1253, 1254,
+        1393, 1394,
+    ],
+    // 32 kHz
+    [
+        96, 96, 120, 120, 144, 144, 168, 168, 192, 192, 240, 240, 288, 288, 336, 336, 384, 384,
+        480, 480, 576, 576, 672, 672, 768, 768, 960, 960, 1152, 1152, 1344, 1344, 1536, 1536, 1728,
+        1728, 1920, 1920,
+    ],
+];
+
+const AC3_RATES: [u32; 3] = [48_000, 44_100, 32_000];
+const EAC3_HALF_RATES: [u32; 3] = [24_000, 22_050, 16_000];
+const AC3_CHANNELS: [u8; 8] = [2, 1, 2, 3, 3, 4, 4, 5];
+
 fn bad(what: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, what.to_string())
 }
@@ -28,7 +56,17 @@ fn bad(what: &str) -> io::Error {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Codec {
     H264,
+    H265,
     Aac,
+    Mp3,
+    Ac3,
+    Eac3,
+}
+
+impl Codec {
+    fn is_video(self) -> bool {
+        matches!(self, Codec::H264 | Codec::H265)
+    }
 }
 
 /// Look at the start of a piece. `Some(true)` when [`Demuxer`] reads all of
@@ -44,7 +82,7 @@ pub(crate) fn has_picture(piece: &[u8]) -> Option<bool> {
         };
         if programs.read(pid, payload) {
             let known = !programs.streams.is_empty() && !programs.unknown;
-            return known.then(|| programs.streams.iter().any(|(_, c)| *c == Codec::H264));
+            return known.then(|| programs.streams.iter().any(|(_, c)| c.is_video()));
         }
     }
     None
@@ -107,6 +145,38 @@ fn parse_packet(packet: &[u8]) -> Option<(u16, bool, bool, &[u8])> {
     Some((pid, start, random, packet.get(at..)?))
 }
 
+/// Classify a DVB private-data elementary stream (`stream_type == 0x06`) from
+/// its ES descriptors. Returns `Some(Some(codec))` for AC-3 / E-AC-3,
+/// `Some(None)` for ignorable subtitle/teletext streams, or `None` if unknown.
+fn classify_private_stream(descriptors: &[u8]) -> Option<Option<Codec>> {
+    let mut at = 0;
+    let mut ignorable = false;
+    while let Some(head) = descriptors.get(at..at + 2) {
+        let tag = head[0];
+        let len = usize::from(head[1]);
+        let Some(body) = descriptors.get(at + 2..at + 2 + len) else {
+            break;
+        };
+        at += 2 + len;
+        match tag {
+            // DVB AC-3 descriptor.
+            0x6a => return Some(Some(Codec::Ac3)),
+            // DVB enhanced AC-3 descriptor.
+            0x7a => return Some(Some(Codec::Eac3)),
+            // ISO registration descriptor (`AC-3`, `EAC3`, `EC-3`).
+            0x05 => match body.get(..4) {
+                Some(b"AC-3") => return Some(Some(Codec::Ac3)),
+                Some(b"EAC3" | b"EC-3") => return Some(Some(Codec::Eac3)),
+                _ => {}
+            },
+            // DVB teletext / subtitling.
+            0x56 | 0x59 => ignorable = true,
+            _ => {}
+        }
+    }
+    ignorable.then_some(None)
+}
+
 #[derive(Debug, Default)]
 struct Programs {
     pmt: Option<u16>,
@@ -147,9 +217,22 @@ impl Programs {
             let mut at = 12 + (usize::from(body[10] & 0x0f) << 8 | usize::from(body[11]));
             while let Some(entry) = body.get(at..at + 5) {
                 let pid = u16::from_be_bytes([entry[1] & 0x1f, entry[2]]);
+                let info_len = usize::from(entry[3] & 0x0f) << 8 | usize::from(entry[4]);
+                let descriptors = body.get(at + 5..at + 5 + info_len).unwrap_or_default();
                 let codec = match entry[0] {
                     0x1b => Some(Codec::H264),
+                    0x24 => Some(Codec::H265),
                     0x0f => Some(Codec::Aac),
+                    0x03 | 0x04 => Some(Codec::Mp3),
+                    0x81 => Some(Codec::Ac3),
+                    0x87 => Some(Codec::Eac3),
+                    0x06 => match classify_private_stream(descriptors) {
+                        Some(found) => found,
+                        None => {
+                            self.unknown = true;
+                            None
+                        }
+                    },
                     // ID3 and other data carried beside the programme.
                     0x05 | 0x0c | 0x0d | 0x15 | 0x86 => None,
                     _ => {
@@ -158,12 +241,17 @@ impl Programs {
                     }
                 };
                 if let Some(codec) = codec {
-                    // One of each: further ones are other cameras or languages.
-                    if !self.streams.iter().any(|(_, known)| *known == codec) {
+                    // One picture and one sound stream: further ones are other
+                    // cameras or languages.
+                    let taken = self
+                        .streams
+                        .iter()
+                        .any(|(_, known)| known.is_video() == codec.is_video());
+                    if !taken {
                         self.streams.push((pid, codec));
                     }
                 }
-                at += 5 + (usize::from(entry[3] & 0x0f) << 8 | usize::from(entry[4]));
+                at += 5 + info_len;
             }
             return true;
         }
@@ -178,20 +266,44 @@ struct Pes {
     data: Vec<u8>,
 }
 
+#[derive(Debug, Clone, Copy)]
+struct HevcSps {
+    width: u16,
+    height: u16,
+    profile_space: u8,
+    tier_flag: u8,
+    profile_idc: u8,
+    profile_compat: u32,
+    constraint_flags: [u8; 6],
+    level_idc: u8,
+    chroma_format: u8,
+    bit_depth_luma_minus8: u8,
+    bit_depth_chroma_minus8: u8,
+}
+
 #[derive(Default)]
 struct Video {
+    codec: Option<Codec>,
+    vps: Vec<u8>,
     sps: Vec<u8>,
     pps: Vec<u8>,
+    hevc: Option<HevcSps>,
     size: (u16, u16),
     samples: Vec<Sample>,
     /// Decode time of each sample.
     times: Vec<i64>,
 }
 
+enum AudioConfig {
+    Aac { config: [u8; 2], channels: u8 },
+    Mp3 { mpeg1: bool, channels: u8 },
+    Ac3 { dac3: [u8; 3], channels: u8 },
+    Eac3 { dec3: [u8; 5], channels: u8 },
+}
+
 #[derive(Default)]
 struct Audio {
-    /// AudioSpecificConfig and channel count.
-    config: Option<([u8; 2], u8)>,
+    config: Option<AudioConfig>,
     rate: u32,
     start: i64,
     /// Samples of sound so far, gaps included.
@@ -246,7 +358,7 @@ impl Demuxer {
         }
         if let Some((at, time)) = adts_start(&piece) {
             let time = time.map(|time| self.unwrap(time));
-            return self.sound(time, &piece[at..]);
+            return self.sound_aac(time, &piece[at..]);
         }
         let mut any = false;
         for packet in packets(&piece) {
@@ -354,38 +466,93 @@ impl Demuxer {
         match pes.codec {
             Codec::Aac => {
                 let time = shown.map(|time| self.unwrap(time));
-                self.sound(time, body)
+                self.sound_aac(time, body)
             }
-            Codec::H264 => {
+            Codec::Mp3 => {
+                let time = shown.map(|time| self.unwrap(time));
+                self.sound_mp3(time, body)
+            }
+            Codec::Ac3 => {
+                let time = shown.map(|time| self.unwrap(time));
+                self.sound_ac3(time, body)
+            }
+            Codec::Eac3 => {
+                let time = shown.map(|time| self.unwrap(time));
+                self.sound_eac3(time, body)
+            }
+            Codec::H264 | Codec::H265 => {
                 let times = shown.zip(decoded).map(|(shown, decoded)| {
                     let ahead = (shown - decoded).rem_euclid(WRAP);
                     let decoded = self.unwrap(decoded);
                     (decoded, ahead as i32)
                 });
-                self.picture(times, pes.random, body)
+                self.picture(pes.codec, times, pes.random, body)
             }
         }
     }
 
-    fn picture(&mut self, times: Option<(i64, i32)>, random: bool, body: &[u8]) -> io::Result<()> {
+    fn picture(
+        &mut self,
+        codec: Codec,
+        times: Option<(i64, i32)>,
+        random: bool,
+        body: &[u8],
+    ) -> io::Result<()> {
+        if self.video.codec.is_none() {
+            self.video.codec = Some(codec);
+        }
         let mut sync = random;
         let mut written = 0_u32;
         for unit in units(body) {
-            match unit.first().map(|byte| byte & 0x1f) {
-                None | Some(9 | 12) => continue,
-                Some(7) if self.video.sps.is_empty() => {
-                    self.video.size = picture_size(unit).unwrap_or_default();
-                    self.video.sps = unit.to_vec();
-                    continue;
+            match codec {
+                Codec::H264 => match unit.first().map(|byte| byte & 0x1f) {
+                    None | Some(9 | 12) => continue,
+                    Some(7) if self.video.sps.is_empty() => {
+                        self.video.size = picture_size(unit).unwrap_or_default();
+                        self.video.sps = unit.to_vec();
+                        continue;
+                    }
+                    Some(8) if self.video.pps.is_empty() => {
+                        self.video.pps = unit.to_vec();
+                        continue;
+                    }
+                    Some(7) if unit == self.video.sps => continue,
+                    Some(8) if unit == self.video.pps => continue,
+                    Some(5) => sync = true,
+                    Some(_) => {}
+                },
+                Codec::H265 => {
+                    if unit.len() < 2 {
+                        continue;
+                    }
+                    match (unit[0] >> 1) & 0x3f {
+                        // AUD (35) and filler data (38).
+                        35 | 38 => continue,
+                        32 if self.video.vps.is_empty() => {
+                            self.video.vps = unit.to_vec();
+                            continue;
+                        }
+                        33 if self.video.sps.is_empty() => {
+                            if let Some(info) = hevc_sps_info(unit) {
+                                self.video.size = (info.width, info.height);
+                                self.video.hevc = Some(info);
+                            }
+                            self.video.sps = unit.to_vec();
+                            continue;
+                        }
+                        34 if self.video.pps.is_empty() => {
+                            self.video.pps = unit.to_vec();
+                            continue;
+                        }
+                        32 if unit == self.video.vps => continue,
+                        33 if unit == self.video.sps => continue,
+                        34 if unit == self.video.pps => continue,
+                        // IRAP pictures (BLA, IDR, CRA).
+                        16..=21 => sync = true,
+                        _ => {}
+                    }
                 }
-                Some(8) if self.video.pps.is_empty() => {
-                    self.video.pps = unit.to_vec();
-                    continue;
-                }
-                Some(7) if unit == self.video.sps => continue,
-                Some(8) if unit == self.video.pps => continue,
-                Some(5) => sync = true,
-                Some(_) => {}
+                _ => continue,
             }
             self.out.write_all(&(unit.len() as u32).to_be_bytes())?;
             self.out.write_all(unit)?;
@@ -421,7 +588,39 @@ impl Demuxer {
         Ok(())
     }
 
-    fn sound(&mut self, time: Option<i64>, body: &[u8]) -> io::Result<()> {
+    fn push_audio_frame(
+        &mut self,
+        time: &mut Option<i64>,
+        payload: &[u8],
+        frame_samples: u32,
+    ) -> io::Result<()> {
+        if let Some(time) = time.take() {
+            let gap = time - self.audio.start - self.audio_ticks();
+            // Rounding moves timestamps a little. More than two frames is
+            // missing sound: hold the last frame so the rest stays in time.
+            let gap = gap * i64::from(self.audio.rate) / i64::from(CLOCK);
+            if gap > i64::from(frame_samples) * 2 {
+                if let Some(last) = self.audio.samples.last_mut() {
+                    last.duration = last.duration.saturating_add(gap.min(i64::from(u32::MAX)) as u32);
+                    self.audio.ticks += gap;
+                }
+            }
+        }
+        self.out.write_all(payload)?;
+        self.audio.samples.push(Sample {
+            file: 0,
+            offset: self.at,
+            size: payload.len() as u32,
+            duration: frame_samples,
+            shift: 0,
+            sync: true,
+        });
+        self.at += payload.len() as u64;
+        self.audio.ticks += i64::from(frame_samples);
+        Ok(())
+    }
+
+    fn sound_aac(&mut self, time: Option<i64>, body: &[u8]) -> io::Result<()> {
         let mut data = std::mem::take(&mut self.audio.tail);
         let mut time = time.filter(|_| data.is_empty());
         data.extend(body);
@@ -453,33 +652,108 @@ impl Demuxer {
                     .get(usize::from(index))
                     .ok_or_else(|| bad("the sound has an unknown sample rate"))?;
                 let config = [profile << 3 | index >> 1, index << 7 | channels << 3];
-                self.audio.config = Some((config, channels.max(1)));
+                self.audio.config = Some(AudioConfig::Aac {
+                    config,
+                    channels: channels.max(1),
+                });
                 self.audio.start = time.unwrap_or_default();
             }
-            if let Some(time) = time.take() {
-                let gap = time - self.audio.start - self.audio_ticks();
-                // Rounding moves timestamps a little. More than two frames is
-                // missing sound: hold the last frame so the rest stays in time.
-                let gap = gap * i64::from(self.audio.rate) / i64::from(CLOCK);
-                if gap > 2048 {
-                    if let Some(last) = self.audio.samples.last_mut() {
-                        last.duration += gap as u32;
-                        self.audio.ticks += gap;
-                    }
-                }
+            self.push_audio_frame(&mut time, &frame[head..], 1024)?;
+        }
+        self.audio.tail = rest.to_vec();
+        Ok(())
+    }
+
+    fn sound_mp3(&mut self, time: Option<i64>, body: &[u8]) -> io::Result<()> {
+        let mut data = std::mem::take(&mut self.audio.tail);
+        let mut time = time.filter(|_| data.is_empty());
+        data.extend(body);
+        let mut rest = &data[..];
+        while rest.len() >= 4 {
+            let Some(frame) = parse_mpeg_audio_header(rest) else {
+                rest = &rest[1..];
+                continue;
+            };
+            if rest.len() < frame.length {
+                break;
             }
-            let payload = &frame[head..];
-            self.out.write_all(payload)?;
-            self.audio.samples.push(Sample {
-                file: 0,
-                offset: self.at,
-                size: payload.len() as u32,
-                duration: 1024,
-                shift: 0,
-                sync: true,
-            });
-            self.at += payload.len() as u64;
-            self.audio.ticks += 1024;
+            let (bytes, after) = rest.split_at(frame.length);
+            rest = after;
+            if self.audio.config.is_none() {
+                self.audio.rate = frame.rate;
+                self.audio.config = Some(AudioConfig::Mp3 {
+                    mpeg1: frame.mpeg1,
+                    channels: frame.channels,
+                });
+                self.audio.start = time.unwrap_or_default();
+            }
+            self.push_audio_frame(&mut time, bytes, frame.samples)?;
+        }
+        self.audio.tail = rest.to_vec();
+        Ok(())
+    }
+
+    fn sound_ac3(&mut self, time: Option<i64>, body: &[u8]) -> io::Result<()> {
+        let mut data = std::mem::take(&mut self.audio.tail);
+        let mut time = time.filter(|_| data.is_empty());
+        data.extend(body);
+        let mut rest = &data[..];
+        while rest.len() >= 8 {
+            if rest[0] != 0x0b || rest[1] != 0x77 {
+                rest = &rest[1..];
+                continue;
+            }
+            let Some(frame) = parse_ac3_header(rest) else {
+                rest = &rest[1..];
+                continue;
+            };
+            if rest.len() < frame.length {
+                break;
+            }
+            let (bytes, after) = rest.split_at(frame.length);
+            rest = after;
+            if self.audio.config.is_none() {
+                self.audio.rate = frame.rate;
+                self.audio.config = Some(AudioConfig::Ac3 {
+                    dac3: frame.dac3,
+                    channels: frame.channels,
+                });
+                self.audio.start = time.unwrap_or_default();
+            }
+            self.push_audio_frame(&mut time, bytes, 1536)?;
+        }
+        self.audio.tail = rest.to_vec();
+        Ok(())
+    }
+
+    fn sound_eac3(&mut self, time: Option<i64>, body: &[u8]) -> io::Result<()> {
+        let mut data = std::mem::take(&mut self.audio.tail);
+        let mut time = time.filter(|_| data.is_empty());
+        data.extend(body);
+        let mut rest = &data[..];
+        while rest.len() >= 6 {
+            if rest[0] != 0x0b || rest[1] != 0x77 {
+                rest = &rest[1..];
+                continue;
+            }
+            let Some(frame) = parse_eac3_header(rest) else {
+                rest = &rest[1..];
+                continue;
+            };
+            if rest.len() < frame.length {
+                break;
+            }
+            let (bytes, after) = rest.split_at(frame.length);
+            rest = after;
+            if self.audio.config.is_none() {
+                self.audio.rate = frame.rate;
+                self.audio.config = Some(AudioConfig::Eac3 {
+                    dec3: frame.dec3,
+                    channels: frame.channels,
+                });
+                self.audio.start = time.unwrap_or_default();
+            }
+            self.push_audio_frame(&mut time, bytes, frame.samples)?;
         }
         self.audio.tail = rest.to_vec();
         Ok(())
@@ -490,7 +764,22 @@ impl Demuxer {
         self.out.flush()?;
         let mut tracks = Vec::new();
         let mut video = self.video;
-        if !video.samples.is_empty() && video.sps.len() > 3 {
+        let video_entry = if !video.samples.is_empty() {
+            match video.codec {
+                Some(Codec::H264) if video.sps.len() > 3 && !video.pps.is_empty() => {
+                    Some(avc1(&video)?)
+                }
+                Some(Codec::H265)
+                    if video.hevc.is_some() && !video.sps.is_empty() && !video.pps.is_empty() =>
+                {
+                    Some(hvc1(&video)?)
+                }
+                _ => None,
+            }
+        } else {
+            None
+        };
+        if let Some(entry) = video_entry {
             let mut usual = CLOCK / 25;
             for (sample, pair) in video.samples.iter_mut().zip(video.times.windows(2)) {
                 sample.duration = (pair[1] - pair[0]).clamp(0, i64::from(u32::MAX)) as u32;
@@ -506,20 +795,26 @@ impl Demuxer {
                 kind: TrackKind::Video { width, height },
                 timescale: CLOCK,
                 language: UNDETERMINED,
-                entry: avc1(&video),
+                entry,
                 start: video.times[0],
                 skip: 0,
                 files: vec![self.path.clone()],
                 samples: video.samples,
             });
         }
-        if let Some((config, channels)) = self.audio.config {
+        if let Some(config) = self.audio.config {
             let rate = self.audio.rate;
+            let entry = match config {
+                AudioConfig::Aac { config, channels } => mp4a(config, channels, rate),
+                AudioConfig::Mp3 { mpeg1, channels } => mp4a_mp3(mpeg1, channels, rate),
+                AudioConfig::Ac3 { dac3, channels } => ac3_entry(dac3, channels, rate),
+                AudioConfig::Eac3 { dec3, channels } => eac3_entry(dec3, channels, rate),
+            };
             tracks.push(Track {
                 kind: TrackKind::Audio,
                 timescale: rate,
                 language: UNDETERMINED,
-                entry: mp4a(config, channels, rate),
+                entry,
                 start: self.audio.start * i64::from(rate) / i64::from(CLOCK),
                 skip: 0,
                 files: vec![self.path],
@@ -565,32 +860,85 @@ fn units(body: &[u8]) -> Vec<&[u8]> {
         .collect()
 }
 
-fn avc1(video: &Video) -> Vec<u8> {
-    let (sps, pps) = (&video.sps, &video.pps);
-    let mut config = vec![1, sps[1], sps[2], sps[3], 0xff, 0xe1];
-    config.extend((sps.len() as u16).to_be_bytes());
-    config.extend(sps);
-    config.push(1);
-    config.extend((pps.len() as u16).to_be_bytes());
-    config.extend(pps);
+fn visual_entry_body(size: (u16, u16)) -> Vec<u8> {
     let mut entry = vec![0; 6];
     entry.extend([0, 1]);
     entry.extend([0; 16]);
-    entry.extend(video.size.0.to_be_bytes());
-    entry.extend(video.size.1.to_be_bytes());
+    entry.extend(size.0.to_be_bytes());
+    entry.extend(size.1.to_be_bytes());
     entry.extend([0, 0x48, 0, 0, 0, 0x48, 0, 0, 0, 0, 0, 0, 0, 1]);
     entry.extend([0; 32]);
     entry.extend([0, 0x18, 0xff, 0xff]);
-    boxed(b"avc1", &[&entry, &boxed(b"avcC", &[&config])])
+    entry
 }
 
-fn mp4a(config: [u8; 2], channels: u8, rate: u32) -> Vec<u8> {
+fn avc1(video: &Video) -> io::Result<Vec<u8>> {
+    let (sps, pps) = (&video.sps, &video.pps);
+    let sps_len = u16::try_from(sps.len()).map_err(|_| bad("H.264 SPS is too large"))?;
+    let pps_len = u16::try_from(pps.len()).map_err(|_| bad("H.264 PPS is too large"))?;
+    let mut config = vec![1, sps[1], sps[2], sps[3], 0xff, 0xe1];
+    config.extend(sps_len.to_be_bytes());
+    config.extend(sps);
+    config.push(1);
+    config.extend(pps_len.to_be_bytes());
+    config.extend(pps);
+    let entry = visual_entry_body(video.size);
+    Ok(boxed(b"avc1", &[&entry, &boxed(b"avcC", &[&config])]))
+}
+
+/// ISO/IEC 14496-15 `hvc1` + `hvcC` sample entry for HEVC.
+fn hvc1(video: &Video) -> io::Result<Vec<u8>> {
+    let info = video
+        .hevc
+        .ok_or_else(|| bad("missing H.265 sequence parameter set"))?;
+    let mut arrays: Vec<(u8, &[u8])> = Vec::with_capacity(3);
+    if !video.vps.is_empty() {
+        arrays.push((32, &video.vps));
+    }
+    arrays.push((33, &video.sps));
+    arrays.push((34, &video.pps));
+
+    let mut config = Vec::with_capacity(32 + video.vps.len() + video.sps.len() + video.pps.len());
+    config.push(1); // configurationVersion
+    config.push(
+        (info.profile_space & 0x03) << 6
+            | (info.tier_flag & 0x01) << 5
+            | (info.profile_idc & 0x1f),
+    );
+    config.extend(info.profile_compat.to_be_bytes());
+    config.extend(info.constraint_flags);
+    config.push(info.level_idc);
+    config.extend([0xf0, 0x00]); // min_spatial_segmentation_idc = 0
+    config.push(0xfc); // parallelismType = 0
+    config.push(0xfc | (info.chroma_format & 0x03));
+    config.push(0xf8 | (info.bit_depth_luma_minus8 & 0x07));
+    config.push(0xf8 | (info.bit_depth_chroma_minus8 & 0x07));
+    config.extend([0x00, 0x00]); // avgFrameRate = 0
+    config.push(0x0f); // constantFrameRate=0, numTemporalLayers=1, temporalIdNested=1, lengthSizeMinusOne=3
+    config.push(arrays.len() as u8);
+    for (nal_type, nal) in arrays {
+        let len = u16::try_from(nal.len()).map_err(|_| bad("H.265 parameter set is too large"))?;
+        config.push(0x80 | (nal_type & 0x3f));
+        config.extend([0, 1]);
+        config.extend(len.to_be_bytes());
+        config.extend(nal);
+    }
+    let entry = visual_entry_body(video.size);
+    Ok(boxed(b"hvc1", &[&entry, &boxed(b"hvcC", &[&config])]))
+}
+
+fn audio_entry_body(channels: u8, rate: u32) -> Vec<u8> {
     let mut entry = vec![0; 6];
     entry.extend([0, 1]);
     entry.extend([0; 8]);
     entry.extend([0, channels, 0, 16, 0, 0, 0, 0]);
     // 16.16 fixed point: rates above 65535 Hz do not fit and stay in `esds`.
     entry.extend((rate.min(0xffff) << 16).to_be_bytes());
+    entry
+}
+
+fn mp4a(config: [u8; 2], channels: u8, rate: u32) -> Vec<u8> {
+    let entry = audio_entry_body(channels, rate);
     let mut esds = vec![0, 0, 0, 0];
     esds.extend([3, 25, 0, 0, 0]);
     esds.extend([4, 17, 0x40, 0x15, 0, 0, 0]);
@@ -600,16 +948,203 @@ fn mp4a(config: [u8; 2], channels: u8, rate: u32) -> Vec<u8> {
     boxed(b"mp4a", &[&entry, &boxed(b"esds", &[&esds])])
 }
 
-/// Width and height from an H.264 sequence parameter set.
-fn picture_size(sps: &[u8]) -> Option<(u16, u16)> {
-    // Drop the bytes that only keep start codes out of the data.
-    let mut plain = Vec::with_capacity(sps.len());
-    for byte in &sps[1..] {
+fn mp4a_mp3(mpeg1: bool, channels: u8, rate: u32) -> Vec<u8> {
+    let entry = audio_entry_body(channels, rate);
+    let object_type = if mpeg1 { 0x6b } else { 0x69 };
+    let mut esds = vec![0, 0, 0, 0];
+    esds.extend([3, 21, 0, 0, 0]);
+    esds.extend([4, 13, object_type, 0x15, 0, 0, 0]);
+    esds.extend([0; 8]);
+    esds.extend([6, 1, 2]);
+    boxed(b"mp4a", &[&entry, &boxed(b"esds", &[&esds])])
+}
+
+fn ac3_entry(dac3: [u8; 3], channels: u8, rate: u32) -> Vec<u8> {
+    let entry = audio_entry_body(channels, rate);
+    boxed(b"ac-3", &[&entry, &boxed(b"dac3", &[&dac3])])
+}
+
+fn eac3_entry(dec3: [u8; 5], channels: u8, rate: u32) -> Vec<u8> {
+    let entry = audio_entry_body(channels, rate);
+    boxed(b"ec-3", &[&entry, &boxed(b"dec3", &[&dec3])])
+}
+
+struct MpegAudioFrame {
+    length: usize,
+    rate: u32,
+    samples: u32,
+    channels: u8,
+    mpeg1: bool,
+}
+
+fn parse_mpeg_audio_header(b: &[u8]) -> Option<MpegAudioFrame> {
+    if b.len() < 4 || b[0] != 0xff || b[1] & 0xe0 != 0xe0 {
+        return None;
+    }
+    let version = (b[1] >> 3) & 0x03;
+    let layer = (b[1] >> 1) & 0x03;
+    let bitrate_idx = usize::from((b[2] >> 4) & 0x0f);
+    let sr_idx = usize::from((b[2] >> 2) & 0x03);
+    let padding = usize::from((b[2] >> 1) & 0x01);
+    if version == 1 || layer == 0 || bitrate_idx == 0 || bitrate_idx == 15 || sr_idx == 3 {
+        return None;
+    }
+    let mpeg1 = version == 3;
+    let rate = match version {
+        3 => [44_100, 48_000, 32_000][sr_idx],
+        2 => [22_050, 24_000, 16_000][sr_idx],
+        0 => [11_025, 12_000, 8_000][sr_idx],
+        _ => return None,
+    };
+    let kbps: u32 = match (mpeg1, layer) {
+        (true, 3) => [0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448][bitrate_idx],
+        (true, 2) => [0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384][bitrate_idx],
+        (true, 1) => [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320][bitrate_idx],
+        (false, 3) => [0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256][bitrate_idx],
+        (false, 2 | 1) => [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160][bitrate_idx],
+        _ => return None,
+    };
+    let bitrate = kbps * 1000;
+    let (samples, length) = match layer {
+        3 => (384, (12 * bitrate as usize / rate as usize + padding) * 4),
+        2 => (1152, 144 * bitrate as usize / rate as usize + padding),
+        1 if mpeg1 => (1152, 144 * bitrate as usize / rate as usize + padding),
+        1 => (576, 72 * bitrate as usize / rate as usize + padding),
+        _ => return None,
+    };
+    if length < 4 {
+        return None;
+    }
+    let channels = if (b[3] >> 6) == 3 { 1 } else { 2 };
+    Some(MpegAudioFrame {
+        length,
+        rate,
+        samples,
+        channels,
+        mpeg1,
+    })
+}
+
+struct Ac3Frame {
+    length: usize,
+    rate: u32,
+    channels: u8,
+    dac3: [u8; 3],
+}
+
+fn parse_ac3_header(b: &[u8]) -> Option<Ac3Frame> {
+    if b.len() < 8 || b[0] != 0x0b || b[1] != 0x77 {
+        return None;
+    }
+    let fscod = usize::from(b[4] >> 6);
+    let frmsizecod = usize::from(b[4] & 0x3f);
+    let bsid = b[5] >> 3;
+    if fscod >= 3 || frmsizecod >= 38 || bsid > 10 {
+        return None;
+    }
+    let length = usize::from(AC3_FRAME_WORDS[fscod][frmsizecod]) * 2;
+    let bsmod = b[5] & 0x07;
+    let acmod = b[6] >> 5;
+    let mut bits = Bits {
+        data: &b[6..],
+        at: 3,
+    };
+    if acmod & 1 != 0 && acmod != 1 {
+        bits.read(2)?;
+    }
+    if acmod & 4 != 0 {
+        bits.read(2)?;
+    }
+    if acmod == 2 {
+        bits.read(2)?;
+    }
+    let lfeon = bits.read(1)? as u8;
+    let channels = AC3_CHANNELS[usize::from(acmod)] + lfeon;
+    let bit_rate_code = (frmsizecod >> 1) as u32;
+    let packed = (fscod as u32) << 22
+        | u32::from(bsid) << 17
+        | u32::from(bsmod) << 14
+        | u32::from(acmod) << 11
+        | u32::from(lfeon) << 10
+        | bit_rate_code << 5;
+    Some(Ac3Frame {
+        length,
+        rate: AC3_RATES[fscod],
+        channels,
+        dac3: [(packed >> 16) as u8, (packed >> 8) as u8, packed as u8],
+    })
+}
+
+struct Eac3Frame {
+    length: usize,
+    rate: u32,
+    samples: u32,
+    channels: u8,
+    dec3: [u8; 5],
+}
+
+fn parse_eac3_header(b: &[u8]) -> Option<Eac3Frame> {
+    if b.len() < 6 || b[0] != 0x0b || b[1] != 0x77 {
+        return None;
+    }
+    let bsid = b[5] >> 3;
+    if bsid <= 10 || bsid > 16 {
+        return None;
+    }
+    let frmsiz = usize::from(b[2] & 0x07) << 8 | usize::from(b[3]);
+    let length = (frmsiz + 1) * 2;
+    let fscod = b[4] >> 6;
+    let (rate, blocks) = if fscod == 3 {
+        let fscod2 = usize::from((b[4] >> 4) & 0x03);
+        if fscod2 >= 3 {
+            return None;
+        }
+        (EAC3_HALF_RATES[fscod2], 6_u32)
+    } else {
+        let numblkscod = usize::from((b[4] >> 4) & 0x03);
+        (AC3_RATES[usize::from(fscod)], [1, 2, 3, 6][numblkscod])
+    };
+    let samples = blocks * 256;
+    let acmod = (b[4] >> 1) & 0x07;
+    let lfeon = b[4] & 0x01;
+    let channels = AC3_CHANNELS[usize::from(acmod)] + lfeon;
+    // data_rate is in kbps (13 bits); 8 bits/byte * rate / samples / 1000.
+    let data_rate = ((length as u64 * u64::from(rate)) / (u64::from(samples) * 125)).min(0x1fff) as u16;
+    let hdr = data_rate << 3; // num_ind_sub = 0 (1 independent substream)
+    let sub: u32 = u32::from(fscod.min(2)) << 22
+        | u32::from(bsid) << 17
+        | u32::from(acmod) << 9
+        | u32::from(lfeon) << 8;
+    Some(Eac3Frame {
+        length,
+        rate,
+        samples,
+        channels,
+        dec3: [
+            (hdr >> 8) as u8,
+            hdr as u8,
+            (sub >> 16) as u8,
+            (sub >> 8) as u8,
+            sub as u8,
+        ],
+    })
+}
+
+/// Remove emulation-prevention `0x03` bytes from NAL RBSP payload.
+fn strip_epb(payload: &[u8]) -> Vec<u8> {
+    let mut plain = Vec::with_capacity(payload.len());
+    for byte in payload {
         if *byte == 3 && plain.ends_with(&[0, 0]) {
             continue;
         }
         plain.push(*byte);
     }
+    plain
+}
+
+/// Width and height from an H.264 sequence parameter set.
+fn picture_size(sps: &[u8]) -> Option<(u16, u16)> {
+    let plain = strip_epb(sps.get(1..)?);
     let mut bits = Bits {
         data: &plain,
         at: 24,
@@ -685,6 +1220,93 @@ fn picture_size(sps: &[u8]) -> Option<(u16, u16)> {
     Some((width.try_into().ok()?, height.try_into().ok()?))
 }
 
+/// Profile, tier, level, chroma, bit depth, and cropped dimensions from an
+/// H.265 / HEVC sequence parameter set (ITU-T H.265 §7.3.2.2.1).
+fn hevc_sps_info(sps: &[u8]) -> Option<HevcSps> {
+    let plain = strip_epb(sps.get(2..)?);
+    let mut bits = Bits {
+        data: &plain,
+        at: 0,
+    };
+    let _vps_id = bits.read(4)?;
+    let max_sub_layers_minus1 = bits.read(3)? as usize;
+    let _temporal_id_nesting = bits.read(1)?;
+
+    // profile_tier_level(1, max_sub_layers_minus1)
+    let profile_space = bits.read(2)? as u8;
+    let tier_flag = bits.read(1)? as u8;
+    let profile_idc = bits.read(5)? as u8;
+    let profile_compat = bits.read(32)? as u32;
+    let mut constraint_flags = [0u8; 6];
+    for byte in &mut constraint_flags {
+        *byte = bits.read(8)? as u8;
+    }
+    let level_idc = bits.read(8)? as u8;
+
+    if max_sub_layers_minus1 > 0 {
+        let mut sub_profile = [false; 8];
+        let mut sub_level = [false; 8];
+        for i in 0..max_sub_layers_minus1.min(7) {
+            sub_profile[i] = bits.read(1)? == 1;
+            sub_level[i] = bits.read(1)? == 1;
+        }
+        for _ in max_sub_layers_minus1..8 {
+            bits.read(2)?;
+        }
+        for i in 0..max_sub_layers_minus1.min(7) {
+            if sub_profile[i] {
+                bits.skip(88)?;
+            }
+            if sub_level[i] {
+                bits.skip(8)?;
+            }
+        }
+    }
+
+    let _sps_id = bits.golomb()?;
+    let chroma_format = bits.golomb()? as u8;
+    let separate_colour_plane = if chroma_format == 3 {
+        bits.read(1)? == 1
+    } else {
+        false
+    };
+    let pic_width = bits.golomb()?;
+    let pic_height = bits.golomb()?;
+    let mut crop = [0u64; 4];
+    if bits.read(1)? == 1 {
+        for side in &mut crop {
+            *side = bits.golomb()?;
+        }
+    }
+    let bit_depth_luma_minus8 = bits.golomb()? as u8;
+    let bit_depth_chroma_minus8 = bits.golomb()? as u8;
+
+    let (sub_w, sub_h) = if separate_colour_plane {
+        (1, 1)
+    } else {
+        match chroma_format {
+            1 => (2, 2),
+            2 => (2, 1),
+            _ => (1, 1),
+        }
+    };
+    let width = pic_width.checked_sub((crop[0] + crop[1]) * sub_w)?;
+    let height = pic_height.checked_sub((crop[2] + crop[3]) * sub_h)?;
+    Some(HevcSps {
+        width: width.try_into().ok()?,
+        height: height.try_into().ok()?,
+        profile_space,
+        tier_flag,
+        profile_idc,
+        profile_compat,
+        constraint_flags,
+        level_idc,
+        chroma_format,
+        bit_depth_luma_minus8,
+        bit_depth_chroma_minus8,
+    })
+}
+
 struct Bits<'a> {
     data: &'a [u8],
     at: usize,
@@ -699,6 +1321,14 @@ impl Bits<'_> {
             self.at += 1;
         }
         Some(value)
+    }
+
+    fn skip(&mut self, count: usize) -> Option<()> {
+        if self.at + count > self.data.len() * 8 {
+            return None;
+        }
+        self.at += count;
+        Some(())
     }
 
     fn golomb(&mut self) -> Option<u64> {
@@ -719,5 +1349,276 @@ impl Bits<'_> {
         } else {
             value / 2 + 1
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::media::mp4;
+
+    fn ts_packet(pid: u16, start: bool, payload: &[u8]) -> [u8; PACKET] {
+        let mut pkt = [0xffu8; PACKET];
+        pkt[0] = 0x47;
+        pkt[1] = if start { 0x40 } else { 0 } | ((pid >> 8) as u8 & 0x1f);
+        pkt[2] = pid as u8;
+        let max_payload = PACKET - 4;
+        if payload.len() >= max_payload {
+            pkt[3] = 0x10;
+            pkt[4..].copy_from_slice(&payload[..max_payload]);
+        } else {
+            let pad = max_payload - payload.len();
+            if pad == 1 {
+                pkt[3] = 0x30;
+                pkt[4] = 0;
+                pkt[5..5 + payload.len()].copy_from_slice(payload);
+            } else {
+                pkt[3] = 0x30;
+                pkt[4] = (pad - 1) as u8;
+                pkt[5] = 0;
+                pkt[4 + pad..].copy_from_slice(payload);
+            }
+        }
+        pkt
+    }
+
+    fn pat_packet(pmt_pid: u16) -> [u8; PACKET] {
+        // pointer=0, table_id=0, section_length=13 (9 header/entry + 4 CRC)
+        let mut sec = vec![0x00, 0x00, 0xb0, 0x0d, 0x00, 0x01, 0xc1, 0x00, 0x00];
+        sec.extend([0x00, 0x01, 0xe0 | ((pmt_pid >> 8) as u8 & 0x1f), pmt_pid as u8]);
+        sec.extend([0, 0, 0, 0]); // dummy CRC
+        ts_packet(0, true, &sec)
+    }
+
+    fn pmt_packet(pmt_pid: u16, streams: &[(u8, u16, &[u8])]) -> [u8; PACKET] {
+        let mut entries = Vec::new();
+        for &(stream_type, pid, desc) in streams {
+            entries.push(stream_type);
+            entries.push(0xe0 | ((pid >> 8) as u8 & 0x1f));
+            entries.push(pid as u8);
+            entries.push(0xf0 | ((desc.len() >> 8) as u8 & 0x0f));
+            entries.push(desc.len() as u8);
+            entries.extend(desc);
+        }
+        let section_len = 9 + entries.len() + 4;
+        let mut sec = vec![
+            0x00,
+            0x02,
+            0xb0 | ((section_len >> 8) as u8 & 0x0f),
+            section_len as u8,
+            0x00,
+            0x01,
+            0xc1,
+            0x00,
+            0x00,
+            0xe1,
+            0x00,
+            0xf0,
+            0x00,
+        ];
+        sec.extend(entries);
+        sec.extend([0, 0, 0, 0]);
+        ts_packet(pmt_pid, true, &sec)
+    }
+
+    fn pes_packets(pid: u16, stream_id: u8, pts: i64, body: &[u8]) -> Vec<u8> {
+        let mut pes = vec![0, 0, 1, stream_id, 0, 0, 0x80, 0x80, 5];
+        let p = pts as u64;
+        pes.push(0x21 | (((p >> 30) as u8 & 0x07) << 1));
+        pes.push((p >> 22) as u8);
+        pes.push(0x01 | (((p >> 15) as u8 & 0x7f) << 1));
+        pes.push((p >> 7) as u8);
+        pes.push(0x01 | (((p as u8) & 0x7f) << 1));
+        pes.extend(body);
+
+        let mut out = Vec::new();
+        let mut first = true;
+        for chunk in pes.chunks(PACKET - 4) {
+            out.extend(ts_packet(pid, first, chunk));
+            first = false;
+        }
+        out
+    }
+
+    struct BitWriter {
+        buf: Vec<u8>,
+        cur: u8,
+        bits: u8,
+    }
+
+    impl BitWriter {
+        fn new() -> Self {
+            Self {
+                buf: Vec::new(),
+                cur: 0,
+                bits: 0,
+            }
+        }
+
+        fn write(&mut self, value: u64, count: u8) {
+            for i in (0..count).rev() {
+                self.cur = (self.cur << 1) | (((value >> i) & 1) as u8);
+                self.bits += 1;
+                if self.bits == 8 {
+                    self.buf.push(self.cur);
+                    self.cur = 0;
+                    self.bits = 0;
+                }
+            }
+        }
+
+        fn golomb(&mut self, value: u64) {
+            let code = value + 1;
+            let len = 64 - code.leading_zeros() as u8;
+            self.write(0, len - 1);
+            self.write(code, len);
+        }
+
+        fn finish(mut self) -> Vec<u8> {
+            if self.bits > 0 {
+                self.buf.push(self.cur << (8 - self.bits));
+            }
+            self.buf
+        }
+    }
+
+    fn sample_hevc_sps(width: u64, height: u64) -> Vec<u8> {
+        let mut w = BitWriter::new();
+        w.write(0, 4); // vps_id
+        w.write(0, 3); // max_sub_layers_minus1
+        w.write(1, 1); // temporal_id_nesting
+        w.write(0, 2); // profile_space
+        w.write(0, 1); // tier_flag
+        w.write(1, 5); // Main profile
+        w.write(0x6000_0000, 32); // profile_compatibility_flags
+        w.write(0xb000_0000_0000, 48); // constraint_indicator_flags
+        w.write(120, 8); // level 4.0
+        w.golomb(0); // sps_id
+        w.golomb(1); // chroma 4:2:0
+        w.golomb(width);
+        w.golomb(height);
+        w.write(0, 1); // no conformance window crop
+        w.golomb(0); // bit_depth_luma_minus8
+        w.golomb(0); // bit_depth_chroma_minus8
+        let mut nal = vec![33 << 1, 1]; // NAL type 33 (SPS)
+        nal.extend(w.finish());
+        nal
+    }
+
+    fn mp3_frame_48k_128k() -> Vec<u8> {
+        // MPEG-1 Layer III, 128 kbps, 48 kHz, stereo, no padding => 144*128000/48000 = 384 bytes
+        let mut frame = vec![0x55u8; 384];
+        frame[0] = 0xff;
+        frame[1] = 0xfb; // sync + MPEG-1 (11) + Layer III (01) + no CRC (1)
+        frame[2] = 0x94; // bitrate_idx=9 (128k), sr_idx=1 (48k), pad=0
+        frame[3] = 0x00; // stereo
+        frame
+    }
+
+    fn ac3_frame_48k_384k() -> Vec<u8> {
+        // fscod=0 (48kHz), frmsizecod=28 (768 words = 1536 bytes), bsid=8, bsmod=0, acmod=7 (5ch), lfeon=1 (5.1)
+        let mut frame = vec![0x22u8; 1536];
+        frame[0] = 0x0b;
+        frame[1] = 0x77;
+        frame[4] = 28; // fscod=0, frmsizecod=28
+        frame[5] = 8 << 3; // bsid=8, bsmod=0
+        // acmod=7 (111), cmixlev (2b)=00, surmixlev (2b)=00, lfeon (1b)=1 => 1110_0001 = 0xe1
+        frame[6] = 0xe1;
+        frame[7] = 0x00;
+        frame
+    }
+
+    fn eac3_frame_48k() -> Vec<u8> {
+        // frmsiz=191 => (191+1)*2 = 384 bytes; fscod=0 (48kHz), numblkscod=3 (6 blocks = 1536 samples),
+        // acmod=7 (5ch), lfeon=1 (5.1), bsid=16
+        let mut frame = vec![0x33u8; 384];
+        frame[0] = 0x0b;
+        frame[1] = 0x77;
+        frame[2] = 0x00; // strmtyp=0, substreamid=0, frmsiz hi=0
+        frame[3] = 191; // frmsiz lo=191
+        frame[4] = (0 << 6) | (3 << 4) | (7 << 1) | 1;
+        frame[5] = 16 << 3; // bsid=16
+        frame
+    }
+
+    #[test]
+    fn hevc_and_ac3_ts_muxes_to_valid_mp4() {
+        let vps = vec![32 << 1, 1, 0x0c, 0x01, 0xff, 0xff];
+        let sps = sample_hevc_sps(1920, 1080);
+        let pps = vec![34 << 1, 1, 0xc1, 0x72, 0xb4];
+        let idr = vec![19 << 1, 1, 0xaa, 0xbb, 0xcc];
+
+        let mut video_body = Vec::new();
+        for nal in [&vps, &sps, &pps, &idr] {
+            video_body.extend([0, 0, 0, 1]);
+            video_body.extend(nal);
+        }
+
+        let mut ts = Vec::new();
+        ts.extend(pat_packet(0x1000));
+        // H.265 (0x24) on PID 0x100 + DVB private AC-3 (0x06, tag 0x6a) on PID 0x101
+        ts.extend(pmt_packet(0x1000, &[(0x24, 0x100, &[]), (0x06, 0x101, &[0x6a, 0x00])]));
+        ts.extend(pes_packets(0x100, 0xe0, 90_000, &video_body));
+        ts.extend(pes_packets(0x101, 0xbd, 90_000, &ac3_frame_48k_384k()));
+
+        assert_eq!(has_picture(&ts), Some(true));
+
+        let dir = tempfile::tempdir().unwrap();
+        let piece_path = dir.path().join("seg.ts");
+        std::fs::write(&piece_path, &ts).unwrap();
+
+        let mut demuxer = Demuxer::new(&dir.path().join("out.es")).unwrap();
+        demuxer.piece(&piece_path, false).unwrap();
+        let tracks = demuxer.finish().unwrap();
+        assert_eq!(tracks.len(), 2);
+        assert_eq!(
+            tracks[0].kind,
+            TrackKind::Video {
+                width: 1920,
+                height: 1080
+            }
+        );
+        assert!(tracks[0].entry.windows(4).any(|w| w == b"hvc1"));
+        assert!(tracks[0].entry.windows(4).any(|w| w == b"hvcC"));
+        assert_eq!(tracks[1].kind, TrackKind::Audio);
+        assert_eq!(tracks[1].timescale, 48_000);
+        assert!(tracks[1].entry.windows(4).any(|w| w == b"ac-3"));
+        assert!(tracks[1].entry.windows(4).any(|w| w == b"dac3"));
+
+        let mut mp4_file = File::create(dir.path().join("out.mp4")).unwrap();
+        let written = mp4::write(&tracks, &mut mp4_file, &|| false).unwrap();
+        assert!(written > 0);
+    }
+
+    #[test]
+    fn mp3_and_eac3_ts_demux_cleanly() {
+        for (stream_type, desc, body, expected_box) in [
+            (0x03u8, &[][..], mp3_frame_48k_128k(), b"mp4a"),
+            (0x87u8, &[][..], eac3_frame_48k(), b"ec-3"),
+            (0x06u8, &[0x7a, 0x00][..], eac3_frame_48k(), b"ec-3"),
+        ] {
+            let mut ts = Vec::new();
+            ts.extend(pat_packet(0x1000));
+            ts.extend(pmt_packet(0x1000, &[(stream_type, 0x101, desc)]));
+            ts.extend(pes_packets(0x101, 0xc0, 0, &body));
+
+            assert_eq!(has_picture(&ts), Some(false));
+
+            let dir = tempfile::tempdir().unwrap();
+            let piece_path = dir.path().join("seg.ts");
+            std::fs::write(&piece_path, &ts).unwrap();
+
+            let mut demuxer = Demuxer::new(&dir.path().join("out.es")).unwrap();
+            demuxer.piece(&piece_path, false).unwrap();
+            let tracks = demuxer.finish().unwrap();
+            assert_eq!(tracks.len(), 1);
+            assert_eq!(tracks[0].kind, TrackKind::Audio);
+            assert_eq!(tracks[0].timescale, 48_000);
+            assert!(tracks[0].entry.windows(4).any(|w| w == expected_box));
+
+            let mut mp4_file = File::create(dir.path().join("out.mp4")).unwrap();
+            let written = mp4::write(&tracks, &mut mp4_file, &|| false).unwrap();
+            assert!(written > 0);
+        }
     }
 }
