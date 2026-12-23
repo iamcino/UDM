@@ -67,6 +67,15 @@ impl Codec {
     fn is_video(self) -> bool {
         matches!(self, Codec::H264 | Codec::H265)
     }
+
+    /// How widely players read this sound, best first.
+    fn sound_rank(self) -> u8 {
+        match self {
+            Codec::Aac => 0,
+            Codec::Mp3 => 1,
+            _ => 2,
+        }
+    }
 }
 
 /// Look at the start of a piece. `Some(true)` when [`Demuxer`] reads all of
@@ -177,6 +186,19 @@ fn classify_private_stream(descriptors: &[u8]) -> Option<Option<Codec>> {
     ignorable.then_some(None)
 }
 
+/// The language named by an ISO 639 descriptor.
+fn language(descriptors: &[u8]) -> Option<[u8; 3]> {
+    let mut at = 0;
+    while let Some(head) = descriptors.get(at..at + 2) {
+        let end = at + 2 + usize::from(head[1]);
+        if head[0] == 0x0a {
+            return descriptors.get(at + 2..end)?.get(..3)?.try_into().ok();
+        }
+        at = end;
+    }
+    None
+}
+
 #[derive(Debug, Default)]
 struct Programs {
     pmt: Option<u16>,
@@ -214,6 +236,7 @@ impl Programs {
         } else if Some(pid) == self.pmt && body.first() == Some(&2) && body.len() >= 12 {
             self.streams.clear();
             self.unknown = false;
+            let mut sound_language = None;
             let mut at = 12 + (usize::from(body[10] & 0x0f) << 8 | usize::from(body[11]));
             while let Some(entry) = body.get(at..at + 5) {
                 let pid = u16::from_be_bytes([entry[1] & 0x1f, entry[2]]);
@@ -242,13 +265,28 @@ impl Programs {
                 };
                 if let Some(codec) = codec {
                     // One picture and one sound stream: further ones are other
-                    // cameras or languages.
+                    // cameras or languages. The same language may come twice,
+                    // often AC-3 before AAC: keep the one more players read.
+                    let spoken = language(descriptors);
                     let taken = self
                         .streams
-                        .iter()
-                        .any(|(_, known)| known.is_video() == codec.is_video());
-                    if !taken {
-                        self.streams.push((pid, codec));
+                        .iter_mut()
+                        .find(|(_, known)| known.is_video() == codec.is_video());
+                    match taken {
+                        None => {
+                            self.streams.push((pid, codec));
+                            if !codec.is_video() {
+                                sound_language = spoken;
+                            }
+                        }
+                        Some(kept)
+                            if !codec.is_video()
+                                && spoken == sound_language
+                                && codec.sound_rank() < kept.1.sound_rank() =>
+                        {
+                            *kept = (pid, codec);
+                        }
+                        Some(_) => {}
                     }
                 }
                 at += 5 + info_len;
@@ -601,7 +639,9 @@ impl Demuxer {
             let gap = gap * i64::from(self.audio.rate) / i64::from(CLOCK);
             if gap > i64::from(frame_samples) * 2 {
                 if let Some(last) = self.audio.samples.last_mut() {
-                    last.duration = last.duration.saturating_add(gap.min(i64::from(u32::MAX)) as u32);
+                    last.duration = last
+                        .duration
+                        .saturating_add(gap.min(i64::from(u32::MAX)) as u32);
                     self.audio.ticks += gap;
                 }
             }
@@ -745,6 +785,11 @@ impl Demuxer {
             }
             let (bytes, after) = rest.split_at(frame.length);
             rest = after;
+            // Extra channels (7.1) or another programme for the same moment,
+            // not later sound. The main frame plays as 5.1 without them.
+            if frame.extra {
+                continue;
+            }
             if self.audio.config.is_none() {
                 self.audio.rate = frame.rate;
                 self.audio.config = Some(AudioConfig::Eac3 {
@@ -759,7 +804,9 @@ impl Demuxer {
         Ok(())
     }
 
-    pub(crate) fn finish(mut self) -> io::Result<Vec<Track>> {
+    /// The tracks read. With `picture`, a picture that was there but could not
+    /// be read is an error rather than a file with sound only.
+    pub(crate) fn finish(mut self, picture: bool) -> io::Result<Vec<Track>> {
         self.flush()?;
         self.out.flush()?;
         let mut tracks = Vec::new();
@@ -779,6 +826,9 @@ impl Demuxer {
         } else {
             None
         };
+        if picture && video_entry.is_none() && !video.samples.is_empty() {
+            return Err(bad("the picture is in a form that cannot be read"));
+        }
         if let Some(entry) = video_entry {
             let mut usual = CLOCK / 25;
             for (sample, pair) in video.samples.iter_mut().zip(video.times.windows(2)) {
@@ -901,9 +951,7 @@ fn hvc1(video: &Video) -> io::Result<Vec<u8>> {
     let mut config = Vec::with_capacity(32 + video.vps.len() + video.sps.len() + video.pps.len());
     config.push(1); // configurationVersion
     config.push(
-        (info.profile_space & 0x03) << 6
-            | (info.tier_flag & 0x01) << 5
-            | (info.profile_idc & 0x1f),
+        (info.profile_space & 0x03) << 6 | (info.tier_flag & 0x01) << 5 | (info.profile_idc & 0x1f),
     );
     config.extend(info.profile_compat.to_be_bytes());
     config.extend(info.constraint_flags);
@@ -997,11 +1045,21 @@ fn parse_mpeg_audio_header(b: &[u8]) -> Option<MpegAudioFrame> {
         _ => return None,
     };
     let kbps: u32 = match (mpeg1, layer) {
-        (true, 3) => [0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448][bitrate_idx],
-        (true, 2) => [0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384][bitrate_idx],
-        (true, 1) => [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320][bitrate_idx],
-        (false, 3) => [0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256][bitrate_idx],
-        (false, 2 | 1) => [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160][bitrate_idx],
+        (true, 3) => [
+            0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448,
+        ][bitrate_idx],
+        (true, 2) => [
+            0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384,
+        ][bitrate_idx],
+        (true, 1) => [
+            0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320,
+        ][bitrate_idx],
+        (false, 3) => [
+            0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256,
+        ][bitrate_idx],
+        (false, 2 | 1) => {
+            [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160][bitrate_idx]
+        }
         _ => return None,
     };
     let bitrate = kbps * 1000;
@@ -1076,6 +1134,8 @@ fn parse_ac3_header(b: &[u8]) -> Option<Ac3Frame> {
 }
 
 struct Eac3Frame {
+    /// A dependent substream, or an independent one other than the first.
+    extra: bool,
     length: usize,
     rate: u32,
     samples: u32,
@@ -1109,13 +1169,19 @@ fn parse_eac3_header(b: &[u8]) -> Option<Eac3Frame> {
     let lfeon = b[4] & 0x01;
     let channels = AC3_CHANNELS[usize::from(acmod)] + lfeon;
     // data_rate is in kbps (13 bits); 8 bits/byte * rate / samples / 1000.
-    let data_rate = ((length as u64 * u64::from(rate)) / (u64::from(samples) * 125)).min(0x1fff) as u16;
+    let data_rate =
+        ((length as u64 * u64::from(rate)) / (u64::from(samples) * 125)).min(0x1fff) as u16;
     let hdr = data_rate << 3; // num_ind_sub = 0 (1 independent substream)
     let sub: u32 = u32::from(fscod.min(2)) << 22
         | u32::from(bsid) << 17
         | u32::from(acmod) << 9
         | u32::from(lfeon) << 8;
+    let (stream_type, substream) = (b[2] >> 6, b[2] >> 3 & 0x07);
+    if stream_type == 3 {
+        return None;
+    }
     Some(Eac3Frame {
+        extra: stream_type == 1 || substream != 0,
         length,
         rate,
         samples,
@@ -1385,7 +1451,12 @@ mod tests {
     fn pat_packet(pmt_pid: u16) -> [u8; PACKET] {
         // pointer=0, table_id=0, section_length=13 (9 header/entry + 4 CRC)
         let mut sec = vec![0x00, 0x00, 0xb0, 0x0d, 0x00, 0x01, 0xc1, 0x00, 0x00];
-        sec.extend([0x00, 0x01, 0xe0 | ((pmt_pid >> 8) as u8 & 0x1f), pmt_pid as u8]);
+        sec.extend([
+            0x00,
+            0x01,
+            0xe0 | ((pmt_pid >> 8) as u8 & 0x1f),
+            pmt_pid as u8,
+        ]);
         sec.extend([0, 0, 0, 0]); // dummy CRC
         ts_packet(0, true, &sec)
     }
@@ -1522,7 +1593,7 @@ mod tests {
         frame[1] = 0x77;
         frame[4] = 28; // fscod=0, frmsizecod=28
         frame[5] = 8 << 3; // bsid=8, bsmod=0
-        // acmod=7 (111), cmixlev (2b)=00, surmixlev (2b)=00, lfeon (1b)=1 => 1110_0001 = 0xe1
+                           // acmod=7 (111), cmixlev (2b)=00, surmixlev (2b)=00, lfeon (1b)=1 => 1110_0001 = 0xe1
         frame[6] = 0xe1;
         frame[7] = 0x00;
         frame
@@ -1557,7 +1628,10 @@ mod tests {
         let mut ts = Vec::new();
         ts.extend(pat_packet(0x1000));
         // H.265 (0x24) on PID 0x100 + DVB private AC-3 (0x06, tag 0x6a) on PID 0x101
-        ts.extend(pmt_packet(0x1000, &[(0x24, 0x100, &[]), (0x06, 0x101, &[0x6a, 0x00])]));
+        ts.extend(pmt_packet(
+            0x1000,
+            &[(0x24, 0x100, &[]), (0x06, 0x101, &[0x6a, 0x00])],
+        ));
         ts.extend(pes_packets(0x100, 0xe0, 90_000, &video_body));
         ts.extend(pes_packets(0x101, 0xbd, 90_000, &ac3_frame_48k_384k()));
 
@@ -1569,7 +1643,7 @@ mod tests {
 
         let mut demuxer = Demuxer::new(&dir.path().join("out.es")).unwrap();
         demuxer.piece(&piece_path, false).unwrap();
-        let tracks = demuxer.finish().unwrap();
+        let tracks = demuxer.finish(true).unwrap();
         assert_eq!(tracks.len(), 2);
         assert_eq!(
             tracks[0].kind,
@@ -1610,7 +1684,7 @@ mod tests {
 
             let mut demuxer = Demuxer::new(&dir.path().join("out.es")).unwrap();
             demuxer.piece(&piece_path, false).unwrap();
-            let tracks = demuxer.finish().unwrap();
+            let tracks = demuxer.finish(true).unwrap();
             assert_eq!(tracks.len(), 1);
             assert_eq!(tracks[0].kind, TrackKind::Audio);
             assert_eq!(tracks[0].timescale, 48_000);
@@ -1620,5 +1694,83 @@ mod tests {
             let written = mp4::write(&tracks, &mut mp4_file, &|| false).unwrap();
             assert!(written > 0);
         }
+    }
+
+    #[test]
+    fn eac3_extra_substreams_do_not_stretch_the_sound() {
+        let main = eac3_frame_48k();
+        let mut dependent = main.clone();
+        dependent[2] = 0x40; // strmtyp=1
+        let mut second_programme = main.clone();
+        second_programme[2] = 1 << 3; // substreamid=1
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut demuxer = Demuxer::new(&dir.path().join("out.es")).unwrap();
+        for _ in 0..10 {
+            let body = [&main[..], &dependent, &second_programme].concat();
+            demuxer.sound_eac3(None, &body).unwrap();
+        }
+        let tracks = demuxer.finish(true).unwrap();
+        assert_eq!(tracks[0].samples.len(), 10);
+        let length: u32 = tracks[0].samples.iter().map(|s| s.duration).sum();
+        assert_eq!(length, 10 * 1536);
+    }
+
+    #[test]
+    fn aac_wins_over_ac3_in_the_same_language() {
+        const VIE: &[u8] = &[0x0a, 4, b'v', b'i', b'e', 0];
+        const ENG: &[u8] = &[0x0a, 4, b'e', b'n', b'g', 0];
+        let pick = |streams: &[(u8, u16, &[u8])]| {
+            let mut programs = Programs::default();
+            for packet in [pat_packet(0x1000), pmt_packet(0x1000, streams)] {
+                let (pid, _, _, payload) = parse_packet(&packet).unwrap();
+                programs.read(pid, payload);
+            }
+            programs.streams
+        };
+        let picture = (0x100, Codec::H264);
+        // AC-3 first, AAC of the same language after it.
+        for tag in [&[][..], VIE] {
+            assert_eq!(
+                pick(&[(0x1b, 0x100, &[]), (0x81, 0x101, tag), (0x0f, 0x102, tag)]),
+                [picture, (0x102, Codec::Aac)]
+            );
+        }
+        // Another language does not replace the first one.
+        assert_eq!(
+            pick(&[(0x1b, 0x100, &[]), (0x81, 0x101, VIE), (0x0f, 0x102, ENG)]),
+            [picture, (0x101, Codec::Ac3)]
+        );
+        // Two AAC streams: still the first.
+        assert_eq!(
+            pick(&[(0x0f, 0x101, VIE), (0x0f, 0x102, VIE)]),
+            [(0x101, Codec::Aac)]
+        );
+    }
+
+    #[test]
+    fn a_picture_that_cannot_be_read_is_an_error() {
+        // A picture slice, but no parameter sets that describe it.
+        let mut body = vec![0, 0, 0, 1];
+        body.extend([19 << 1, 1, 0xaa, 0xbb, 0xcc]);
+        let mut ts = Vec::new();
+        ts.extend(pat_packet(0x1000));
+        ts.extend(pmt_packet(
+            0x1000,
+            &[(0x24, 0x100, &[]), (0x87, 0x101, &[])],
+        ));
+        ts.extend(pes_packets(0x100, 0xe0, 90_000, &body));
+        ts.extend(pes_packets(0x101, 0xbd, 90_000, &eac3_frame_48k()));
+        let dir = tempfile::tempdir().unwrap();
+        let piece = dir.path().join("seg.ts");
+        std::fs::write(&piece, &ts).unwrap();
+        let read = |picture| {
+            let mut demuxer = Demuxer::new(&dir.path().join("out.es")).unwrap();
+            demuxer.piece(&piece, false).unwrap();
+            demuxer.finish(picture)
+        };
+        assert!(read(true).is_err());
+        // Someone who only wants the sound still gets it.
+        assert_eq!(read(false).unwrap().len(), 1);
     }
 }
