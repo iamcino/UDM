@@ -372,6 +372,50 @@ mod imp {
         std::sync::atomic::AtomicBool::new(false);
     static DPI_OR_SETTING_FLAG: std::sync::atomic::AtomicBool =
         std::sync::atomic::AtomicBool::new(false);
+    static SHOW_WINDOW_MSG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    static SHOW_WINDOW_FLAG: std::sync::atomic::AtomicBool =
+        std::sync::atomic::AtomicBool::new(false);
+    /// The data folder this process uses. It is the listener window's
+    /// title, so a second start finds the UDM that holds the same folder
+    /// and not, say, a portable copy that runs beside it.
+    static DATA_FOLDER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    const LISTENER_CLASS: &str = "UDM_TrayBroadcastListener";
+
+    fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain(Some(0)).collect()
+    }
+
+    fn show_window_msg() -> u32 {
+        use windows_sys::Win32::UI::WindowsAndMessaging::RegisterWindowMessageW;
+        unsafe { RegisterWindowMessageW(wide("UDM.ShowMainWindow").as_ptr()) }
+    }
+
+    /// Name the data folder before the tray is created.
+    pub fn set_data_folder(folder: &str) {
+        let _ = DATA_FOLDER.set(folder.to_owned());
+    }
+
+    /// Ask the UDM that already runs on `folder` to show its window. `false`
+    /// when none answers: it is still starting or already closing, or
+    /// UDM-cli holds the folder.
+    pub fn show_running_instance(folder: &str) -> bool {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            AllowSetForegroundWindow, FindWindowW, GetWindowThreadProcessId, PostMessageW,
+        };
+        let (class, title, msg) = (wide(LISTENER_CLASS), wide(folder), show_window_msg());
+        unsafe {
+            let hwnd = FindWindowW(class.as_ptr(), title.as_ptr());
+            if hwnd == 0 || msg == 0 {
+                return false;
+            }
+            // The user just started this process, so it may hand its right
+            // to come to the front to the running one.
+            let mut pid = 0;
+            GetWindowThreadProcessId(hwnd, &mut pid);
+            AllowSetForegroundWindow(pid);
+            PostMessageW(hwnd, msg, 0, 0) != 0
+        }
+    }
 
     unsafe extern "system" fn listener_wndproc(
         hwnd: isize,
@@ -386,6 +430,8 @@ mod imp {
         let tb_msg = TASKBAR_CREATED_MSG.load(Ordering::Relaxed);
         if tb_msg != 0 && msg == tb_msg {
             TASKBAR_CREATED_FLAG.store(true, Ordering::Relaxed);
+        } else if msg != 0 && msg == SHOW_WINDOW_MSG.load(Ordering::Relaxed) {
+            SHOW_WINDOW_FLAG.store(true, Ordering::Relaxed);
         } else if msg == WM_DPICHANGED || msg == WM_SETTINGCHANGE {
             DPI_OR_SETTING_FLAG.store(true, Ordering::Relaxed);
         }
@@ -400,7 +446,9 @@ mod imp {
                 CreateWindowExW, RegisterClassW, RegisterWindowMessageW, WNDCLASSW, WS_POPUP,
             };
             let tb_name: Vec<u16> = "TaskbarCreated\0".encode_utf16().collect();
-            let class_name: Vec<u16> = "UDM_TrayBroadcastListener\0".encode_utf16().collect();
+            let class_name = wide(LISTENER_CLASS);
+            let title = wide(DATA_FOLDER.get().map_or(LISTENER_CLASS, String::as_str));
+            SHOW_WINDOW_MSG.store(show_window_msg(), Ordering::Relaxed);
             unsafe {
                 let msg_id = RegisterWindowMessageW(tb_name.as_ptr());
                 if msg_id != 0 {
@@ -423,7 +471,7 @@ mod imp {
                 let hwnd = CreateWindowExW(
                     0,
                     class_name.as_ptr(),
-                    class_name.as_ptr(),
+                    title.as_ptr(),
                     WS_POPUP,
                     0,
                     0,
@@ -592,6 +640,9 @@ mod imp {
         /// the GUI poll timer, so this runs on the event-loop thread.
         pub fn drain(&self) -> Vec<TrayAction> {
             let mut actions = Vec::new();
+            if SHOW_WINDOW_FLAG.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                actions.push(TrayAction::Show);
+            }
             while let Ok(event) = MenuEvent::receiver().try_recv() {
                 let action = if event.id() == self.show_hide.id() {
                     TrayAction::ToggleShowHide
@@ -978,6 +1029,8 @@ mod imp {
     pub fn set_menu_theme(_dark: bool) {}
 }
 
+#[cfg(windows)]
+pub use imp::{set_data_folder, show_running_instance, taskbar_dpi};
 pub use imp::{set_menu_theme, work_area_at, Tray};
 
 /// Cursor fallback for non-tray surfaces such as the drop target.

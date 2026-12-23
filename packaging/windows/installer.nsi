@@ -164,12 +164,11 @@ Page custom ScopePageCreate ScopePageLeave
 !define MUI_PAGE_CUSTOMFUNCTION_PRE DirectoryPre
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
-; Finish page: "Open UDM", ticked unless setup already brought back a
-; copy that was running when it started (see the WasRunning relaunch).
+; Finish page: "Open UDM", always ticked. A silent run has no pages and
+; opens a copy it closed by itself (see the WasRunning relaunch).
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "$(UdmOpen)"
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchUdm
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishShow
 !insertmacro MUI_PAGE_FINISH
 UninstPage custom un.DataPageCreate un.DataPageLeave
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -492,15 +491,9 @@ Function WelcomePre
     ${EndIf}
 FunctionEnd
 
-; Untick "Open UDM" when setup already relaunched a running copy.
-Function FinishShow
-    ${If} $WasRunning == 1
-        ${NSD_Uncheck} $mui.FinishPage.Run
-    ${EndIf}
-FunctionEnd
-
 ; A per-machine install runs elevated: open through explorer so UDM runs
-; as the signed-in user, the same way the WasRunning relaunch does.
+; as the signed-in user. Used by "Open UDM" and by a silent run that closed
+; a running copy.
 Function LaunchUdm
     ${If} $InstallScope == "machine"
         Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE}"'
@@ -935,15 +928,11 @@ Section "UDM" SecMain
         StrCmp $R0 "0" 0 install_failed
     ${EndIf}
 
-    ; If a copy was running when setup started, bring the new build
-    ; back up (I1). A per-machine install runs elevated, so launch
-    ; through explorer to land in the interactive user's context.
+    ; A silent run that closed a running copy brings the new build back
+    ; up (I1). With pages, "Open UDM" on the last page does it.
     ${If} $WasRunning == 1
-        ${If} $InstallScope == "machine"
-            Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE}"'
-        ${Else}
-            Exec '"$INSTDIR\${EXE}"'
-        ${EndIf}
+    ${AndIf} ${Silent}
+        Call LaunchUdm
     ${EndIf}
     Goto install_done
     install_failed:
