@@ -346,8 +346,7 @@ jobs:
     needs: changes
     # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror.
     # This is the unique per-push cfg(windows) compile evidence. NSIS, the outage drill,
-    # packaging, and artifact upload moved to battery-nightly.yml, land-gate dispatch,
-    # and release.yml under the 2026-12-10 CI reduction ruling.
+    # and packaging run in the update-journey job below and in release.yml.
     if: ${{ !github.event.repository.private && github.event.pull_request.draft != true && needs.changes.outputs.rust == 'true' }}
     runs-on: windows-latest
     timeout-minutes: 75
@@ -388,8 +387,8 @@ jobs:
   # Previous published release -> candidate setup: settings/queue sentinel,
   # native host manifest, launch, and a negative verifier case. Runs on
   # version-bump/packaging/updater diffs and workflow_dispatch (path filter
-  # outputs.update), not on every ordinary PR. Merge evidence for this PR
-  # itself: the diff touches ci.yml + tools/** so update=true.
+  # outputs.update), not on every ordinary PR. The /D leg comes last: it
+  # leaves the data folder behind, and the journey wants a clean machine.
   update-journey:
     name: Automated update journey (previous release -> candidate)
     needs: changes
@@ -409,6 +408,10 @@ jobs:
         id: nsis
         shell: pwsh
         run: python ./tools/ensure-nsis.py -CacheDir '${{ runner.temp }}/udm-nsis-cache'
+      - name: NSIS feed-outage drill (dead endpoint, cold/warm/tampered cache)
+        if: ${{ steps.nsis.outputs.source != 'preinstalled' }}
+        shell: pwsh
+        run: python ./tools/test-ensure-nsis.py -NsisZip '${{ runner.temp }}/udm-nsis-cache/nsis-3.13.zip'
       - name: Build candidate setup
         shell: pwsh
         run: python ./packaging/windows/build.py -NoSlintCompile
@@ -420,4 +423,13 @@ jobs:
           $setup = Get-ChildItem dist -Filter 'UDM-*-setup.exe' | Select-Object -First 1
           if (-not $setup) { throw 'no UDM-*-setup.exe in dist/' }
           python ./tools/test-update-journey.py -CandidateSetup $setup.FullName
+      # The real setup, silent, in both scopes: /D=<dir> must win over the
+      # scope default and over an installed copy's folder (0.9.1 rig wrote
+      # over a real install).
+      - name: Installer honours /D (silent, per-user + all-users)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist -Filter 'UDM-*-setup.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'no UDM-*-setup.exe in dist/' }
+          python ./tools/test-installer-cmdline-dir.py -Setup $setup.FullName
 

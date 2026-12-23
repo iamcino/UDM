@@ -198,10 +198,10 @@ commits and tags.
   compile check, and on main pushes the author guard
   (`tools/assert_main_authors.py` over the pushed range). On version-bump,
   packaging, updater, or journey-tooling diffs it also runs the automated
-  update journey (`update-journey`: previous published release -> candidate).
-  Windows packaging and the full measurement battery live in
-  `.github/workflows/battery-nightly.yml` for nightly and manual land-gate
-  runs (the nightly packaging leg also runs the same update journey).
+  update journey (`update-journey`: previous published release -> candidate)
+  and the installer `/D` leg on a freshly packaged setup. The full
+  measurement battery lives in `.github/workflows/battery-nightly.yml` for
+  nightly and manual land-gate runs.
 
 Upgrade evidence for an ordinary release is the automated update journey
 (previous published release -> candidate setup): settings and queue/task

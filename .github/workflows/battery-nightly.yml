@@ -5,14 +5,16 @@ name: Battery nightly
 # battery runs here. The per-push CI (ci.yml) runs only the defect-covering subset; this
 # nightly leg runs the whole b3 measurement battery and the full transport s1/s2/s3 suites
 # (--include-ignored) - the same test set the GitLab battery-nightly job ran before it was
-# removed. The 2026-12-10 CI reduction also moves Windows packaging here from per-push CI.
+# removed.
 # A red nightly holds the next day's lands until the failure is classified - the same law
 # as a red per-push pipe.
+# Windows packaging left this file on 2026-12-23: ci.yml's update journey job builds the
+# same setup and runs the same legs on every version, packaging and updater diff.
 #
 # Land-gate use: dispatch this workflow manually with full_suite=true and candidate_sha set
 # to the exact land-candidate commit. That dispatch runs the full workspace suite without
-# the 11 per-push measurement skips, the b3 battery, the full transport suites, and Windows
-# packaging at the named SHA. The run id is the clean-environment land-gate evidence.
+# the 11 per-push measurement skips, the b3 battery and the full transport suites at the
+# named SHA. The run id is the clean-environment land-gate evidence.
 
 on:
   schedule:
@@ -87,63 +89,3 @@ jobs:
         run: tools/ci-resource-watch.sh cargo test --workspace --locked --no-default-features --no-run --lib --bins
       - name: Full workspace tests without the per-push measurement skips
         run: tools/ci-resource-watch.sh cargo test --workspace --locked --no-default-features
-
-  windows-packaging:
-    name: Windows build + installer packaging
-    # Packaging is nightly/gate/release cadence, not per-push. The NSIS ensure step and
-    # feed-outage drill stay attached to the packaging leg so a packaging break is red
-    # here at most a day after introduction and again before any land or release.
-    if: ${{ !github.event.repository.private }}
-    runs-on: windows-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.candidate_sha || github.sha }}
-      - name: Record checked-out SHA
-        shell: pwsh
-        run: git rev-parse HEAD
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      # NSIS without a live package feed at job time (build_reliability E8): the runner image's
-      # makensis if present, else the pinned zip restored by actions/cache, else the pinned
-      # download; the zip is SHA256-verified on every use. Fails here, naming every source tried,
-      # never mid-build. Same cache key in battery-nightly.yml and release.yml.
-      - name: Restore pinned NSIS zip
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/udm-nsis-cache
-          key: udm-nsis-3.13-${{ runner.os }}-${{ hashFiles('tools/ensure-nsis.py') }}
-      - name: Ensure NSIS (for the per-user installer)
-        id: nsis
-        shell: pwsh
-        run: python ./tools/ensure-nsis.py -CacheDir '${{ runner.temp }}/udm-nsis-cache'
-      - name: NSIS feed-outage drill (dead endpoint, cold/warm/tampered cache)
-        if: ${{ steps.nsis.outputs.source != 'preinstalled' }}
-        shell: pwsh
-        run: python ./tools/test-ensure-nsis.py -NsisZip '${{ runner.temp }}/udm-nsis-cache/nsis-3.13.zip'
-      - name: Build + package
-        shell: pwsh
-        run: python ./packaging/windows/build.py -NoSlintCompile
-      # The real setup, silent, in both scopes: /D=<dir> must win over the
-      # scope default and over an installed copy's folder (0.9.1 rig wrote
-      # over a real install). Runs after the build so it tests the shipped exe.
-      - name: Installer honours /D (silent, per-user + all-users)
-        shell: pwsh
-        run: |
-          $setup = Get-ChildItem dist -Filter 'UDM-*-setup.exe' | Select-Object -First 1
-          if (-not $setup) { throw 'no UDM-*-setup.exe in dist/' }
-          python ./tools/test-installer-cmdline-dir.py -Setup $setup.FullName
-      - name: Update journey (previous release -> candidate)
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $setup = Get-ChildItem dist -Filter 'UDM-*-setup.exe' | Select-Object -First 1
-          if (-not $setup) { throw 'no UDM-*-setup.exe in dist/' }
-          python ./tools/test-update-journey.py -CandidateSetup $setup.FullName
-      - uses: actions/upload-artifact@v4
-        with:
-          retention-days: 7
-          name: udm-windows-x64-msvc
-          path: dist/

@@ -9,7 +9,7 @@ Tag-driven, no manual uploads. Four lanes, all under `tools/`, all stdlib-only P
 | GitLab mirror | `tools/release-gitlab-mirror.py` (mirror), `tools/release-mirror-verify.py` (hash proof), `tools/test-release-mirror.py` (offline contract tests) | `.gitlab-ci.yml` `mirror-release` then `mirror-verify`, automatic on release and scratch tag pipelines |
 | Store submit | `tools/store-submit-plan.py` (decision probe), `tools/store-submit.py` (unified submitter), `tools/test-store-submit.py` (offline contract tests) | `.github/workflows/store-submit.yml`, workflow dispatch only; dry run unless the dispatch explicitly sets `submit=true` |
 | Changelog notes | `tools/changelog-tool.py` (+ `tools/test-changelog-tool.py`) | release flow when no `-NotesFile` is given, or by hand; notes are generated from the `CHANGELOG.md` / `CHANGELOG.vi.md` section, never hand-written per release |
-| Update journey | `tools/test-update-journey.py` (offline contract + real Windows upgrade leg) | CI job `Automated update journey (previous release -> candidate)` on version/packaging/updater diffs; also `battery-nightly.yml` `windows-packaging` after the `/D` leg |
+| Update journey | `tools/test-update-journey.py` (offline contract + real Windows upgrade leg) | CI job `Automated update journey (previous release -> candidate)` on version/packaging/updater diffs, followed by the installer `/D` leg on the same setup |
 
 No lane touches product crates. No PowerShell script touches changelog text.
 

@@ -25,8 +25,8 @@ receives GitHub Actions outputs:
   per-release-candidate evidence, so it runs on version-bump/packaging/
   updater diffs and on workflow_dispatch, not on every ordinary PR.
   Paths: Cargo.toml, version.json, packaging/**, tools/test-update-journey.py,
-  tools/ci-path-filter.py, .github/workflows/ci.yml,
-  .github/workflows/battery-nightly.yml, crates/core/src/updater.rs.
+  tools/test-installer-cmdline-dir.py, tools/ci-path-filter.py,
+  .github/workflows/ci.yml, crates/core/src/updater.rs.
 
 Exit 0 after writing outputs, 2 on usage or input/output errors.
 """
@@ -91,9 +91,9 @@ UPDATE_PATHS = (
     "Cargo.toml",
     "version.json",
     "tools/test-update-journey.py",
+    "tools/test-installer-cmdline-dir.py",
     "tools/ci-path-filter.py",
     ".github/workflows/ci.yml",
-    ".github/workflows/battery-nightly.yml",
     "crates/core/src/updater.rs",
 )
 
@@ -164,7 +164,8 @@ def self_test():
         ("packaging", ["packaging/windows/installer.nsi"], (True, False, True, False, False, True)),
         ("version.json", ["version.json"], (True, False, True, False, False, True)),
         ("update journey tool", ["tools/test-update-journey.py"], (True, False, False, False, True, True)),
-        ("battery nightly workflow", [".github/workflows/battery-nightly.yml"], (True, False, False, False, True, True)),
+        ("installer /D tool", ["tools/test-installer-cmdline-dir.py"], (True, False, False, False, True, True)),
+        ("battery nightly workflow", [".github/workflows/battery-nightly.yml"], (True, False, False, False, True, False)),
     ]
     failures = []
     for name, paths, want in cases:
