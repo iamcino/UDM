@@ -610,6 +610,40 @@ def seed_state(app):
     }
 
 
+def visible_udm_windows():
+    """Handles of the UDM windows a person can see."""
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.FindWindowExW.restype = wintypes.HWND
+    user32.FindWindowExW.argtypes = [wintypes.HWND, wintypes.HWND,
+                                     wintypes.LPCWSTR, wintypes.LPCWSTR]
+    user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    found = []
+    hwnd = user32.FindWindowExW(None, None, "UDM.Window", None)
+    while hwnd:
+        if user32.IsWindowVisible(hwnd):
+            found.append(hwnd)
+        hwnd = user32.FindWindowExW(None, hwnd, "UDM.Window", None)
+    return found
+
+
+def check_second_start(exe, running):
+    """UDM hides in the tray; starting it again shows that UDM's window."""
+    check(not visible_udm_windows(), "--minimized shows no window")
+    second = subprocess.Popen([str(exe)])
+    try:
+        rc = second.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        rc = None
+    check(rc == 0, "a second start hands over and exits (rc={})".format(rc))
+    deadline = time.time() + 15
+    while time.time() < deadline and not visible_udm_windows():
+        time.sleep(0.5)
+    check(bool(visible_udm_windows()), "a second start shows the hidden UDM's window")
+    check(running.poll() is None, "the first UDM keeps running")
+
+
 def stop_udm_processes():
     subprocess.run(
         ["taskkill", "/F", "/IM", "UDM.exe", "/T"],
@@ -637,8 +671,9 @@ def launch_and_stop(app):
         check(False, "UDM.exe stayed alive after launch (exited rc={})".format(rc))
         return
     check(alive, "UDM.exe still alive after bounded wait (<=30s)")
-    # Give it a moment to possibly rewrite the host manifest, then stop.
+    # Give it a moment to possibly rewrite the host manifest.
     time.sleep(3)
+    check_second_start(exe, proc)
     stop_udm_processes()
     try:
         proc.wait(timeout=15)
