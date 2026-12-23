@@ -1,27 +1,30 @@
-# Mục lục tài liệu UDM / UDM Documentation Index
+# Tài liệu UDM · UDM documentation
 
-**Trang tổng hợp tài liệu dành cho người dùng và nhà phát triển Universal Download Manager.**
+## Dùng UDM · Using UDM
 
-## Dành cho người dùng
+| Bạn muốn · You want to | Tiếng Việt | English |
+|---|---|---|
+| Cài, cập nhật, gỡ · Install, update, remove | [Cài đặt](INSTALL.vi.md) | [Install](INSTALL.md) |
+| Thêm lượt tải, thay liên kết · Add downloads, replace a link | [Tải tệp](DOWNLOADS.vi.md) | [Downloads](DOWNLOADS.md) |
+| Tải theo giờ · Download on a schedule | [Hàng đợi](QUEUES.vi.md) | [Queues](QUEUES.md) |
+| Tải từ trình duyệt, tải media · Browser and media | [Trình duyệt và media](BROWSER.vi.md) | [Browser and media](BROWSER.md) |
+| Biết mỗi cài đặt làm gì · Know each setting | [Cài đặt trong ứng dụng](SETTINGS.vi.md) | [Settings](SETTINGS.md) |
+| Sửa lỗi · Fix a problem | [Khắc phục sự cố](TROUBLESHOOTING.vi.md) | [Troubleshooting](TROUBLESHOOTING.md) |
+| Quyền riêng tư của tiện ích · Extension privacy | [Tiện ích](store/PRIVACY.vi.md) | [Extension](store/PRIVACY.en.md) |
+| Quyền riêng tư của ứng dụng · App privacy | | [Privacy](PRIVACY.md) |
+| Có gì mới · What's new | [Nhật ký thay đổi](../CHANGELOG.vi.md) | [Changelog](../CHANGELOG.md) |
 
-- [README (Tiếng Việt)](../README.md) · [README (English)](../README.en.md) - Tổng quan, cài đặt, hướng dẫn sử dụng nhanh, tích hợp trình duyệt, Settings và xử lý sự cố.
-- [Vận hành và khắc phục sự cố](OPERATIONS.md) - Sao lưu dữ liệu, chế độ portable/all-users/per-user, phục hồi tải xuống và gỡ cài đặt.
-- [Hướng dẫn tiện ích trình duyệt](../extension/README.md) - Cài đặt tiện ích Chromium/Gecko, danh sách loại trừ và giới hạn hiện tại.
-- [Nhật ký thay đổi (Tiếng Việt)](../CHANGELOG.vi.md) · [Changelog (English)](../CHANGELOG.md) - Lịch sử thay đổi từng phiên bản.
+## Working on UDM
 
-## Quyền riêng tư và cửa hàng tiện ích
-
-- [Chính sách quyền riêng tư (Ứng dụng máy tính)](PRIVACY.md) - Dữ liệu cục bộ, cập nhật, khóa registry và xóa dữ liệu.
-- [Chính sách quyền riêng tư tiện ích (Tiếng Việt)](store/PRIVACY.vi.md) · [English](store/PRIVACY.en.md) - Chính sách áp dụng cho bản nộp Chrome Web Store, Firefox AMO và Edge Add-ons.
-- [Tài liệu nộp cửa hàng tiện ích](store/README.md) - Chỉ mục gói nộp store (`LISTINGS.md`, `COMPLIANCE.md`, `RUNBOOK.md`, `ASSETS.md`).
-
-## Dành cho nhà phát triển
-
-- [Hướng dẫn biên dịch (Build)](BUILD.md) - Công cụ Rust, lệnh `cargo`, kiểm thử và đóng gói bộ cài Windows.
-- [Kiến trúc hệ thống](ARCHITECTURE.md) - Các crate (`usagi`, `udm-gui`, `udm-cli`, `udm-host`), lưu trữ `redb` và giao tiếp named pipe.
-- [Thiết kế giao diện (Design)](DESIGN.md) - Bố cục Slint, khay hệ thống, popup và quy ước UI.
-- [Lõi Usagi (Engine)](ENGINE.md) - Phân đoạn tải xuống, kiểm tra validator, giao thức HTTP/1.1-2-3 và độ bền checkpoint.
-- [Tham chiếu kỹ thuật](REFERENCES.md) - Chuẩn giao thức, thư viện nguồn mở và điểm vào tài liệu.
-
-- [Download capture (0.7.0)](DOWNLOAD-CAPTURE.md) / [Tiếng Việt](DOWNLOAD-CAPTURE.vi.md)
-- [Regression notes](regression-notes.md) - Failure modes behind existing tests: handoff geometry, installer locks, list actions, range continuation.
+| You want to | Read |
+|---|---|
+| Build, test, package, release | [Build](BUILD.md) |
+| Use the command line, find the data files | [Operations](OPERATIONS.md) |
+| See how the parts fit together | [Architecture](ARCHITECTURE.md) |
+| Change how files are transferred | [Engine](ENGINE.md) |
+| Change the interface | [Design](DESIGN.md) |
+| Change the extension or the handoff | [Extension](../extension/README.md) |
+| Publish the extension | [Store guide](store/README.md) |
+| Set up the release signing | [Release infrastructure](release-infra/README.md) |
+| Find the standards and libraries used | [References](REFERENCES.md) |
+| Know why some tests exist | [Regression notes](regression-notes.md) · [Transport test investigation](transport-flake/README.md) |

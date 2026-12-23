@@ -1284,9 +1284,10 @@ fn drop_target_canvas_render_dump() {
     }
 }
 
-/// Pictures for the product page at 200%, not a check: the main window and
-/// Settings > General in both themes and languages. Sample data only.
-/// Set UDM_LANDING_RENDER_DIR to write them.
+/// Pictures for the README and the product page at 200%, not a check: the
+/// main window, Settings > General and Queues in both themes and languages.
+/// Sample data only. Set UDM_LANDING_RENDER_DIR to write them; docs/BUILD.md
+/// has the command.
 #[test]
 fn landing_pictures() {
     let Some(dir) = std::env::var_os("UDM_LANDING_RENDER_DIR").map(PathBuf::from) else {
@@ -1367,13 +1368,49 @@ fn landing_pictures() {
                     accent: Some([0, 120, 212]),
                 },
             );
+            let page = r.ui.global::<crate::QueuePage>();
+            let two = |en: &str, vi: &str| -> slint::SharedString {
+                if language == 1 { vi.into() } else { en.into() }
+            };
+            let tab = |id, name, count| crate::QueueTab { id, name, count, running: false };
+            page.set_tabs(ModelRc::new(VecModel::from(vec![
+                tab(1, two("Main queue", "Hàng đợi chính"), 3),
+                tab(2, two("Movies", "Phim"), 1),
+            ])));
+            page.set_current(1);
+            r.ui.set_queue_waiting(4);
+            page.set_name(two("Main queue", "Hàng đợi chính"));
+            page.set_main(true);
+            page.set_headline(two("Stopped, 3 files waiting", "Đang dừng, 3 tệp chờ"));
+            page.set_next_text(two(
+                "Next: today 23:00, stops at 06:00",
+                "Lần tới: hôm nay 23:00, dừng lúc 06:00",
+            ));
+            page.set_plan_on(true);
+            let queued = ["fedora-43-x86_64-dvd.iso", "blender-5.0.1-windows-x64.msi", "field-recording.flac"];
+            let sizes = ["2.9 GiB", "384.6 MiB", "48.0 MiB"];
+            page.set_files(ModelRc::new(VecModel::from(
+                queued
+                    .iter()
+                    .zip(sizes)
+                    .enumerate()
+                    .map(|(i, (name, size))| crate::QueueFile {
+                        id: i as i32 + 1,
+                        name: (*name).into(),
+                        detail: format!("{} \u{b7} {}", two("Waiting", "Đang chờ"), num(size)).into(),
+                        state: "waiting".into(),
+                        first: i == 0,
+                        last: i + 1 == queued.len(),
+                    })
+                    .collect::<Vec<_>>(),
+            )));
             r.window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 2.0 });
-            for (view, name) in [(0, "main"), (2, "settings")] {
+            for (view, name) in [(0, "main"), (2, "settings"), (4, "queues")] {
                 r.ui.set_view(view);
                 let f = r.frame("landing", 2080, 1280);
                 let bytes: Vec<_> = f.px.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
                 image::save_buffer(
-                    dir.join(format!("udm-{name}-{t}-{l}.png")),
+                    dir.join(format!("{name}-{t}-{l}.png")),
                     &bytes,
                     2080,
                     1280,

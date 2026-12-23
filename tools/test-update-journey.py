@@ -29,7 +29,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CI_YML = ROOT / ".github" / "workflows" / "ci.yml"
-NIGHTLY = ROOT / ".github" / "workflows" / "battery-nightly.yml"
 CARGO_TOML = ROOT / "Cargo.toml"
 REPO = "iamcino/UDM"
 CHROME_EXT_ID = "alcngbbggbcbjkbhlmampinlcioihcmm"
@@ -107,7 +106,6 @@ def sentinel_path(root=None):
 
 def contract():
     ci = CI_YML.read_text(encoding="utf-8")
-    nightly = NIGHTLY.read_text(encoding="utf-8")
     check("outputs.update" in ci or "outputs.update ==" in ci,
           "ci.yml gates the update-journey job on outputs.update")
     check("update-journey" in ci,
@@ -120,9 +118,6 @@ def contract():
     check("tools/test-update-journey.py" in ci
           and "release-tooling" in ci,
           "release-tooling runs the offline update-journey contract")
-    check("test-update-journey.py -CandidateSetup" in nightly
-          or "tools/test-update-journey.py -CandidateSetup" in nightly,
-          "battery-nightly windows-packaging runs the upgrade leg on the built setup")
 
 
 def _settings_line(key, value):

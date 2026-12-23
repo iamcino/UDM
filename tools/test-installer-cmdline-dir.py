@@ -27,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 NSI = ROOT / "packaging" / "windows" / "installer.nsi"
-NIGHTLY = ROOT / ".github" / "workflows" / "battery-nightly.yml"
+CI_YML = ROOT / ".github" / "workflows" / "ci.yml"
 
 failures = []
 
@@ -93,8 +93,8 @@ def contract():
     check("$CmdLineDir != $ExistingDir" in update,
           "the update page is skipped when /D names another folder")
 
-    nightly = NIGHTLY.read_text(encoding="utf-8")
-    check("tools/test-installer-cmdline-dir.py -Setup" in nightly,
+    ci = CI_YML.read_text(encoding="utf-8")
+    check("tools/test-installer-cmdline-dir.py -Setup" in ci,
           "the Windows packaging leg runs the /D behaviour leg on the built setup")
 
 

@@ -4,7 +4,7 @@ UDM should make a long download easy to start, easy to understand and safe
 to leave running. The interface gives the files the space; transport and
 recovery details appear when they help explain what is happening.
 
-This guide describes the implemented desktop design in 0.5.0.
+
 [Architecture](ARCHITECTURE.md) explains its Rust/Slint boundaries;
 [Operations](OPERATIONS.md) is the user guide.
 
@@ -14,8 +14,9 @@ This guide describes the implemented desktop design in 0.5.0.
   account requirement or engagement prompts. The main content is the task list.
 - **Privacy is the default.** No telemetry switch is needed because there
   is no telemetry implementation. Diagnostics remain local.
-- **Stay within the user's account.** No elevation or service is required.
-  Startup and browser registration are disclosed per-user integrations.
+- **Stay within the user's account.** No service is required, and only an
+  all-users install asks for an administrator. Startup and browser
+  registration are disclosed.
 - **Show evidence, not promises.** A protocol badge names the transport in
   use; a segment count is not presented as a physical connection count.
   Unknown information should not look like a measured zero.
@@ -26,7 +27,7 @@ This guide describes the implemented desktop design in 0.5.0.
 ## Visual language
 
 The interface uses Slint with the cino-ui components and theme
-(crates.io pin =0.4.7). Every window runs on the kit native frame:
+(the exact version is in `crates/gui/Cargo.toml`). Every window runs on the kit native frame:
 rounded region corners, native caption/resize/Snap hit-tests, no DWM shadow.
 Its quiet surfaces, source-list navigation and grouped settings draw from
 the Apple HIG style shared by the project's companion apps, adapted to
@@ -100,7 +101,7 @@ labels and narrow columns need truncation or wrapping that preserves actions.
 | Inspect one task | Its detail view. |
 | Open a finished file or its folder | The task's available file/folder actions. |
 | Change appearance or background behaviour | Settings. |
-| Glance at ongoing work | Click the tray icon, or the active-downloads control in the main window. |
+| Glance at ongoing work | Right-click the tray icon, or use the active-downloads control in the main window. |
 
 State labels accompany colour: active work uses the accent, paused/recovery
 uses warning, completed uses success and failed uses danger. Unknown-size
@@ -110,17 +111,16 @@ that the desktop user cannot see.
 
 ## Tray, popup and lifecycle
 
-The tray tooltip reads `UDM - Universal Download Manager`. Either mouse
-button opens the popover beside the icon. It shows a totals line and at
+The tray tooltip reads `UDM - Universal Download Manager`. A left click
+opens the main window; a right click opens or closes the popover beside the icon. It shows a totals line and at
 most five rows for downloads that are queued, probing, downloading,
 verifying or paused (name, speed, time remaining, and pause, resume or
 open-folder when that action is valid), plus an "and N more" line when
 more than five match, then **Open UDM** and **Quit**. When an update is offered, the
 line reads "Update available". Escape, the close control,
 or losing focus hides it. It does not open by itself when a download starts.
-The main window can open the same popover. There is no native tray menu in
-0.5.0, so pause-all and check-for-updates are not tray commands; check for
-updates stays in the window.
+The main window can open the same popover. There is no native tray menu, so
+pause-all is not a tray command.
 
 | Setting | Default | Meaning |
 |---|---|---|

@@ -2,6 +2,18 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.12.1
+
+### Thay đổi
+
+- UDM dùng Cino UI 0.15.4: nút phụ có viền mảnh nên dễ thấy hơn.
+- Bộ cài nhẹ hơn khoảng 10%.
+- Hướng dẫn sử dụng được viết lại thành các trang ngắn, mỗi trang một việc, bằng tiếng Việt và tiếng Anh.
+
+### Sửa lỗi
+
+- Trang Hàng đợi không còn hiện thanh cuộn ngang ở kích thước cửa sổ mặc định.
+
 ## 0.12.0
 
 ### Thay đổi

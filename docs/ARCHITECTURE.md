@@ -3,7 +3,7 @@
 UDM separates download work from presentation. **Usagi**, packaged as
 `usagi` in `crates/core`, owns transfers, task state and persistence. The
 desktop app and CLI are front-ends; the browser host bridges a deliberately
-narrow local handoff protocol. This describes the 0.5.0 implementation.
+narrow local handoff protocol.
 
 Read [Engine](ENGINE.md) for transfer safety, [Design](DESIGN.md) for the
 interface, and [Build](BUILD.md) for toolchains and generated UI code.
@@ -17,7 +17,7 @@ interface, and [Build](BUILD.md) for toolchains and generated UI code.
 | `crates/cli` - package `udm-cli`, binary `UDM-cli` | Standalone downloads, probes, imports, task operations, queue commands, settings, update commands and diagnostics. |
 | `crates/host` - package `udm-host`, binary `UDM-host` | Browser Native Messaging framing, local pipe forwarding and explicit per-user registration commands. |
 | `extension/` | Chrome/Firefox download interception, exclusions, local options and handoff presentation. |
-| `packaging/` | Windows resources, per-user installer, build/regeneration scripts and verification campaigns. |
+| `packaging/` | Windows resources, installer, build scripts and verification campaigns. |
 
 GUI, CLI and host depend on `usagi`; the core does not depend on a front-end.
 The GUI owns an `Arc<Engine>`. The host is a separate process launched by
@@ -82,7 +82,8 @@ appear only in **All**, respect the text filter and expose no engine actions.
 They are not an additional `TaskState` variant.
 
 Appearance tokens bridge UDM's `ui/theme.slint` to the cino-ui theme
-(crates.io pin =0.4.7, W4; every window runs on the kit native frame).
+(the exact version is in `crates/gui/Cargo.toml`; every window runs on the
+kit native frame).
 Dark and Light are explicit choices; Auto resolves Windows' app colour
 preference. Generated Rust is derived at build time from the .slint sources into
 `OUT_DIR`; there is no checked-in generated file to keep in sync. See
@@ -114,8 +115,8 @@ task-id counter is a `u64`; neither is JSON.
 
 Opening an older database keeps its task rows and writes schema marker 5,
 creating the managed-queue tables empty. Managed queues stay off until the
-first queue is created. A schema newer than 5 is refused, so UDM 0.4.0
-cannot open a store this build has upgraded. Keep a backup before upgrading
+first queue is created. A schema newer than 5 is refused, so an older
+build cannot open a store that a newer schema has upgraded. Keep a backup before upgrading
 if you might go back. Schema 5 does not rename the `.v1` tables.
 
 Progress crosses several boundaries: received bytes, buffered writes, flushed
@@ -167,13 +168,16 @@ data root; `UDM_DOWNLOAD_DIR` controls the default download destination.
 The selected download directory holds both partial and completed files.
 A lowercase `udm` store and the older `quget` directory are renamed to
 `UDM` on first start. Both `UDM.portable` and `udm.portable` select portable
-mode. The installed programs live under `%LOCALAPPDATA%\Programs\UDM`.
+mode. The installed programs live under
+`%PROGRAMFILES%\UDM` (all users) or `%LOCALAPPDATA%\Programs\UDM` (one user).
 
 The application runs as the current user. The disclosed Windows registry
 exceptions are the installer's uninstall entry, explicit Native Messaging
 host registration, and the optional `UDM` HKCU Run startup value. Auto theme
-reads the Windows app-mode preference. There are no HKLM writes, services,
-scheduled tasks or elevation requests. Startup registration is synchronized
+reads the Windows app-mode preference. An
+all-users install also writes HKLM: its uninstall entry and, when a browser is
+turned on, the host registration, each after an administrator prompt. There
+are no services or scheduled tasks. Startup registration is synchronized
 from the saved setting when UDM starts, including its current executable path.
 
 The database lock still excludes a second GUI or CLI engine on the same data
@@ -188,12 +192,12 @@ The current HTTP/1.1 and HTTP/2 pools do not expose the needed census, so
 `EngineConnections` is **Unavailable**, not zero or a derived H3 subtotal.
 All instrumentation is local; there is no metric export.
 
-Managed queues are on only after the first `UDM-cli queue create`, which
-also creates Main. The GUI has no queue screen; the Scheduler and Speed
-Limit menu items stay disabled. The transport's byte budget is wired into
-the engine and is inactive until a `speed_policies.v1` row enables a cap.
-Schedule evaluation and queue-level retry policy are library modules with
-no schema-5 table and no caller in the download loop. Torrents are
+Managed queues are on after the first queue is made, on the Queues page or with
+`UDM-cli queue create`, which also creates Main. Schedules live in the
+`schedules.v1` table and are evaluated by `engine::queue_run`. The transport's
+byte budget is inactive until a `speed_policies.v1` row enables a cap. The
+queue-level retry policy is a library module with no caller in the download
+loop. Torrents are
 absent. Streams (HLS, DASH) are resolved by the engine's `media` module and
 saved as one file; see [Engine](ENGINE.md#streams-hls-and-dash). The authenticated updater is built into the app and
 the CLI. N2 dual-stack (IPv4/IPv6 selection) and N3 multi-family transfers

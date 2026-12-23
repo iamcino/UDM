@@ -2,6 +2,18 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.12.1
+
+### Changed
+
+- UDM uses Cino UI 0.15.4: secondary buttons have a thin edge, so they are easier to see.
+- The installer is about 10% smaller.
+- The guide is rewritten in short pages, one for each task, in English and Vietnamese.
+
+### Fixed
+
+- The Queues page no longer shows a sideways scroll bar at the default window size.
+
 ## 0.12.0
 
 ### Changed

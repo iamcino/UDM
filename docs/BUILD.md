@@ -1,9 +1,9 @@
 # Build UDM from source
 
-Build the desktop app, CLI and browser host from the same checkout. This
-guide matches the 0.5.0 packaging scripts. The scripts package the browser
-host (`UDM-host.exe`) beside the app; only the extension itself is still
-loaded manually (no store listing yet). For running the results, see
+Build the desktop app, CLI and browser host from the same checkout. The
+packages contain the browser host (`UDM-host.exe`) beside the app and the
+extension in the `extension` folder; most people install the extension from a
+browser store. For running the results, see
 [Operations](OPERATIONS.md).
 
 ## What you need
@@ -16,7 +16,7 @@ loaded manually (no store listing yet). For running the results, see
 | Engine/CLI development on Linux or macOS | Rust and the platform linker; GUI builds also need the platform's Slint/winit system dependencies |
 
 The workspace uses Rust edition 2021. `rust-toolchain.toml` pins Rust
-**1.99.1** (with rustfmt and clippy). `Cargo.toml` declares **1.92** as the
+**1.99.1** (with rustfmt and clippy). `Cargo.toml` declares **1.95** as the
 minimum `rust-version`. Use the checked-in `Cargo.lock` for reproducible
 dependency selection. Product builds do not require nightly Rust.
 
@@ -31,52 +31,48 @@ cargo build --release --locked -p udm-gui -p udm-cli -p udm-host
 ```
 
 The binaries are `target\release\UDM.exe`, `UDM-cli.exe` and `UDM-host.exe`.
-To use the checked-in generated UI instead of compiling Slint sources:
 
-```powershell
-cargo build --release --locked --no-default-features -p udm-gui -p udm-cli -p udm-host
-```
 
 To build and package the desktop app, CLI and browser host:
 
 ```powershell
-python .\packaging\windows\build.py -NoSlintCompile
+python .\packaging\windows\build.py
 ```
 
-Omit `-NoSlintCompile` for a normal source-compiled UI build. Use
+Use
 `-SkipInstaller` if NSIS is unavailable, or `-Profile debug` for a debug
 package. The script reads the version from the workspace manifest and
 stages these outputs under `dist\`:
 
 - `UDM.exe`, `UDM-cli.exe` and `UDM-host.exe` (signed with `-Sign`);
-- `UDM-0.12.0-setup.exe` unless the installer is skipped;
-- `UDM-0.12.0-portable.zip`, containing the executables, the `extension`
+- `UDM-0.12.1-setup.exe` unless the installer is skipped;
+- `UDM-0.12.1-portable.zip`, containing the executables, the `extension`
   folder, `udm.portable`, privacy documentation and bundled licence notices.
 
 Dist outputs, installer and release asset names are caps, but the portable
-zip's **entry names stay lowercase this release**: `udm.exe`, `udm-cli.exe`,
+zip's **entry names stay lowercase**: `udm.exe`, `udm-cli.exe`,
 `udm-host.exe`, `udm.portable` and
-`extension/udm-extension-firefox-<version>.zip`. The shipped 0.4.0 updater
-pins those exact, case-sensitive member names, so the 0.5.0 zip keeps them;
-the 0.5.0 app renames the executables to caps on first start and accepts
+`extension/udm-extension-firefox-<version>.zip`. The updater
+checks those exact, case-sensitive member names; the app renames the executables to caps on first start and accepts
 both `udm.portable` and `UDM.portable`. The standalone extension zips keep
 their lowercase names (`udm-extension-chrome-<version>.zip`,
 `udm-extension-firefox-<version>.zip`).
 
 `build.py` and `installer.nsi` include `UDM-host.exe` beside the app,
 signed with the same certificate when `-Sign` is used; the cross-build
-script keeps the lowercase `udm-host.exe` name. The extension itself is
-not packaged: load it manually and follow
-[extension setup](../extension/README.md). For browser testing
+script keeps the lowercase `udm-host.exe` name. To load a local copy of the
+extension, follow [extension setup](../extension/README.md). For browser testing
 with a separately built host, keep it beside the app (or in a stable
 user-writable directory) so the app and host resolve the same data
 directory.
 
-The installer is per-user, under `%LOCALAPPDATA%\Programs\UDM`. It creates
-shortcuts and an HKCU uninstall entry. It does not register the browser
+The installer asks who UDM is for: all users (`%PROGRAMFILES%\UDM`, asks for an
+administrator) or the current user (`%LOCALAPPDATA%\Programs\UDM`, also with
+`/PERUSER`). It creates shortcuts and an uninstall entry. It does not register the browser
 host or enable startup. Its uninstaller removes the host registration for
 both browsers (host keys, caller-list entries and the sidecar) but keeps
-application data and downloads; undo optional startup first, as explained
+application data and downloads unless its "Remove all UDM data" box is
+ticked; undo optional startup first, as explained
 in [Operations](OPERATIONS.md#removing-udm).
 
 ## Slint UI generation
@@ -84,14 +80,11 @@ in [Operations](OPERATIONS.md#removing-udm).
 `udm-gui` pins `slint` and `slint-build` to **1.19.1**. `crates/gui/build.rs`
 always compiles `crates/gui/ui/app.slint` with the Fluent style, embedded
 resources and the cino-ui import mapping (`cino_ui::library_paths()` from
-the pinned crates.io package, =0.4.7), and writes the generated
+the pinned crates.io package), and writes the generated
 Rust into the build's `OUT_DIR`; `slint::include_modules!` reads it from
 there. There is no checked-in generated file and no regeneration step:
 editing any .slint source is enough, the next build derives fresh output
-from the sources. (A checked-in `slint_generated.rs` used to redden
-pipelines whenever a .slint edit landed without a manual regen - defect
-class C4 in the house build_reliability ledger; the class is closed by
-construction.) The build needs a couple of GB of RAM for i-slint-compiler.
+from the sources. The build needs a couple of GB of RAM for i-slint-compiler.
 
 ## Cross-build for Windows
 
@@ -139,15 +132,13 @@ tray behaviour or startup registration work.
 
 ## Memory-constrained builds
 
-Compiling the Slint compiler can require a few GiB of RAM. First use the
-generated-code build and `CARGO_BUILD_JOBS=1`. The workspace already disables
+Compiling the Slint compiler can require a few GiB of RAM. First use
+`CARGO_BUILD_JOBS=1`. The workspace already disables
 development debug information and gives the GUI more codegen units.
 
-The release profile uses optimization, thin LTO and one codegen unit. It can
-still exceed a 1 GiB machine's memory even without Slint compilation. Prefer
-a machine with enough RAM for release artifacts. Historical nightly
-Cranelift/jemalloc regeneration recipes are environment workarounds, not
-requirements or a portable replacement for the supported regeneration scripts.
+The release profile uses size optimization, fat LTO and one codegen unit. Compiling the
+GUI crate takes about 11 GiB of RAM, so build with `-j1` on a 16 GiB machine
+and run only one GUI build at a time.
 
 ## Verification
 
@@ -155,7 +146,7 @@ requirements or a portable replacement for the supported regeneration scripts.
 cargo test -p usagi --locked
 cargo test --workspace --locked --no-default-features
 cargo check --workspace --all-targets --locked --no-default-features
-cargo check -p udm-gui --locked --features slint-compile
+
 node extension/tests/handoff.test.js
 ```
 
@@ -168,6 +159,21 @@ tasks as well as compiling them.
 
 `cargo deny check` is an additional dependency-policy check when cargo-deny
 is installed. It is not invoked by the current CI workflow.
+
+## Pictures
+
+The README, the user pages and the product page use the same files,
+`docs/screenshots/{main,settings,dialog,queues,details}-{light,dark}-{vi,en}.png`,
+drawn at 200% from sample data. Draw them again when the interface changes, and
+keep the names:
+
+```sh
+UDM_LANDING_RENDER_DIR="$PWD/docs/screenshots" \
+  cargo test -j1 -p udm-gui --locked --no-default-features --bin UDM -- landing_
+```
+
+`python3 tools/docs-check.py` checks that every link, heading and picture in the
+documentation exists.
 
 ## CI and publication
 
@@ -198,10 +204,10 @@ commits and tags.
   compile check, and on main pushes the author guard
   (`tools/assert_main_authors.py` over the pushed range). On version-bump,
   packaging, updater, or journey-tooling diffs it also runs the automated
-  update journey (`update-journey`: previous published release -> candidate).
-  Windows packaging and the full measurement battery live in
-  `.github/workflows/battery-nightly.yml` for nightly and manual land-gate
-  runs (the nightly packaging leg also runs the same update journey).
+  update journey (`update-journey`: previous published release -> candidate)
+  and the installer `/D` leg on a freshly packaged setup. The full
+  measurement battery lives in `.github/workflows/battery-nightly.yml` for
+  nightly and manual land-gate runs.
 
 Upgrade evidence for an ordinary release is the automated update journey
 (previous published release -> candidate setup): settings and queue/task
@@ -212,19 +218,16 @@ upgrade journey is required only when the diff touches the installer
 (`packaging/windows/installer.nsi`, `packaging/windows/build.py`) or the
 updater module (`crates/core/src/updater.rs`).
 
-A version bump updates these ten files together, and is a separate commit from
+A version bump updates these eight files together, and is a separate commit from
 the release job: `Cargo.toml`, `Cargo.lock`, `CHANGELOG.md`, `CHANGELOG.vi.md`,
-`docs/BUILD.md`, `docs/OPERATIONS.md`, `extension/manifest.json`,
-`extension/manifest.firefox.json`, `packaging/windows/installer.nsi`, and
-`version.json` (`versionName` is the new version and `versionCode` increases
-by 1).
+`docs/BUILD.md`, `docs/OPERATIONS.md`, `packaging/windows/installer.nsi`, and
+`version.json` (`versionName` is the new version and `versionCode` increases by 1). The extension has its own version.
 
 A release is: the tag on main on both hosts, dispatch `release.yml` for it on
 GitHub (approve the `release` Environment), then run the GitLab `release` job on
 the tag pipeline to mirror it.
 
-The workflows describe automation, not release approval. The release job
-packages the browser host (`UDM-host.exe`) but not the extension itself.
+The workflows describe automation, not release approval. 
 The authenticated updater is part of the engine and the desktop app (and
 of `UDM-cli update check` / `update apply`); these build commands compile
 it with the rest of the workspace. They do not publish a release.

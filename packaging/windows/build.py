@@ -41,7 +41,7 @@ def write_zip(source_dir, zip_path):
     if zip_path.exists():
         zip_path.unlink()
     base = source_dir.resolve()
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for file in sorted((p for p in source_dir.rglob("*") if p.is_file()), key=lambda p: str(p)):
             resolved = file.resolve()
             try:
@@ -51,7 +51,7 @@ def write_zip(source_dir, zip_path):
             info = zipfile.ZipInfo(rel, date_time=time.localtime(file.stat().st_mtime)[:6])
             info.compress_type = zipfile.ZIP_DEFLATED
             with open(file, "rb") as f:
-                archive.writestr(info, f.read())
+                archive.writestr(info, f.read(), compresslevel=9)
     assert_zip_layout(zip_path, False)
 
 

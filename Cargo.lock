@@ -854,9 +854,9 @@ dependencies = [
 
 [[package]]
 name = "cino-ui"
-version = "0.15.3"
+version = "0.15.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d15378127c54957ae95b857c3c6dea32c54944f1034417c45da309ed3d12501"
+checksum = "99445b837ba835cd74919f4046c1dabf44680858b787e8420bab18bc28155a41"
 dependencies = [
  "raw-window-handle",
  "slint",
@@ -3390,15 +3390,6 @@ checksum = "5c463f9c428b7fc5ec885dcd39ce4aa61e29111d0e33483f6f98c74e89d8621e"
 dependencies = [
  "lyon_geom",
  "num-traits",
-]
-
-[[package]]
-name = "matchers"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d1525a2a28c7f4fa0fc98bb91ae755d1e2d1505079e05539e35bc876b5d65ae9"
-dependencies = [
- "regex-automata",
 ]
 
 [[package]]
@@ -6214,14 +6205,10 @@ version = "0.3.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cb7f578e5945fb242538965c2d0b04418d38ec25c79d160cd279bf0731c8d319"
 dependencies = [
- "matchers",
  "nu-ansi-term",
- "once_cell",
- "regex-automata",
  "sharded-slab",
  "smallvec",
  "thread_local",
- "tracing",
  "tracing-core",
  "tracing-log",
 ]
@@ -6289,7 +6276,7 @@ dependencies = [
 
 [[package]]
 name = "udm-cli"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "clap",
  "tokio",
@@ -6299,7 +6286,7 @@ dependencies = [
 
 [[package]]
 name = "udm-gui"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "cino-ui",
  "embed-resource",
@@ -6322,7 +6309,7 @@ dependencies = [
 
 [[package]]
 name = "udm-host"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -6428,7 +6415,7 @@ checksum = "daf8dba3b7eb870caf1ddeed7bc9d2a049f3cfdfae7cb521b087cc33ae4c49da"
 
 [[package]]
 name = "usagi"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "blake3",
  "bytes",

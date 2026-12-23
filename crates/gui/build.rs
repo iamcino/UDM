@@ -35,7 +35,13 @@ fn main() {
         // first frame (a silent abort for a windows_subsystem="windows" app).
         // Reserve 8 MB - verified on real Windows 11 hardware.
         match std::env::var("CARGO_CFG_TARGET_ENV").as_deref() {
-            Ok("msvc") => println!("cargo:rustc-link-arg=/STACK:8388608"),
+            Ok("msvc") => {
+                println!("cargo:rustc-link-arg=/STACK:8388608");
+                // rustc asks for one folding pass; the generated UI code
+                // has many identical functions that call each other, and
+                // each pass can make more of them identical.
+                println!("cargo:rustc-link-arg=/OPT:ICF=10");
+            }
             _ => println!("cargo:rustc-link-arg=-Wl,--stack,8388608"),
         }
         embed_windows_resources();

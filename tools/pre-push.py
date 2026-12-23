@@ -306,6 +306,11 @@ def plan_legs(
             category="env",
         ),
         LegSpec(
+            name="docs-check",
+            cmd=[py, "tools/docs-check.py"],
+            category="env",
+        ),
+        LegSpec(
             name="leak-guard",
             cmd=[py, "tools/leak-guard.py"],
             category="env",

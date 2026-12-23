@@ -1,7 +1,7 @@
 # Standards and implementation references
 
 Use this page to connect UDM's behaviour to the standards and libraries
-behind it. This page matches UDM 0.5.0. `Cargo.lock` is the source of
+behind it. `Cargo.lock` is the source of
 truth for exact dependency versions. An upstream specification
 describes a protocol, not a claim that UDM implements every optional part.
 
@@ -72,7 +72,7 @@ versions through `Cargo.lock` and inspect features in the crate manifests.
 
 | Dependency | Manifest line | Role |
 |---|---|---|
-| `slint`, `slint-build` | Exactly 1.18.1 | UI runtime and compiler; generated Rust is version-coupled. |
+| `slint`, `slint-build` | Exactly 1.19.1 | UI runtime and compiler; generated Rust is version-coupled. |
 | `quinn` | 0.11 | QUIC endpoint and connections. |
 | `h3`, `h3-quinn` | 0.0.8 / 0.0.10 | HTTP/3 and the Quinn adapter; these are distinct version lines. |
 | `reqwest` | 0.13 | HTTP/1.1/2, streaming bodies and system proxy support. |
@@ -90,7 +90,7 @@ versions through `Cargo.lock` and inspect features in the crate manifests.
 ## Interface and design sources
 
 [Design](DESIGN.md) explains the implemented product language. The
-cino-ui package (crates.io pin =0.6.0) supplies shared theme/components and the
+cino-ui package supplies shared theme/components and the
 Inter font; UDM's theme adapter and task views remain local. Read the source tokens
 for current colours and fonts rather than treating earlier mockup values
 as an API.
@@ -106,8 +106,8 @@ the packaged app.
 
 | Source | What to inspect |
 |---|---|
-| [Build guide](BUILD.md) | Native MSVC builds, GNU cross-build, Slint regeneration and current package omissions. |
-| [`ci.yml`](../.github/workflows/ci.yml) | Actual job commands and private-repository conditions. |
+| [Build guide](BUILD.md) | Native MSVC builds, GNU cross-build, packaging and release. |
+| [`ci.yml`](../.github/workflows/ci.yml) | Actual job commands. |
 | [`crates/core/tests/`](../crates/core/tests/) | Local network fixtures, integrity/recovery gates, handoff, instrumentation and policy guards. |
 | [`no_telemetry.rs`](../crates/core/tests/no_telemetry.rs) | Dependency/source tripwires; the core's separate empty endpoint constant is not directly asserted by this test. |
 | [`deny.toml`](../deny.toml) | Explicit dependency bans and licence/advisory/source policy. |
@@ -124,7 +124,5 @@ Use [Operations](OPERATIONS.md) for day-to-day work and
 read [Architecture](ARCHITECTURE.md), [Engine](ENGINE.md), [Design](DESIGN.md)
 and [Build](BUILD.md) in the order relevant to your work.
 
-The authenticated updater, N2 dual-stack (IPv4/IPv6 selection) and N3
-multi-family transfers (splitting one download across address families) are
-design-only, not built. They are not implementation references for a shipped
-feature at this baseline. N2/N3 implementation remains measurement-gated.
+N2 dual-stack (IPv4/IPv6 selection) and N3 multi-family transfers (splitting
+one download across address families) are design-only, not built. N2/N3 implementation remains measurement-gated.
