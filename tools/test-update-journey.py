@@ -619,6 +619,37 @@ def stop_udm_processes():
     time.sleep(1)
 
 
+def check_window_icons():
+    """The shown window carries the icons from UDM.exe (kit_frame::exe_icon)."""
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.FindWindowExW.restype = wintypes.HWND
+    user32.FindWindowExW.argtypes = [wintypes.HWND, wintypes.HWND,
+                                     wintypes.LPCWSTR, wintypes.LPCWSTR]
+    user32.SendMessageW.restype = ctypes.c_ssize_t
+    user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT,
+                                    ctypes.c_size_t, ctypes.c_ssize_t]
+    WM_GETICON = 0x7F
+    found = {}
+    deadline = time.time() + 30
+    while time.time() < deadline:
+        hwnd = user32.FindWindowExW(None, None, "UDM.Window", None)
+        while hwnd:
+            if user32.IsWindowVisible(hwnd):
+                found = {name: user32.SendMessageW(hwnd, WM_GETICON, kind, 0)
+                         for name, kind in (("title bar", 0), ("taskbar", 1))}
+                if all(found.values()):
+                    break
+            hwnd = user32.FindWindowExW(None, hwnd, "UDM.Window", None)
+        if found and all(found.values()):
+            break
+        time.sleep(1)
+    check(bool(found), "a UDM window is visible after a normal launch")
+    for name, icon in found.items():
+        check(icon != 0, "UDM window has its {} icon".format(name))
+
+
 def launch_and_stop(app):
     exe = gui_bin(app)
     # --minimized is supported (startup::start_hidden_from_args).
@@ -639,7 +670,11 @@ def launch_and_stop(app):
     check(alive, "UDM.exe still alive after bounded wait (<=30s)")
     # Give it a moment to possibly rewrite the host manifest, then stop.
     time.sleep(3)
+    # A second start shows the window of the running one.
+    second = subprocess.Popen([str(exe)])
+    check_window_icons()
     stop_udm_processes()
+    second.wait(timeout=15)
     try:
         proc.wait(timeout=15)
     except subprocess.TimeoutExpired:

@@ -1,7 +1,7 @@
 # UDM logo
 
-The colour Usagi rabbit (cream body, pink ears, cloud tail, indigo outline #4a569c, lifted
-from the approved icon's navy so it reads on the graphite tile)
+The colour Usagi rabbit (cream body, pink ears, cloud tail, indigo outline #4a569c
+at large sizes)
 keeps its colours everywhere. Only the tile behind it follows the theme:
 in the app it is drawn live by Cino-UI's `AccentLogo` (graphite in Cinder
 dark, light in Cinder light, the glass icon tile in Liquid Glass, the system
@@ -11,20 +11,28 @@ in the accent while downloads run.
 
 | File | Use |
 |---|---|
-| `../icon-source.png` | The approved icon (04/12/2026): rabbit on the lavender glass tile. Source of the rabbit below. |
-| `udm-rabbit.png` | The rabbit alone, 1024 px, transparent background, lifted from `icon-source.png`. |
-| `udm-rabbit-64.png`, `udm-rabbit-256.png` | Pre-filtered sizes for `UdmMark` (`ui/brand.slint`): 64 for marks up to 40 px, 256 above. The software renderer aliases big downscales. |
-| `udm-graphite-1024.png` | The rabbit on `AccentLogo`'s exact Cinder-dark tile (#1b1e24 to #121418, border #2e323a of width/160, radius 0.22 x width). Master of the tray art and the static icons. |
-| `../icons/tray.bin` | Tray art for `cino_ui::tray::TrayArt`: the graphite icon at 16 to 64 px with rim and logo masks. |
+| `../icon-source.png` | The approved icon (04/12/2026) the vectors were traced from. |
+| `udm-mark.svg` | The rabbit with its outline and highlight, for 49 px and up. |
+| `udm-mark-small.svg` | The same rabbit as one bold shape, for 48 px and below. A thin outline is under a pixel wide there and turns into grey steps. |
+| `../icon.ico` | Exe, title bar, taskbar and installer icon, one frame per display scale. |
+| `../icon-256.png` | Notifications and the README. |
+| `../icons/tray.bin` | Tray art for `cino_ui::tray::TrayArt`: 16 to 64 px with rim and logo masks. |
 | `legacy/*.svg` | The older brown-tile Usagi vector set, kept for reference; nothing is rendered from it. |
 
-Regenerate, in this order (Pillow and numpy):
+`UdmMark` (`ui/brand.slint`) draws the two SVGs directly. Windows get their
+title bar and taskbar icon from `icon.ico` at the exact size
+(`kit_frame::exe_icon`); do not set `icon:` on a Slint window, because Windows
+would then shrink one large picture itself.
+
+After changing an SVG (Pillow, numpy and rsvg-convert):
 
 ```
-python3 tools/make_tray_bin.py                    # rabbit, graphite master, tray.bin
-python3 packaging/generate-usagi-icons.py         # icon.ico, icon.png, icon-256.png, extension icons
+python3 tools/make_icons.py                       # icon.ico, icon-256.png, tray.bin
 python3 packaging/windows/make-installer-art.py   # installer BMPs
 ```
+
+`tools/make_icons.py --extension` also writes the extension icons. That makes
+a new extension package, so run it only together with a store submission.
 
 ## Silhouette for a contrast theme
 

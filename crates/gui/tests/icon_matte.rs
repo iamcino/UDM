@@ -55,15 +55,7 @@ fn assert_pixels(relative: &str, image: &image::RgbaImage) {
 
 #[test]
 fn committed_icons_have_no_white_fringe() {
-    for file in [
-        "icon.png",
-        "icon-256.png",
-        "icon-source.png",
-        "logo/udm-rabbit.png",
-        "logo/udm-rabbit-256.png",
-        "logo/udm-rabbit-64.png",
-        "logo/udm-graphite-1024.png",
-    ] {
+    for file in ["icon-256.png", "icon-source.png"] {
         assert_no_white_fringe(file);
     }
 }
@@ -104,5 +96,19 @@ fn browser_logos_and_windows_icon_frames_have_no_white_fringe() {
                 .to_rgba8();
             assert_pixels(&format!("{file} frame {i}"), &frame);
         }
+    }
+}
+
+/// Windows asks for these sizes; one that is missing is scaled from another
+/// frame and looks jagged.
+#[test]
+fn windows_icon_has_a_frame_for_each_display_scale() {
+    let bytes = std::fs::read(assets().join("icon.ico")).unwrap();
+    let count = u16::from_le_bytes([bytes[4], bytes[5]]) as usize;
+    let sizes: Vec<u32> = (0..count).map(|i| u32::from(bytes[6 + i * 16])).collect();
+    // Title bar (16 px) and taskbar button (24 px) at 100, 125, 150, 200
+    // and, for the taskbar, 250%.
+    for size in [16, 20, 24, 32, 30, 36, 48, 60] {
+        assert!(sizes.contains(&size), "no {size} px frame in {sizes:?}");
     }
 }

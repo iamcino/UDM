@@ -211,6 +211,32 @@ where
     let _ = ui;
 }
 
+/// The `ICON` resource id in packaging/windows/udm.rc.
+#[cfg(windows)]
+const ICON_RESOURCE: u16 = 2;
+/// Icon sizes at 100%: the title bar and Alt+Tab, and the taskbar button.
+#[cfg(any(windows, test))]
+const TITLE_ICON_DIP: u32 = 16;
+#[cfg(any(windows, test))]
+const TASKBAR_ICON_DIP: u32 = 24;
+
+#[cfg(any(windows, test))]
+fn icon_px(dip: u32, dpi: u32) -> u32 {
+    (dip * dpi.max(96) + 48) / 96
+}
+
+/// The app icon at the size Windows shows it. A Slint `icon:` image reaches
+/// Windows as one 256 px picture, which it then shrinks roughly: the taskbar
+/// button looked jagged. icon.ico has a frame drawn for each size.
+#[cfg(windows)]
+fn exe_icon(dip: u32) -> Option<slint::winit_030::winit::window::Icon> {
+    use slint::winit_030::winit::{
+        dpi::PhysicalSize, platform::windows::IconExtWindows, window::Icon,
+    };
+    let px = icon_px(dip, crate::tray::taskbar_dpi());
+    Icon::from_resource(ICON_RESOURCE, Some(PhysicalSize::new(px, px))).ok()
+}
+
 /// Select the winit backend with the round corner preference at HWND
 /// creation. Must run before the first Slint component is created.
 ///
@@ -229,6 +255,8 @@ pub fn select_backend() {
                 attrs
                     .with_corner_preference(CornerPreference::Round)
                     .with_class_name(crate::first_frame::WINDOW_CLASS)
+                    .with_window_icon(exe_icon(TITLE_ICON_DIP))
+                    .with_taskbar_icon(exe_icon(TASKBAR_ICON_DIP))
             })
             .select();
     }
@@ -444,5 +472,17 @@ pub fn apply_popup_chrome(window: &slint::Window, family: i32, frosted: bool, da
     #[cfg(not(windows))]
     {
         let _ = (window, family, frosted, dark);
+    }
+}
+
+#[cfg(test)]
+mod icon_tests {
+    use super::{icon_px, TASKBAR_ICON_DIP, TITLE_ICON_DIP};
+
+    #[test]
+    fn window_icons_follow_the_display_scale() {
+        let sizes = |dip| [96, 120, 144, 192].map(|dpi| icon_px(dip, dpi));
+        assert_eq!(sizes(TITLE_ICON_DIP), [16, 20, 24, 32]);
+        assert_eq!(sizes(TASKBAR_ICON_DIP), [24, 30, 36, 48]);
     }
 }

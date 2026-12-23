@@ -187,7 +187,7 @@ pub struct TrayLook {
 
 /// The rabbit on the graphite tile at every tray size, with Cino-UI's rim
 /// and logo masks (`cino_ui::tray::TrayArt`). Written by
-/// tools/make_tray_bin.py.
+/// tools/make_icons.py.
 pub static TRAY_BIN: &[u8] = include_bytes!("../assets/icons/tray.bin");
 
 /// RGBA for `look` at the frame for `target_px`. The rabbit keeps its
@@ -978,6 +978,8 @@ mod imp {
     pub fn set_menu_theme(_dark: bool) {}
 }
 
+#[cfg(windows)]
+pub use imp::taskbar_dpi;
 pub use imp::{set_menu_theme, work_area_at, Tray};
 
 /// Cursor fallback for non-tray surfaces such as the drop target.

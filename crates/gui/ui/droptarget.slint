@@ -19,7 +19,6 @@ import { Palette, TextEdit } from "std-widgets.slint";
 export component DropTargetWindow inherits Window {
     out property <string> title-text: I18n.tr("Drop Target");
     title: root.title-text;
-    icon: @image-url("../assets/icon.png");
     no-frame: true;
     always-on-top: true;
     background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;

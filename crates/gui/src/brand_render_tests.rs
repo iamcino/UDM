@@ -92,9 +92,9 @@ fn brand_row_tile_follows_theme_and_rabbit_keeps_its_colours() {
     save("brand-cinder-light.png", &light);
     save("brand-liquid-glass-dark.png", &glass);
 
-    // Tile: the left edge, half-way down, clear of the 1px border and of
-    // the rabbit's arm (which starts about 5px in).
-    let tile = |p: &[slint::Rgb8Pixel]| at(p, 3, 14);
+    // Tile: near the left edge below the rabbit's arm, clear of the 1px
+    // border.
+    let tile = |p: &[slint::Rgb8Pixel]| at(p, 3, 20);
     assert!(
         luma(tile(&dark)) < 50.0,
         "Cinder dark tile is graphite: {:?}",
@@ -107,8 +107,7 @@ fn brand_row_tile_follows_theme_and_rabbit_keeps_its_colours() {
     );
     assert_ne!(tile(&glass), tile(&dark), "Liquid Glass draws its own tile");
     // Rabbit: the cream body above the tail, the same warm colour on every
-    // tile. The art is drawn at 86% and centred, so (16, 12) in the art
-    // lands at about (16, 13) on the 28px mark.
+    // tile.
     for (name, p) in [("dark", &dark), ("light", &light), ("glass", &glass)] {
         let (r, g, b) = at(p, 16, 13);
         assert!(

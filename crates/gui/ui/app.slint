@@ -167,7 +167,6 @@ import { Palette } from "std-widgets.slint";
 // Root window component wired to the generated Rust state in src/main.rs.
 export component AppWindow inherits Window {
     title: "Universal Download Manager";
-    icon: @image-url("../assets/icon.png");
     // W4: the window is frameless and bound to the kit native frame
     // (cino_ui::windows::bind_frame via state::setup): the kit region
     // rounds the corners, native HT hit-tests own caption/resize/Snap,

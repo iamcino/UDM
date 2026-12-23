@@ -344,6 +344,18 @@
       "fluent": "Color",
       "hue": "orange",
       "sha256": "74b94db37bfe7fc10018cfe84158ff284ff04fc59f9515b8525d78cc0a111889"
+    },
+    {
+      "key": "general",
+      "hue": "blue",
+      "source": "drawn for UDM",
+      "sha256": "cb0863169351149a2fee18fc4444090622fb98b39ac6eaaf09e8c19619cca76e"
+    },
+    {
+      "key": "frosted",
+      "hue": "cyan",
+      "source": "drawn for UDM",
+      "sha256": "436080904c696623c32d26f853b6cd6c0390107e4e0edd7eb77ee22250e2b73d"
     }
   ]
 }
