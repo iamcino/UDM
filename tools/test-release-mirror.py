@@ -388,6 +388,26 @@ def case_cleanup_scratch(mirror):
     assert_true(len(gitlab.package_files("0.7.0")) == 1, "release-tag cleanup deleted package files")
 
 
+def case_gitlab_ci_runner_placement(_mirror):
+    # The tag mirror leg waits up to 120 minutes for the GitHub release; it
+    # must not occupy the self-hosted build PC. It still needs Windows
+    # (WinTrust Authenticode verification), so the placement is GitLab-hosted
+    # Windows, and the self-hosted preflight must stay out of tag pipelines.
+    ci = (Path(__file__).resolve().parent.parent / ".gitlab-ci.yml").read_text(encoding="utf-8")
+    for job in ("mirror-release", "mirror-verify", "mirror-scratch-cleanup"):
+        block = ci.split(f"\n{job}:", 1)[1].split("\n\n#", 1)[0]
+        assert_true("tags: [saas-windows-medium-amd64]" in block,
+                    f"{job} is not placed on the GitLab-hosted Windows runner")
+        assert_true("udm-windows" not in block,
+                    f"{job} still references the self-hosted runner")
+    preflight = ci.split("\npreflight:", 1)[1].split("\n\n#", 1)[0]
+    assert_true("if: $CI_COMMIT_TAG" in preflight and "when: never" in preflight,
+                "preflight still runs on tag pipelines")
+    release = ci.split("\nmirror-release:", 1)[1].split("\n\n#", 1)[0]
+    assert_true("timeout: 150m" in release and "-WaitMinutes 120" in release,
+                "mirror-release timeout does not cover its 120-minute wait")
+
+
 def main():
     mirror = load_mirror()
     cases = [
@@ -402,6 +422,7 @@ def main():
         ("profiles", case_profiles),
         ("compose sums byte-identical", case_compose_sums_byte_identical),
         ("cleanup scratch", case_cleanup_scratch),
+        ("gitlab ci runner placement", case_gitlab_ci_runner_placement),
     ]
     passed = 0
     failures = []

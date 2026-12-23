@@ -6,8 +6,13 @@
 # runner preflight it depends on. The full test/battery legs moved to GitHub Actions
 # (.github/workflows/ci.yml per push, .github/workflows/battery-nightly.yml nightly).
 #
-# Runs on the self-hosted Windows runner tagged "udm-windows" (build PC, shell executor,
-# PowerShell, running as LocalSystem; it also builds Yeager and EasyKey).
+# Mirror-integrity and the non-tag preflight run on the self-hosted Windows runner
+# tagged "udm-windows" (build PC, shell executor, PowerShell, running as LocalSystem;
+# it also builds Yeager and EasyKey). The tag mirror jobs below run on GitLab-hosted
+# Windows ("saas-windows-medium-amd64", PowerShell) instead: waiting up to 120 minutes
+# for the GitHub release must not occupy the build PC, while the mirror tooling still
+# needs Windows for its WinTrust Authenticode verification, so a Linux runner is not
+# a drop-in replacement.
 #
 # Protected CI/CD variables used by the release job (Settings > CI/CD > Variables):
 #   GITLAB_TOKEN           optional; only if the job token may not create releases (masked, protected)
@@ -95,6 +100,12 @@ mirror-integrity:
 # first stage only, and the stage order stops the pipeline when it fails.
 preflight:
   stage: preflight
+  rules:
+    # Tag pipelines run only the hosted mirror jobs, which probe their own
+    # python/cosign below; keep the self-hosted build PC out of releases.
+    - if: $CI_COMMIT_TAG
+      when: never
+    - when: always
   timeout: 10m
   script:
     - |
@@ -123,14 +134,21 @@ preflight:
 # Retry of this job, which verifies, no-ops or repairs. It never builds or signs a binary.
 mirror-release:
   stage: release
+  tags: [saas-windows-medium-amd64]
   rules:
     - if: $CI_COMMIT_TAG
-  timeout: 90m
+  # The tool waits up to 120 minutes for the GitHub release, then downloads,
+  # verifies and publishes; the job timeout must cover the whole leg.
+  timeout: 150m
   script:
     - |
+      # Hosted-runner tool probe (the self-hosted preflight does not run on tags).
+      python --version
+      if ($LASTEXITCODE -ne 0) { throw 'python is not usable on the hosted runner' }
       # cosign verifies the GitHub Sigstore bundle, which mirrors byte-for-byte (DEC D1),
-      # pinned by version and SHA256, cached next to the Rust toolchain.
-      $cosignDir = Join-Path (Split-Path $env:CI_BUILDS_DIR) 'cosign'
+      # pinned by version and SHA256. The hosted runner is ephemeral, so it is
+      # downloaded fresh into TEMP on every run.
+      $cosignDir = Join-Path $env:TEMP 'udm-cosign'
       $cosign = Join-Path $cosignDir 'cosign.exe'
       $cosignSha = '0a5abb35f16b18266d6f3991cb69f8933c4449c1eafb475ae57bde554b273ddf'
       if (-not (Test-Path $cosign) -or (Get-FileHash $cosign -Algorithm SHA256).Hash.ToLower() -ne $cosignSha) {
@@ -154,6 +172,7 @@ mirror-release:
 # automatic mirror job. Never touches GitHub, never publishes.
 mirror-verify:
   stage: release
+  tags: [saas-windows-medium-amd64]
   needs: [mirror-release]
   rules:
     # proof leg: automatic on every tag pipeline after the mirror published
@@ -185,6 +204,7 @@ mirror-verify:
 # run on a release tag.
 mirror-scratch-cleanup:
   stage: release
+  tags: [saas-windows-medium-amd64]
   needs: [mirror-release]
   rules:
     - if: $CI_COMMIT_TAG =~ /^v0\.0\.0-scratch-\d{8}(-[0-9a-z]+)?$/
