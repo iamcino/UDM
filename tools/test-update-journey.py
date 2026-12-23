@@ -653,6 +653,37 @@ def stop_udm_processes():
     time.sleep(1)
 
 
+def check_window_icons():
+    """The shown window carries the icons from UDM.exe (kit_frame::exe_icon)."""
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.FindWindowExW.restype = wintypes.HWND
+    user32.FindWindowExW.argtypes = [wintypes.HWND, wintypes.HWND,
+                                     wintypes.LPCWSTR, wintypes.LPCWSTR]
+    user32.SendMessageW.restype = ctypes.c_ssize_t
+    user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT,
+                                    ctypes.c_size_t, ctypes.c_ssize_t]
+    WM_GETICON = 0x7F
+    found = {}
+    deadline = time.time() + 30
+    while time.time() < deadline:
+        hwnd = user32.FindWindowExW(None, None, "UDM.Window", None)
+        while hwnd:
+            if user32.IsWindowVisible(hwnd):
+                found = {name: user32.SendMessageW(hwnd, WM_GETICON, kind, 0)
+                         for name, kind in (("title bar", 0), ("taskbar", 1))}
+                if all(found.values()):
+                    break
+            hwnd = user32.FindWindowExW(None, hwnd, "UDM.Window", None)
+        if found and all(found.values()):
+            break
+        time.sleep(1)
+    check(bool(found), "a UDM window is visible after a normal launch")
+    for name, icon in found.items():
+        check(icon != 0, "UDM window has its {} icon".format(name))
+
+
 def launch_and_stop(app):
     exe = gui_bin(app)
     # --minimized is supported (startup::start_hidden_from_args).
@@ -687,6 +718,15 @@ def launch_and_stop(app):
         timeout=30,
     )
     check("UDM.exe" not in (probe.stdout or ""), "UDM.exe process gone after stop")
+    # --minimized opens no window, so start once more the normal way.
+    shown = subprocess.Popen([str(exe)])
+    check_window_icons()
+    check(shown.poll() is None, "UDM.exe stayed alive with its window open")
+    stop_udm_processes()
+    try:
+        shown.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        shown.kill()
 
 
 def cleanup_leg(app, scratch, snap_dirs):

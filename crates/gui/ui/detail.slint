@@ -136,7 +136,6 @@ component CardRow inherits Rectangle {
 
 export component DetailWindow inherits Window {
     title: root.filename-text == "" ? I18n.tr("Waiting for recovery") : root.filename-text;
-    icon: @image-url("../assets/icon.png");
     no-frame: true;
     background: transparent;
     default-font-family: Theme.font;

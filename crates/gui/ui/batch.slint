@@ -140,7 +140,6 @@ export component BatchWindow inherits Window {
     out property <string> start-label-text: root.total <= 0 ? I18n.tr("Start Download")
         : I18n.tr("Start downloading") + " " + root.total + " " + I18n.tr("files");
     title: root.title-text;
-    icon: @image-url("../assets/icon.png");
     no-frame: true;
     background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
     default-font-family: Theme.font;

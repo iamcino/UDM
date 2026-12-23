@@ -49,7 +49,6 @@ component OptionRow inherits Rectangle {
 
 export component QuickAddWindow inherits Window {
     title: I18n.tr("Add Download");
-    icon: @image-url("../assets/icon.png");
     no-frame: true;
     // Restore-repaint pulse, same trick as the detail windows.
     background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;

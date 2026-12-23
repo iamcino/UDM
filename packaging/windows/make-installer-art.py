@@ -13,21 +13,22 @@ The installer is DPI aware (ManifestDPIAware), so Windows no longer stretches
 the whole window as a 96-DPI bitmap; setup reads the display DPI and loads the
 smallest variant at least as large as the image control.
 
-Inputs: crates/gui/assets/logo/udm-graphite-1024.png (1024 px master of the app
-icon, from tools/make_tray_bin.py) and
+Inputs: the app icon, rendered per size by tools/make_icons.py, and
 Inter SemiBold (the app font) from the pinned cino-ui crate (pass --font to
-point elsewhere). Needs Pillow.
+point elsewhere). Needs Pillow, numpy and rsvg-convert.
 Run:  python3 packaging/windows/make-installer-art.py [--font path.ttf]
 """
 import argparse
 import glob
 import os
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
-ICON = ROOT / "crates" / "gui" / "assets" / "logo" / "udm-graphite-1024.png"
+sys.path.insert(0, str(ROOT / "tools"))
+from make_icons import render  # noqa: E402
 OUT = Path(__file__).resolve().parent / "art"
 
 # Scales (percent) with their own files; 100 is welcome.bmp / header.bmp.
@@ -49,17 +50,6 @@ def find_font():
     return hits[-1] if hits else None
 
 
-_MASTER = None
-
-
-def logo(size):
-    global _MASTER
-    if _MASTER is None:
-        _MASTER = Image.open(ICON).convert("RGBA")
-    # Straight from the 1024 px master in one LANCZOS step per size.
-    return _MASTER.resize((size, size), Image.LANCZOS)
-
-
 def px(value, scale):
     return round(value * scale / 100)
 
@@ -79,7 +69,7 @@ def welcome(font_path, scale):
         c = tuple(round(a + (b - a) * t) for a, b in zip(TOP, BOTTOM))
         draw.line([(0, y), (w - 1, y)], fill=c)
     size = px(88, scale)
-    mark = logo(size)
+    mark = render(size)
     img.paste(mark, ((w - size) // 2, px(70, scale)), mark)
     for text, pt, y, color in (
         ("UDM", 26, 172, LABEL),
@@ -95,7 +85,7 @@ def header(scale):
     w, h = px(150, scale), px(57, scale)
     img = Image.new("RGB", (w, h), (255, 255, 255))
     size = px(40, scale)
-    mark = logo(size)
+    mark = render(size)
     img.paste(mark, (w - size - px(10, scale), (h - size) // 2), mark)
     return img
 

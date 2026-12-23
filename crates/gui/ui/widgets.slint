@@ -158,29 +158,14 @@ export component ActionButton inherits Rectangle {
         if root.has-icon: VerticalLayout {
             width: root.icon-size;
             alignment: center;
-            // The glyph assets/parts carry their own colours, which vanish on
-            // the accent fill; a primary button draws the glyph in its label
-            // colour instead (crisp vector Path when parts exist, colorized
-            // image otherwise).
-            if root.primary && root.is-enabled && root.icon.parts.length > 0: Rectangle {
-                width: root.icon-size; height: root.icon-size;
-                for part in root.icon.parts: Path {
-                    width: 100%; height: 100%;
-                    viewbox-width: 24; viewbox-height: 24;
-                    fill: part.fill != "" ? UdmState.accent-fg : transparent;
-                    stroke: part.stroke != "" ? UdmState.accent-fg : transparent;
-                    stroke-width: 1.5px;
-                    stroke-line-cap: round;
-                    stroke-line-join: round;
-                    commands: part.fill != "" ? part.fill : part.stroke;
-                }
-            }
-            if root.primary && root.is-enabled && root.icon.parts.length == 0 && root.icon.uses-asset: Image {
+            // The glyphs carry their own colours, which vanish on the accent
+            // fill; a primary button draws them in its label colour instead.
+            if root.primary && root.is-enabled: Image {
                 width: root.icon-size; height: root.icon-size;
                 source: root.icon.asset; image-fit: contain;
                 colorize: UdmState.accent-fg;
             }
-            if !(root.primary && root.is-enabled && (root.icon.parts.length > 0 || root.icon.uses-asset)): Icon {
+            if !(root.primary && root.is-enabled): Icon {
                 width: root.icon-size; height: root.icon-size; icon: root.icon; color: root.label-ink;
             }
         }
