@@ -139,32 +139,115 @@ fn build_quickadd(language: i32, theme: i32) -> QuickAddWindow {
     ui
 }
 
-/// The details window in every theme, not a check: env UDM_THEME_RENDER_DIR.
+/// Every window but the main one, in every theme at 200%, not a check: env
+/// UDM_THEME_RENDER_DIR.
 #[test]
-fn detail_themes_render_dump() {
+fn window_themes_render_dump() {
     let Some(dir) = std::env::var_os("UDM_THEME_RENDER_DIR").map(std::path::PathBuf::from) else {
         return;
     };
-    std::fs::create_dir_all(&dir).unwrap();
     install();
     for family in 0..usagi::config::THEME_NAMES.len() as i32 {
         for theme in [0, 1] {
+            let mode = if theme == 1 { "sang" } else { "toi" };
+            macro_rules! shoot {
+                ($ui:ident, $name:literal, $wear:ident, $width:expr, $height:expr) => {{
+                    $ui.set_theme_family(family);
+                    $ui.$wear();
+                    crate::glyphs::dress(&$ui.global(), &$ui.global(), &$ui.global(), &$ui.global());
+                    let window = crate::state::test_platform::latest_window();
+                    window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 2.0 });
+                    let (width, height) = (2 * $width as u32, 2 * $height as u32);
+                    let pixels = render_frame(&window, width, height);
+                    save(&dir, &format!("{family}-{mode}-{}.png", $name), &pixels, width, height);
+                    window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 1.0 });
+                    $ui.hide().unwrap();
+                }};
+            }
+            let iso = "ubuntu-26.04-desktop-amd64.iso";
+            let url = "https://releases.ubuntu.com/26.04/ubuntu-26.04-desktop-amd64.iso";
+
             let ui = build_detail(1, theme);
-            ui.set_theme_family(family);
-            ui.invoke_apply_appearance();
-            crate::glyphs::dress(&ui.global(), &ui.global(), &ui.global(), &ui.global());
             crate::land::wire_pictures(&ui.global());
             ui.set_status_text("Đang tải".into());
             let parts = [(250, 250), (250, 210), (250, 120), (250, 180), (250, 20), (250, 90), (250, 0), (250, 140)];
             ui.set_parts(crate::land::parts_text(&parts).as_str().into());
-            let window = crate::state::test_platform::latest_window();
-            let height = ui.get_fit_height().round() as u32;
-            let px = render_frame(&window, 560, height);
-            let bytes: Vec<u8> = px.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
-            let name = format!("{family}-{}-chi-tiet.png", if theme == 1 { "sang" } else { "toi" });
-            image::save_buffer(dir.join(name), &bytes, 560, height, image::ColorType::Rgb8).unwrap();
+            shoot!(ui, "chi-tiet", invoke_apply_appearance, 560, ui.get_fit_height().round());
+
+            let ui = build_quickadd(1, theme);
+            ui.set_url_text(url.into());
+            ui.set_filename_text(iso.into());
+            ui.set_category_labels(labels(&["Tự động (theo loại)", "Đĩa ảnh"]));
+            ui.set_category_ids(labels(&["", "disk-images"]));
+            ui.set_category_index(1);
+            ui.set_host_text("releases.ubuntu.com".into());
+            ui.set_file_kind("disk-images".into());
+            ui.set_preview_resolved(true);
+            ui.set_preview_size_text("6,20 GiB".into());
+            ui.set_preview_resumable(true);
+            shoot!(ui, "them", invoke_apply_appearance, 560, 584);
+
+            let ui = build_integration(1, theme, false, false);
+            ui.set_url_text(url.into());
+            ui.set_filename_text(iso.into());
+            ui.set_countdown_text("Còn 0:47".into());
+            ui.set_size_text("6,20 GiB".into());
+            ui.set_category_labels(labels(&["Đĩa ảnh"]));
+            shoot!(ui, "trinh-duyet", invoke_apply_appearance, 560, 504);
+
+            let ui = crate::DropTargetWindow::new().unwrap();
+            vietnamese(&ui.global());
+            ui.set_language_index(1);
+            ui.set_theme_index(theme);
+            ui.show().unwrap();
+            shoot!(ui, "tha", invoke_apply_appearance, 560, 400);
+
+            let ui = crate::BatchWindow::new().unwrap();
+            vietnamese(&ui.global());
+            ui.set_language_index(1);
+            ui.set_theme_index(theme);
+            ui.set_pattern_text("https://example.com/anh-*.jpg".into());
+            ui.set_from_text("1".into());
+            ui.set_to_text("50".into());
+            ui.set_total(50);
+            ui.set_can_submit(true);
+            ui.show().unwrap();
+            shoot!(ui, "hang-loat", invoke_apply_appearance, 680, 660);
+
+            let ui = crate::PopupWindow::new().unwrap();
+            vietnamese(&ui.global());
+            ui.global::<crate::I18n>().set_language(1);
+            crate::land::wire_pictures(&ui.global());
+            ui.set_theme_dark(theme == 0);
+            let row = |id: f32, name: &str, glyph: &str, percent: f32| crate::TaskRow {
+                id,
+                name: name.into(),
+                state: "downloading".into(),
+                state_label: "Đang tải".into(),
+                percent,
+                speed_text: "6,2 MiB/s".into(),
+                eta_text: "còn 2:11".into(),
+                glyph: glyph.into(),
+                can_pause: true,
+                ..Default::default()
+            };
+            ui.set_rows(slint::ModelRc::new(slint::VecModel::from(vec![
+                row(1.0, iso, "ISO", 0.62),
+                row(2.0, "field-recording.flac", "AUD", 0.31),
+                row(3.0, "handbook-2027.pdf", "PDF", 0.8),
+            ])));
+            ui.set_total_text("3 đang tải · 18,6 MiB/s".into());
+            ui.set_can_pause_all(true);
+            ui.set_available_width(460.0);
+            ui.set_available_height(800.0);
+            ui.show().unwrap();
+            shoot!(ui, "khay", invoke_apply_theme, 460, 320);
         }
     }
+}
+
+fn vietnamese(i18n: &crate::I18n<'_>) {
+    i18n.on_translate(|key, _| crate::i18n::vi(key.as_str()).into());
 }
 
 fn build_detail(language: i32, theme: i32) -> DetailWindow {

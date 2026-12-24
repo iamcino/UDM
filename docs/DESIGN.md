@@ -80,7 +80,7 @@ from its own start.
 
 ### Themes made of a material
 
-Porcelain, Crystal, Paper, Ink and Knitted take their ground and keys from
+Porcelain, Glass, Paper, Ink and Christmas take their ground and keys from
 the kit's `Material`; `src/land_paint.rs` draws the landscape and the progress
 bars, `src/glyphs.rs` the icons. A material shows in how it is made and how
 it answers, not in its colour alone:
@@ -88,10 +88,10 @@ it answers, not in its colour alone:
 | Theme | Landscape | Under the pointer or a press |
 |---|---|---|
 | Porcelain | Cobalt waves under the glaze | A ring runs through the glaze |
-| Crystal | Clear sheets, colour only at the cut edge | Lights up from the touch |
+| Glass | Clear sheets, colour only at the cut edge | Lights up from the touch |
 | Paper | Folded facets that cast shadows | The fold lifts, then settles |
 | Ink | Brushed ridges with a wash below | Ink spreads and dries |
-| Knitted | Rows of stitches, a pattern in the first file | The wool gives and springs back |
+| Christmas | Rows of stitches, a pattern in the first file | The wool gives and springs back |
 
 The picture is computed once a second, and at up to 30 frames a second only
 while something moves. Reduced motion shows the last state at once, and

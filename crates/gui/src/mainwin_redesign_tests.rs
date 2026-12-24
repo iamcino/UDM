@@ -1570,7 +1570,7 @@ fn landing_pictures() {
             }
             r.window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 1.0 });
             r.ui.set_view(0);
-            for family in 2..usagi::config::THEME_NAMES.len() as i32 {
+            for family in 1..usagi::config::THEME_NAMES.len() as i32 {
                 r.ui.set_theme_family(family);
                 r.ui.invoke_apply_native_theme();
                 crate::glyphs::dress(&r.ui.global(), &r.ui.global(), &r.ui.global(), &r.ui.global());

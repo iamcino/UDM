@@ -2,7 +2,8 @@
 
 `set.tsv` holds UDM's own icons, one per row on a 20 unit grid: the name, the
 main line, the piece that completes it as a line, the piece as a shape, and a
-tone (`red`, `amber`, `green`; empty follows the accent). `src/glyphs.rs` draws
+tone (`red`, `amber`, `green`, or the dye of a kind of file; empty follows the
+accent). `src/glyphs.rs` draws
 them for the theme. The files in `svg/` are the default look, written from the
 same table:
 

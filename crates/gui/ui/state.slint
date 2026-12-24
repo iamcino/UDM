@@ -9,24 +9,22 @@ export global UdmState {
     in-out property <int> mode: 0;
     in-out property <int> accent-index: 0;
     // The theme, in the order of THEME_NAMES in crates/core/src/config.rs:
-    // the kit's two families, its four materials, and the one of the season.
+    // the plain one, the kit's four materials, and the one of the season.
     in-out property <int> theme-family: 0;
     // Surfaces are drawn as a material.
-    out property <bool> material: root.theme-family >= 2 && !Theme.high-contrast;
+    out property <bool> material: root.theme-family >= 1 && !Theme.high-contrast;
     private property <[color]> material-light: [#1650b8, #0a58d8, #b23a22, #15161a, #b3221a];
     private property <[color]> material-night: [#2f62c4, #55adff, #f09a55, #eeeff2, #b8281f];
     // The accent of the person, also while a material is worn.
     out property <color> tile-accent: #1a73e8;
     // The one place where a window gets its theme. A material brings its own
     // colour; the accent of the person waits for the other themes.
-    public function wear(family: int, frosted: bool, dark: bool, accent: color) {
+    public function wear(family: int, dark: bool, accent: color) {
         root.theme-family = family;
         root.tile-accent = accent;
-        Material.kind = clamp(family - 2, 0, 4);
+        Material.kind = clamp(family - 1, 0, 4);
         Theme.dark = dark;
-        Theme.family = family == 1 ? 1 : 0;
-        Theme.frosted = frosted;
-        Theme.accent = family < 2 ? accent
+        Theme.accent = family == 0 ? accent
             : dark ? root.material-night[Material.kind] : root.material-light[Material.kind];
     }
     // A list, a card or a field that lies on the window.
@@ -36,6 +34,10 @@ export global UdmState {
         : Material.kind == 2 ? (Theme.dark ? #35281b : #fffaf0)
         : Material.kind == 3 ? transparent
         : (Theme.dark ? #17332c : #fffdf8);
+    // What is under the pointer, or a quiet key.
+    out property <color> well: root.material ? Theme.label.with-alpha(Theme.dark ? 0.12 : 0.07) : Theme.group-alt;
+    // What can be written in.
+    out property <color> field: root.material ? root.card : Theme.group-alt;
     // A menu or a bar that floats above everything.
     out property <color> pop: root.material
             ? (Material.kind == 0 ? (Theme.dark ? #232b3a : #ffffff)
@@ -43,8 +45,7 @@ export global UdmState {
             : Material.kind == 2 ? (Theme.dark ? #3d2f20 : #fffaf0)
             : Material.kind == 3 ? (Theme.dark ? #26262a : #fbf9f4)
             : (Theme.dark ? #1c3d34 : #fffdf8))
-        : Theme.glass ? (Theme.dark ? #24272ef2 : #fbfbfdf5) : Theme.group;
-    in-out property <bool> frosted: false;
+        : Theme.group;
     // Windows Text size (Theme.text-scale). Hardcoded px fonts multiply by
     // this; one-line controls add Theme.line-grow so glyphs are not clipped.
     out property <float> text-scale: clamp(Theme.text-scale, 1.0, 2.25);
@@ -61,23 +62,22 @@ export global UdmState {
     // over this by WindowGround.
     out property <color> ground: root.material && root.see-through ? transparent : Theme.window-bg;
     out property <color> body: root.material ? transparent : Theme.window-bg;
-    // Light Liquid Glass at a low opacity (Clear, Crystal) lets the desktop
+    // Light glass lets the desktop
     // through, so over a dark wallpaper a "light" surface reads mid-grey
     // and every coloured light-mode ink below falls near 2:1 (owner report
     // 2026-12-20: speed, percent, Cancel). There only black text holds up,
     // so the coloured inks fall back to Theme.label; bars, dots and icons
     // keep the colour.
-    out property <bool> thin-glass: !Theme.high-contrast && Theme.glass && !Theme.dark
-        && Theme.glass-opacity < 0.3;
+    out property <bool> thin-glass: root.material && root.see-through && !Theme.dark;
     out property <color> accent-hi: Theme.high-contrast ? Theme.accent-text
         : root.thin-glass ? Theme.label
         : Theme.dark ? Theme.accent.mix(#ffffff, 0.45) : Theme.accent;
     // Download speed is the number people watch, so it gets its own lime
     // green (owner's pick, 2026-12-16), the same for every saved accent.
     // Dark: lime-400, 9.2:1 on cards. Light: lime-700, since bright lime
-    // on white is under 2:1; 5.0:1 on white, semibold.
-    out property <color> speed: Theme.high-contrast ? Theme.label
-        : root.thin-glass ? Theme.label
+    // on white is under 2:1; 5.0:1 on white, semibold. A material keeps to
+    // its own colours.
+    out property <color> speed: Theme.high-contrast || root.material ? Theme.label
         : Theme.dark ? #a3e635 : #4d7c0f;
     out property <color> accent-soft: Theme.high-contrast ? transparent
         : Theme.accent.with-alpha(Theme.dark ? 0.18 : 0.12);

@@ -410,7 +410,6 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
     let theme = g.ui.upgrade().map(|ui| ui.get_theme_index()).unwrap_or(0);
     let accent = g.ui.upgrade().map(|ui| ui.get_accent_index()).unwrap_or(0);
     let family = g.ui.upgrade().map(|ui| ui.get_theme_family()).unwrap_or(0);
-    let frosted = g.ui.upgrade().map(|ui| ui.get_theme_frosted()).unwrap_or(false);
     let vietnamese = lang == 1;
     let rules = g.engine.settings().category_rules();
     let jobs: Vec<PaintJob> = {
@@ -443,8 +442,7 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
                 let differs = live.window.get_language_index() != lang
                     || live.window.get_theme_index() != theme
                     || live.window.get_accent_index() != accent
-                    || live.window.get_theme_family() != family
-                    || live.window.get_theme_frosted() != frosted;
+                    || live.window.get_theme_family() != family;
                 Some(PaintJob {
                     task_id: live.task_id,
                     window: Rc::clone(&live.window),
@@ -454,7 +452,6 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
                     theme,
                     accent,
                     family,
-                    frosted,
                 })
             })
             .collect()
@@ -466,12 +463,10 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
             job.window.set_theme_index(job.theme);
             job.window.set_accent_index(job.accent);
             job.window.set_theme_family(job.family);
-            job.window.set_theme_frosted(job.frosted);
             job.window.invoke_apply_appearance();
             crate::kit_frame::apply_window_backdrop(
                 job.window.window(),
                 job.family,
-                job.frosted,
                 job.theme == 0,
             );
         }
@@ -525,5 +520,4 @@ struct PaintJob {
     theme: i32,
     accent: i32,
     family: i32,
-    frosted: bool,
 }

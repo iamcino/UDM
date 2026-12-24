@@ -49,14 +49,14 @@ Mỗi tệp đang tải là một dải trong phong cảnh, dày theo tốc đ�
 <table>
 <tr>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-porcelain-dark-vi.png"><img src="docs/screenshots/theme-porcelain-light-vi.png" alt="Sứ"></picture><br><b>Sứ</b></td>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-crystal-dark-vi.png"><img src="docs/screenshots/theme-crystal-light-vi.png" alt="Pha lê"></picture><br><b>Pha lê</b></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-glass-dark-vi.png"><img src="docs/screenshots/theme-glass-light-vi.png" alt="Kính"></picture><br><b>Kính</b></td>
 </tr>
 <tr>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-paper-dark-vi.png"><img src="docs/screenshots/theme-paper-light-vi.png" alt="Giấy"></picture><br><b>Giấy</b></td>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-ink-dark-vi.png"><img src="docs/screenshots/theme-ink-light-vi.png" alt="Mực"></picture><br><b>Mực</b></td>
 </tr>
 <tr>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-knitted-dark-vi.png"><img src="docs/screenshots/theme-knitted-light-vi.png" alt="Len đan"></picture><br><b>Len đan</b></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-christmas-dark-vi.png"><img src="docs/screenshots/theme-christmas-light-vi.png" alt="Noel"></picture><br><b>Noel</b></td>
 </tr>
 </table>
 

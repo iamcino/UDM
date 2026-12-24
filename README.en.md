@@ -49,14 +49,14 @@ Every running file is a band in the landscape, as thick as the file is fast. The
 <table>
 <tr>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-porcelain-dark-en.png"><img src="docs/screenshots/theme-porcelain-light-en.png" alt="Porcelain"></picture><br><b>Porcelain</b></td>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-crystal-dark-en.png"><img src="docs/screenshots/theme-crystal-light-en.png" alt="Crystal"></picture><br><b>Crystal</b></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-glass-dark-en.png"><img src="docs/screenshots/theme-glass-light-en.png" alt="Glass"></picture><br><b>Glass</b></td>
 </tr>
 <tr>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-paper-dark-en.png"><img src="docs/screenshots/theme-paper-light-en.png" alt="Paper"></picture><br><b>Paper</b></td>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-ink-dark-en.png"><img src="docs/screenshots/theme-ink-light-en.png" alt="Ink"></picture><br><b>Ink</b></td>
 </tr>
 <tr>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-knitted-dark-en.png"><img src="docs/screenshots/theme-knitted-light-en.png" alt="Knitted"></picture><br><b>Knitted</b></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-christmas-dark-en.png"><img src="docs/screenshots/theme-christmas-light-en.png" alt="Christmas"></picture><br><b>Christmas</b></td>
 </tr>
 </table>
 

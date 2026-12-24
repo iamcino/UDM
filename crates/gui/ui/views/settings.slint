@@ -287,7 +287,7 @@ export component SetRow inherits Rectangle {
         if root.has-glyph: VerticalLayout {
             alignment: center;
             Icon {
-                property <length> side: Theme.glass && Theme.glass-icon-style > 0 ? 24px : 20px;
+                property <length> side: 20px;
                 icon: root.glyph;
                 width: self.side;
                 height: self.side;
@@ -383,9 +383,9 @@ component ThemeTile inherits Rectangle {
 component ThemeTiles inherits Rectangle {
     in property <int> current;
     callback picked(int);
-    property <[string]> names: ["Cinder", "Liquid Glass", I18n.tr("Porcelain"), I18n.tr("Crystal"), I18n.tr("Paper"), I18n.tr("Ink"), I18n.tr("Knitted")];
+    property <[string]> names: [I18n.tr("Cinder"), I18n.tr("Porcelain"), I18n.tr("Glass"), I18n.tr("Paper"), I18n.tr("Ink"), I18n.tr("Christmas")];
     property <length> gap: 10px;
-    property <int> across: 4;
+    property <int> across: 3;
     property <length> tile-w: (root.width - 32px - (root.across - 1) * root.gap) / root.across;
     property <length> tile-h: 58px + 26px * UdmState.text-scale;
     property <int> refocus: -1;
@@ -450,10 +450,8 @@ component ModeSegmented {
     SmoothRect {
         width: parent.width;
         height: parent.height;
-        radius: Theme.glass ? parent.height / 2 : Theme.r-control;
+        radius: Theme.r-control;
         fill: Theme.glass-track-bg;
-        rim-stops: Theme.glass-control-rim-stops;
-        rim-width: Theme.glass ? 1px : 0px;
     }
     if root.items.length > 0: Rectangle {
         property <length> seg-w: (parent.width - 4px) / root.items.length;
@@ -465,14 +463,12 @@ component ModeSegmented {
         SmoothRect {
             width: parent.width;
             height: parent.height;
-            radius: Theme.glass ? parent.height / 2 : Theme.r-control - 2px;
+            radius: Theme.r-control - 2px;
             fill: Theme.segment-sel;
             stroke: Theme.sel-outline;
             stroke-width: Theme.high-contrast ? 2px : 0px;
-            rim-stops: Theme.glass-pill-border-stops;
-            rim-width: Theme.glass ? 1px : 0px;
-            shadow-blur: Theme.glass ? 6px : 2px;
-            shadow-offset-y: Theme.glass ? 2px : 1px;
+            shadow-blur: 2px;
+            shadow-offset-y: 1px;
             shadow-color: Theme.segment-shadow;
         }
     }
@@ -497,7 +493,7 @@ component ModeSegmented {
             SmoothRect {
                 width: parent.width;
                 height: parent.height;
-                radius: Theme.glass ? parent.height / 2 : Theme.r-control - 2px;
+                radius: Theme.r-control - 2px;
                 fill: i != root.current && ta.has-hover ? Theme.sidebar-hover : transparent;
             }
             Icon {
@@ -590,7 +586,6 @@ export component SettingsView inherits Rectangle {
     in property <bool> startup-location-warn;
     in-out property <int> accent-index;
     in-out property <int> theme-family;
-    in-out property <bool> theme-frosted;
     in-out property <int> language-index;
     callback appearance-changed;
     // Updater surface: flag-file bound. Checks resolve on by default and run
@@ -796,59 +791,8 @@ export component SettingsView inherits Rectangle {
                                     }
                                 }
                             }
-                            if Theme.glass: SetRow {
-                                glyph: Glyphs.frosted;
-                                title: I18n.tr("Frosted");
-                                note: I18n.tr("Frosted glass surfaces.");
-                                Switch { checked <=> root.theme-frosted; toggled => { root.appearance-changed(); } }
-                            }
-                            if Theme.glass: SetRow {
-                                has-glyph: false;
-                                indent: true;
-                                title: Lang.t("Kiểu kính", "Glass style");
-                                Segmented {
-                                    options: Theme.glass-styles;
-                                    current: Theme.glass-style;
-                                    selected(i) => {
-                                        Theme.glass-style = i;
-                                        Theme.glass-opacity = i == 0 ? 0.45 : (i == 1 ? 0.20 : 0.05);
-                                    }
-                                }
-                            }
-                            if Theme.glass: SetRow {
-                                has-glyph: false;
-                                indent: true;
-                                title: Lang.t("Kiểu biểu tượng", "Icon style");
-                                Segmented {
-                                    options: Theme.glass-icon-styles;
-                                    current: Theme.glass-icon-style;
-                                    selected(i) => { Theme.glass-icon-style = i; }
-                                }
-                            }
-                            if Theme.glass: SetRow {
-                                has-glyph: false;
-                                indent: true;
-                                title: Lang.t("Độ đục kính", "Glass opacity");
-                                HorizontalLayout {
-                                    spacing: 10px;
-                                    alignment: center;
-                                    Text {
-                                        text: Math.round(Theme.glass-opacity * 100) + "%";
-                                        font-size: Theme.fs-sub;
-                                        color: Theme.label2;
-                                        width: 36px;
-                                        horizontal-alignment: right;
-                                        vertical-alignment: center;
-                                    }
-                                    Slider {
-                                        value <=> Theme.glass-opacity;
-                                        minimum: 0.0;
-                                        maximum: 1.0;
-                                    }
-                                }
-                            }
                             // A material brings its own colour.
-                            if root.theme-family < 2: SetRow {
+                            if root.theme-family == 0: SetRow {
                                 glyph: Glyphs.edit;
                                 title: I18n.tr("Accent color");
                                 note: I18n.tr("Used for main buttons, progress bars and the selection.");

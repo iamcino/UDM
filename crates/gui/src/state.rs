@@ -874,7 +874,6 @@ pub fn setup(
         ui,
         crate::kit_frame::FrameSpec::main_window_with_backdrop(
             ui.get_theme_family(),
-            ui.get_theme_frosted(),
         ),
         |ui, frame| {
             let prev = ui.get_frame();
@@ -1584,6 +1583,7 @@ fn open_popup(g: &Rc<Gui>) {
         let Ok(pop) = crate::PopupWindow::new() else {
             return;
         };
+        crate::land::wire_pictures(&pop.global());
         let gw = Rc::downgrade(g);
         pop.on_close_popup(move || {
             if let Some(g) = gw.upgrade() {
@@ -1878,17 +1878,15 @@ fn refresh_popup(g: &Rc<Gui>) {
     if let Some(pop) = borrowed_popup.as_ref() {
         let dark = ui.get_theme_index() == 0;
         let family = ui.get_theme_family();
-        let frosted = ui.get_theme_frosted();
         pop.set_theme_dark(dark);
         pop.set_theme_family(family);
-        pop.set_theme_frosted(frosted);
         pop.invoke_apply_theme();
         crate::kit_frame::sync_kit_theme(
             &ui.global::<crate::Theme>(),
             &pop.global::<crate::Theme>(),
         );
         crate::glyphs::dress(&pop.global(), &pop.global(), &pop.global(), &pop.global());
-        crate::kit_frame::apply_popup_chrome(pop.window(), family, frosted, dark);
+        crate::kit_frame::apply_popup_chrome(pop.window(), family, dark);
     }
     drop(borrowed_popup);
     let totals = g.engine.totals();
@@ -5014,10 +5012,9 @@ fn resolve_auto_theme_with(ui: &AppWindow, settings: &Settings, os_dark: bool) -
 fn follow_native_theme(ui: &AppWindow) {
     let dark = ui.get_theme_index() == 0;
     let family = ui.get_theme_family();
-    let frosted = ui.get_theme_frosted();
     let frame = ui.get_frame();
     let smooth = frame.native && frame.smooth;
-    let (reduce, mica_active) = if family != 1 && crate::kit_frame::backdrop_is_active_glass() {
+    let (reduce, mica_active) = if family != 2 && crate::kit_frame::backdrop_is_active_glass() {
         // Let Slint present the opaque Cinder frame before stripping the DWM
         // glass backdrop so the previous translucent Liquid Glass swapchain
         // frame is never exposed unblurred for a beat.
@@ -5030,7 +5027,6 @@ fn follow_native_theme(ui: &AppWindow) {
                 let (reduce, mica_active) = crate::kit_frame::apply_backdrop(
                     ui.window(),
                     ui.get_theme_family(),
-                    ui.get_theme_frosted(),
                     dark,
                     frame.native && frame.smooth,
                 );
@@ -5041,7 +5037,7 @@ fn follow_native_theme(ui: &AppWindow) {
         });
         (crate::kit_frame::reduced_transparency(), false)
     } else {
-        crate::kit_frame::apply_backdrop(ui.window(), family, frosted, dark, smooth)
+        crate::kit_frame::apply_backdrop(ui.window(), family, dark, smooth)
     };
     let theme = ui.global::<crate::Theme>();
     theme.set_reduced_transparency(reduce);
@@ -5086,7 +5082,6 @@ fn read_appearance(ui: &AppWindow, settings: &mut Settings) {
         .get(ui.get_theme_family() as usize)
         .unwrap_or(&usagi::config::THEME_NAMES[0])
         .to_string();
-    settings.frosted = ui.get_theme_frosted();
 }
 
 /// Fill the Speed limit dropdown from the engine's total cap.
@@ -5121,7 +5116,6 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
             .position(|t| *t == s.theme_name)
             .unwrap_or(0) as i32,
     );
-    ui.set_theme_frosted(s.frosted);
     crate::look::set_os_look(ui, cino_ui::prefs::os_look());
     crate::look::push_choices(ui, s);
     crate::look::resolve(ui);

@@ -99,14 +99,14 @@ pub fn fit_main_window(window: &slint::Window) {
 #[macro_export]
 macro_rules! wire_frameless_chrome_ops {
     ($window:expr, $gui:expr) => {{
-        let (family, frosted) = $gui
+        let family = $gui
             .ui
             .upgrade()
-            .map(|ui| (ui.get_theme_family(), ui.get_theme_frosted()))
-            .unwrap_or((0, false));
+            .map(|ui| ui.get_theme_family())
+            .unwrap_or(0);
         let frame_timer = $crate::kit_frame::bind(
             &$window,
-            $crate::kit_frame::FrameSpec::dialog_with_backdrop(family, frosted),
+            $crate::kit_frame::FrameSpec::dialog_with_backdrop(family),
             |window, frame| {
                 window.set_window_maximized(frame.maximized);
                 window.set_frame(frame);
@@ -152,14 +152,14 @@ macro_rules! wire_frameless_chrome_ops {
 #[macro_export]
 macro_rules! wire_fixed_dialog_chrome_ops {
     ($window:expr, $gui:expr) => {{
-        let (family, frosted) = $gui
+        let family = $gui
             .ui
             .upgrade()
-            .map(|ui| (ui.get_theme_family(), ui.get_theme_frosted()))
-            .unwrap_or((0, false));
+            .map(|ui| ui.get_theme_family())
+            .unwrap_or(0);
         let frame_timer = $crate::kit_frame::bind(
             &$window,
-            $crate::kit_frame::FrameSpec::fixed_dialog_with_backdrop(family, frosted),
+            $crate::kit_frame::FrameSpec::fixed_dialog_with_backdrop(family),
             |window, frame| {
                 window.set_window_maximized(frame.maximized);
                 window.set_frame(frame);

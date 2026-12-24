@@ -81,7 +81,7 @@ component NameTextField inherits Rectangle {
     public function focus-input() { input.focus(); }
     height: 32px;
     border-radius: Theme.r-control;
-    background: input.has-focus || hover.has-hover ? Theme.group-alt : transparent;
+    background: input.has-focus || hover.has-hover ? UdmState.well : transparent;
     border-width: 1px;
     border-color: input.has-focus ? Theme.accent : hover.has-hover ? Theme.separator : transparent;
     hover := TouchArea { mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
@@ -128,7 +128,6 @@ export component IntegrationWindow inherits Window {
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
     in-out property <int> theme-family: 0;
-    in-out property <bool> theme-frosted: false;
     in-out property <int> accent-index: 0;
     in-out property <bool> window-maximized: false;
     // W4 kit frame state, written by bind_frame's changed callback.
@@ -193,7 +192,7 @@ export component IntegrationWindow inherits Window {
     callback chrome-resize(int);
 
     public function apply-appearance() {
-        UdmState.wear(root.theme-family, root.theme-frosted, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 4)]);
+        UdmState.wear(root.theme-family, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 4)]);
         Lang.english = root.language-index == 0;
     }
 

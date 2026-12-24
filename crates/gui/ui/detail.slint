@@ -30,7 +30,7 @@ component OpenUdmButton inherits Rectangle {
     height: UdmState.control-height;
     border-radius: Theme.r-control;
     background: !root.is-enabled ? transparent
-        : hit.has-hover ? Theme.group-alt : transparent;
+        : hit.has-hover ? UdmState.well : transparent;
     opacity: root.is-enabled ? 1 : 0.35;
     accessible-role: button;
     accessible-label: root.description;
@@ -159,7 +159,6 @@ export component DetailWindow inherits Window {
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
     in-out property <int> theme-family: 0;
-    in-out property <bool> theme-frosted: false;
     in-out property <int> accent-index: 0;
     in-out property <bool> repaint-pulse: false;
     in-out property <bool> window-maximized: false;
@@ -225,7 +224,7 @@ export component DetailWindow inherits Window {
     callback chrome-resize(int);
 
     public function apply-appearance() {
-        UdmState.wear(root.theme-family, root.theme-frosted, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 4)]);
+        UdmState.wear(root.theme-family, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 4)]);
         Lang.english = root.language-index == 0;
     }
 

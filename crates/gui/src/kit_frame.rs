@@ -42,15 +42,15 @@ impl FrameSpec {
     /// (x 12, y 4, 120 x 36).
     #[cfg(test)]
     pub fn main_window() -> Self {
-        Self::main_window_with_backdrop(0, false)
+        Self::main_window_with_backdrop(0)
     }
 
     /// Main window with the initial Windows 11 backdrop pre-configured so
     /// `bind_frame` attaches ClearGlass/Acrylic on the very first HWND bind
     /// instead of flashing an unblurred transparent frame.
-    pub fn main_window_with_backdrop(family: i32, frosted: bool) -> Self {
+    pub fn main_window_with_backdrop(family: i32) -> Self {
         #[cfg(not(windows))]
-        let _ = (family, frosted);
+        let _ = family;
         Self {
             caption_height: cino_ui::layout::CAPTION_STRIP_HEIGHT,
             minimize: true,
@@ -60,7 +60,7 @@ impl FrameSpec {
             // tabs and buttons in it clickable.
             exclusions: Vec::new(),
             #[cfg(windows)]
-            backdrop: backdrop_for(family, frosted),
+            backdrop: backdrop_for(family),
         }
     }
 
@@ -78,12 +78,12 @@ impl FrameSpec {
     }
 
     /// Resizable dialog configured with the active theme's initial DWM backdrop.
-    pub fn dialog_with_backdrop(family: i32, frosted: bool) -> Self {
+    pub fn dialog_with_backdrop(family: i32) -> Self {
         #[cfg(not(windows))]
-        let _ = (family, frosted);
+        let _ = family;
         Self {
             #[cfg(windows)]
-            backdrop: backdrop_for(family, frosted),
+            backdrop: backdrop_for(family),
             ..Self::dialog()
         }
     }
@@ -107,12 +107,12 @@ impl FrameSpec {
     }
 
     /// Fixed-size dialog configured with the active theme's initial DWM backdrop.
-    pub fn fixed_dialog_with_backdrop(family: i32, frosted: bool) -> Self {
+    pub fn fixed_dialog_with_backdrop(family: i32) -> Self {
         #[cfg(not(windows))]
-        let _ = (family, frosted);
+        let _ = family;
         Self {
             #[cfg(windows)]
-            backdrop: backdrop_for(family, frosted),
+            backdrop: backdrop_for(family),
             ..Self::fixed_dialog()
         }
     }
@@ -264,19 +264,17 @@ pub fn select_backend() {
     }
 }
 
-/// Themes that show what is behind the window: Liquid Glass and Crystal.
+/// The theme that shows what is behind the window: Glass.
 #[cfg(windows)]
 fn glassy(family: i32) -> bool {
-    matches!(family, 1 | 3)
+    family == 2
 }
 
 #[cfg(windows)]
-fn backdrop_for(family: i32, frosted: bool) -> cino_ui::windows::BackdropMode {
+fn backdrop_for(family: i32) -> cino_ui::windows::BackdropMode {
     use cino_ui::windows::{should_reduce_transparency, BackdropMode};
     if should_reduce_transparency() || !glassy(family) {
         BackdropMode::None
-    } else if frosted && family == 1 {
-        BackdropMode::CrystalAcrylic
     } else {
         BackdropMode::ClearGlass
     }
@@ -284,15 +282,15 @@ fn backdrop_for(family: i32, frosted: bool) -> cino_ui::windows::BackdropMode {
 
 #[cfg(windows)]
 std::thread_local! {
-    static LAST_BACKDROP: std::cell::Cell<Option<(u8, bool)>> = const { std::cell::Cell::new(None) };
+    static LAST_BACKDROP: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
 
 /// Returns `true` when the last applied DWM backdrop is a translucent glass
-/// mode (`ClearGlass` or `Acrylic`).
+/// mode.
 pub fn backdrop_is_active_glass() -> bool {
     #[cfg(windows)]
     {
-        LAST_BACKDROP.with(|cell| matches!(cell.get(), Some((1 | 2, _))))
+        LAST_BACKDROP.with(|cell| cell.get() == Some(true))
     }
     #[cfg(not(windows))]
     {
@@ -312,18 +310,15 @@ pub fn reduced_transparency() -> bool {
     }
 }
 
-/// Apply the cino-ui Windows 11 backdrop matching the active theme family and
-/// frosted toggle, honoring OS reduced-transparency settings.
-/// Cinder stays solid (`BackdropMode::None`); Liquid Glass uses
-/// `CrystalAcrylic` when frosted (so the heavy Windows 11 Acrylic veil does
-/// not stack with `Theme.window-bg` into an opaque gray slab) and `ClearGlass`
-/// otherwise. Skips redundant DWM calls when the effective backdrop has not
-/// changed so toggling accent/language never flashes.
+/// Apply the cino-ui Windows 11 backdrop matching the active theme, honoring
+/// OS reduced-transparency settings.
+/// Glass uses `ClearGlass`, every other theme stays solid. Skips redundant
+/// DWM calls when the effective backdrop has not changed, so toggling the
+/// accent or language never flashes.
 /// Returns `(reduced_transparency, mica_active)` for `Theme`.
 pub fn apply_backdrop(
     window: &slint::Window,
     family: i32,
-    frosted: bool,
     dark: bool,
     _smooth: bool,
 ) -> (bool, bool) {
@@ -332,39 +327,33 @@ pub fn apply_backdrop(
         use cino_ui::windows::{set_window_backdrop, should_reduce_transparency, BackdropMode};
 
         let reduce = should_reduce_transparency();
-        let (mode, mode_key, needs_dark) = if reduce || !glassy(family) {
-            (BackdropMode::None, 0u8, false)
-        } else if frosted && family == 1 {
-            (BackdropMode::CrystalAcrylic, 2u8, true)
+        let glass = !reduce && glassy(family);
+        let mode = if glass {
+            BackdropMode::ClearGlass
         } else {
-            (BackdropMode::ClearGlass, 1u8, false)
+            BackdropMode::None
         };
-        let key = (mode_key, if needs_dark { dark } else { false });
-        let unchanged = LAST_BACKDROP.with(|cell| cell.get() == Some(key));
+        let unchanged = LAST_BACKDROP.with(|cell| cell.get() == Some(glass));
         if !unchanged && set_window_backdrop(window, mode, dark).is_ok() {
-            LAST_BACKDROP.with(|cell| cell.set(Some(key)));
+            LAST_BACKDROP.with(|cell| cell.set(Some(glass)));
         }
         (reduce, false)
     }
     #[cfg(not(windows))]
     {
-        let _ = (window, family, frosted, dark, _smooth);
+        let _ = (window, family, dark, _smooth);
         (false, false)
     }
 }
 
 /// Copy all `cino-ui` `Theme` global properties from the main window onto a
-/// secondary window (`PopupWindow`, `DetailWindow`, etc.) so Glass style,
-/// opacity, icon style, accent, reduced transparency, the Windows contrast
+/// secondary window (`PopupWindow`, `DetailWindow`, etc.) so
+/// the accent, reduced transparency, the Windows contrast
 /// theme and the Windows text size always stay in sync.
 pub fn sync_kit_theme(src: &crate::Theme<'_>, dst: &crate::Theme<'_>) {
     dst.set_dark(src.get_dark());
     dst.set_family(src.get_family());
-    dst.set_frosted(src.get_frosted());
     dst.set_accent(src.get_accent());
-    dst.set_glass_style(src.get_glass_style());
-    dst.set_glass_opacity(src.get_glass_opacity());
-    dst.set_glass_icon_style(src.get_glass_icon_style());
     dst.set_reduced_transparency(src.get_reduced_transparency());
     dst.set_mica_active(src.get_mica_active());
     dst.set_contrast_colors(src.get_contrast_colors());
@@ -373,19 +362,15 @@ pub fn sync_kit_theme(src: &crate::Theme<'_>, dst: &crate::Theme<'_>) {
 }
 
 /// A secondary window (browser download, quick add, drop target, batch)
-/// sets family, dark, accent and frosted from the main window's indexes in
+/// sets family, dark and accent from the main window's indexes in
 /// its own apply-appearance; this adds the rest of the main kit theme (the
-/// accent again, as one on Auto has no index, glass style, opacity, icon style, reduced transparency, contrast, text
-/// size), or a Crystal 5% main window opens a Regular 45% dialog. It leaves
-/// the other index-driven inputs to the dialog. Cheap: Slint ignores a set
+/// accent again, as one on Auto has no index, reduced transparency, contrast,
+/// text size). It leaves the other index-driven inputs to the dialog. Cheap: Slint ignores a set
 /// to the value a property already has.
 pub fn follow_main_theme(main: &crate::AppWindow, dst: &crate::Theme<'_>) {
     use slint::ComponentHandle as _;
     let src = main.global::<crate::Theme>();
     dst.set_accent(src.get_accent());
-    dst.set_glass_style(src.get_glass_style());
-    dst.set_glass_opacity(src.get_glass_opacity());
-    dst.set_glass_icon_style(src.get_glass_icon_style());
     dst.set_reduced_transparency(src.get_reduced_transparency());
     dst.set_contrast_colors(src.get_contrast_colors());
     dst.set_high_contrast(src.get_high_contrast());
@@ -398,7 +383,6 @@ pub fn backdrop_like_main(main: &crate::AppWindow, window: &slint::Window) {
     apply_window_backdrop(
         window,
         main.get_theme_family(),
-        main.get_theme_frosted(),
         main.get_theme_index() == 0,
     );
 }
@@ -441,45 +425,45 @@ pub fn follow_os_settings(ui: &crate::AppWindow) -> slint::Timer {
 
 /// Apply the active DWM backdrop to a secondary window (Detail, QuickAdd, etc.)
 /// without touching the main window's cached backdrop state.
-pub fn apply_window_backdrop(window: &slint::Window, family: i32, frosted: bool, dark: bool) {
+pub fn apply_window_backdrop(window: &slint::Window, family: i32, dark: bool) {
     #[cfg(windows)]
     {
-        let mode = backdrop_for(family, frosted);
+        let mode = backdrop_for(family);
         let _ = cino_ui::windows::set_window_backdrop(window, mode, dark);
     }
     #[cfg(not(windows))]
     {
-        let _ = (window, family, frosted, dark);
+        let _ = (window, family, dark);
     }
 }
 
-/// Apply Windows 11 DWM rounded corners and active Liquid Glass backdrop to
+/// Apply Windows 11 DWM rounded corners and the theme's backdrop to
 /// the frameless tray popup, skipping redundant DWM calls while unchanged so
 /// periodic tray refreshes never flicker.
-pub fn apply_popup_chrome(window: &slint::Window, family: i32, frosted: bool, dark: bool) {
+pub fn apply_popup_chrome(window: &slint::Window, family: i32, dark: bool) {
     #[cfg(windows)]
     {
         use std::cell::Cell;
         thread_local! {
-            static LAST_POPUP: Cell<Option<(isize, i32, bool, bool)>> = const { Cell::new(None) };
+            static LAST_POPUP: Cell<Option<(isize, i32, bool)>> = const { Cell::new(None) };
         }
         let hwnd = crate::win32_theme::hwnd_of(window);
         if hwnd == 0 {
             return;
         }
-        let key = (hwnd, family, frosted, dark);
+        let key = (hwnd, family, dark);
         if LAST_POPUP.with(|cell| cell.get() == Some(key)) {
             return;
         }
         let _ = cino_ui::windows::apply_chrome(window, None);
-        let mode = backdrop_for(family, frosted);
+        let mode = backdrop_for(family);
         if cino_ui::windows::set_window_backdrop(window, mode, dark).is_ok() {
             LAST_POPUP.with(|cell| cell.set(Some(key)));
         }
     }
     #[cfg(not(windows))]
     {
-        let _ = (window, family, frosted, dark);
+        let _ = (window, family, dark);
     }
 }
 

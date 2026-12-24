@@ -4,6 +4,7 @@ import { Icon, IconData, Theme } from "@cino-ui";
 import { WindowGround } from "widgets.slint";
 import { TaskRow } from "model.slint";
 import { UdmState } from "state.slint";
+import { LandPage } from "land_state.slint";
 
 // Canvas tray popup (Tray board): a header with the logo, the totals line
 // and one pause-all control; one card of flat rows; a bottom bar of five
@@ -115,8 +116,7 @@ export component PopupWindow inherits Window {
     in property <bool> can-resume-all;
         in-out property <bool> theme-dark: true;
     in-out property <int> theme-family: 0;
-    in-out property <bool> theme-frosted: false;
-    public function apply-theme() { UdmState.wear(root.theme-family, root.theme-frosted, root.theme-dark, Theme.accent); }    callback open-main;
+    public function apply-theme() { UdmState.wear(root.theme-family, root.theme-dark, Theme.accent); }    callback open-main;
     callback open-settings;
     callback update-clicked;
     callback quit;
@@ -232,8 +232,6 @@ export component PopupWindow inherits Window {
                     card := Rectangle {
                         background: UdmState.card;
                         border-radius: 12px;
-                        border-width: Theme.glass ? 1px : 0px;
-                        border-color: Theme.glass-border;
                         clip: true;
                         Flickable {
                             width: 100%;
@@ -293,7 +291,14 @@ export component PopupWindow inherits Window {
                                             }
                                             if root.running(row.state): Rectangle {
                                                 height: 9px;
-                                                Rectangle {
+                                                if UdmState.material: Image {
+                                                    y: 3px;
+                                                    width: 100%;
+                                                    height: 6px;
+                                                    image-fit: ImageFit.fill;
+                                                    source: LandPage.bar(self.width / 1px, 6, 1px / 1phx, row.percent, max(0, row.band - 1), UdmState.theme-family, Theme.dark);
+                                                }
+                                                if !UdmState.material: Rectangle {
                                                     y: 5px; height: 4px; border-radius: 2px;
                                                     background: Theme.separator;
                                                     Rectangle {

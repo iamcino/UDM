@@ -1,7 +1,7 @@
 //! UDM logo on Cino-UI's theme-aware tile (cino-ui 0.11): the sidebar brand
-//! row renders `UdmMark` in Cinder dark, Cinder light and Liquid Glass. The
-//! tile follows the theme (graphite, light, glass); the rabbit keeps its
-//! colours in all three. PNG evidence lands under UDM_BRAND_RENDER_DIR when
+//! row renders `UdmMark` in Cinder dark, Cinder light and Glass. The tile is
+//! graphite in the dark and light otherwise; the rabbit keeps its colours in
+//! all three. PNG evidence lands under UDM_BRAND_RENDER_DIR when
 //! that env var is set.
 use crate::AppWindow;
 use slint::ComponentHandle;
@@ -86,10 +86,10 @@ fn save(name: &str, pixels: &[slint::Rgb8Pixel]) {
 fn brand_row_tile_follows_theme_and_rabbit_keeps_its_colours() {
     let dark = render(true, 0);
     let light = render(false, 0);
-    let glass = render(true, 1);
+    let glass = render(true, 2);
     save("brand-cinder-dark.png", &dark);
     save("brand-cinder-light.png", &light);
-    save("brand-liquid-glass-dark.png", &glass);
+    save("brand-glass-dark.png", &glass);
 
     // Tile: near the left edge below the rabbit's arm, clear of the 1px
     // border.
@@ -104,7 +104,6 @@ fn brand_row_tile_follows_theme_and_rabbit_keeps_its_colours() {
         "Cinder light tile is light: {:?}",
         tile(&light)
     );
-    assert_ne!(tile(&glass), tile(&dark), "Liquid Glass draws its own tile");
     // Rabbit: the cream body above the tail, the same warm colour on every
     // tile.
     for (name, p) in [("dark", &dark), ("light", &light), ("glass", &glass)] {

@@ -31,8 +31,8 @@ struct Drawing<'a> {
     body: &'a str,
     piece: &'a str,
     shape: &'a str,
-    /// Says something by itself: "red", "amber", "green". Empty follows the
-    /// accent.
+    /// Says something by itself: "red", "amber", "green". A kind of file has
+    /// a dye of its own, see [`dye`]. Empty follows the accent.
     tone: &'a str,
 }
 
@@ -63,6 +63,26 @@ fn tone(name: &str, dark: bool) -> Option<&'static str> {
         ("green", true) => "#5fd394",
         _ => return None,
     })
+}
+
+/// Colour of a kind of file, so a list can be told apart at a glance. The
+/// tiles in `CategoryIcons` have the same ones. Cobalt porcelain and ink know
+/// one colour only; there the drawing alone says it.
+fn dye(name: &str, look: Look, dark: bool) -> Option<&'static str> {
+    if matches!(look, Look::Porcelain | Look::Ink) {
+        return None;
+    }
+    let (light, night) = match name {
+        "blue" => ("#1f5fbf", "#8ab4ff"),
+        "pink" => ("#b8326e", "#ff9cc4"),
+        "violet" => ("#6d3fc4", "#c3a6ff"),
+        "leaf" => ("#1a7f4b", "#5fd394"),
+        "sand" => ("#a35a00", "#f5b942"),
+        "teal" => ("#0b7285", "#6fd3e3"),
+        "clay" => ("#9a4a2a", "#e8a88c"),
+        _ => return None,
+    };
+    Some(if dark { night } else { light })
 }
 
 struct Pen {
@@ -107,7 +127,7 @@ fn svg(drawing: &Drawing, seed: usize, look: Look, dark: bool, accent: Rgb) -> S
     let Drawing {
         body, piece, shape, ..
     } = *drawing;
-    let own = tone(drawing.tone, dark);
+    let own = tone(drawing.tone, dark).or_else(|| dye(drawing.tone, look, dark));
     let pick = |light: &'static str, night: &'static str| if dark { night } else { light };
     let mut pen = Pen {
         svg: String::with_capacity(1600),
@@ -188,10 +208,11 @@ fn svg(drawing: &Drawing, seed: usize, look: Look, dark: bool, accent: Rgb) -> S
             let strip = pick("#a5432a", "#f0b27a");
             let lit = own.unwrap_or(pick("#e4794f", "#ffe0b0"));
             let turned = own.unwrap_or(strip);
+            let shine = if own.is_some() { 0.7 } else { 1.0 };
             let under = pick("#7d2c1b", "#c26a34");
             let _ = write!(
                 pen.svg,
-                r##"<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0.5" stop-color="{lit}"/><stop offset="0.5" stop-color="{turned}"/></linearGradient></defs>"##
+                r##"<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0.5" stop-color="{lit}" stop-opacity="{shine}"/><stop offset="0.5" stop-color="{turned}"/></linearGradient></defs>"##
             );
             pen.line(
                 body,
@@ -296,11 +317,11 @@ impl Look {
     /// By the place of a theme in `usagi::config::THEME_NAMES`.
     pub fn of_theme(theme: i32) -> Self {
         match theme {
-            2 => Self::Porcelain,
-            3 => Self::Glass,
-            4 => Self::Paper,
-            5 => Self::Ink,
-            6 => Self::Wool,
+            1 => Self::Porcelain,
+            2 => Self::Glass,
+            3 => Self::Paper,
+            4 => Self::Ink,
+            5 => Self::Wool,
             _ => Self::Plain,
         }
     }

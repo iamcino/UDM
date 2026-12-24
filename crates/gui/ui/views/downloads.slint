@@ -9,7 +9,7 @@ import { I18n } from "../i18n.slint";
 // or the details of a running one; right-clicking brings up the labelled menu.
 // Choosing files brings up a bar with what can be done to them.
 
-import { Theme } from "@cino-ui";
+import { Theme, Material } from "@cino-ui";
 import { UdmState } from "../state.slint";
 import { TaskRow, MenuState, CategoryNav } from "../model.slint";
 import { ActionButton, Pill, ContextMenuItem, CinoScrollView, SquircleButton, TintedPill, CheckMark, Chip, LabeledIconButton } from "../widgets.slint";
@@ -66,7 +66,7 @@ component ColumnHeader inherits Rectangle {
     width: root.column-width;
     height: 34px;
     visible: root.column-width > 0px;
-    background: handle.has-hover || handle.pressed || body.has-hover ? Theme.group-alt : Theme.group;
+    background: handle.has-hover || handle.pressed || body.has-hover ? UdmState.well : Theme.group;
     animate background { duration: 120ms; easing: ease-out; }
     clip: true;
     label-text := Text {
@@ -192,15 +192,15 @@ component RowCard inherits Rectangle {
         : root.data.state == "paused" || root.data.state == "recovery-required" ? UdmState.hue-amber
         : Theme.label2;
 
-    pure function kind-icon(kind: string) -> IconData {
-        if (kind == "EXE" || kind == "PKG") { return Glyphs.programs; }
-        if (kind == "ZIP") { return Glyphs.archives; }
-        if (kind == "ISO") { return Glyphs.disk-images; }
-        if (kind == "VID") { return Glyphs.videos; }
-        if (kind == "AUD") { return Glyphs.music; }
-        if (kind == "IMG") { return Glyphs.images; }
-        if (kind == "PDF" || kind == "DOC" || kind == "XLS") { return Glyphs.documents; }
-        return Glyphs.other;
+    pure function kind(code: string) -> string {
+        if (code == "EXE" || code == "PKG") { return "programs"; }
+        if (code == "ZIP") { return "archives"; }
+        if (code == "ISO") { return "disk-images"; }
+        if (code == "VID") { return "videos"; }
+        if (code == "AUD") { return "music"; }
+        if (code == "IMG") { return "images"; }
+        if (code == "PDF" || code == "DOC" || code == "XLS") { return "documents"; }
+        return "other";
     }
     pure function join(a: string, b: string) -> string {
         return a == "" ? b : b == "" ? a : a + " · " + b;
@@ -398,14 +398,22 @@ component RowCard inherits Rectangle {
         border-width: 1px;
         border-color: UdmState.border-strong;
     }
-    Icon {
+    // A tile in the dye of its kind; one-colour materials have plain ground.
+    Rectangle {
         visible: !root.show-check;
-        x: 26px;
+        x: 23px;
         y: (parent.height - self.height) / 2;
-        width: 20px;
-        height: 20px;
-        icon: root.kind-icon(root.data.glyph);
-        color: Theme.label;
+        width: 30px;
+        height: 30px;
+        border-radius: UdmState.radius-control;
+        background: UdmState.material && (Material.kind == 0 || Material.kind == 3)
+            ? transparent : CategoryIcons.dye(root.kind(root.data.glyph)).with-alpha(Theme.dark ? 0.16 : 0.11);
+        Icon {
+            width: 20px;
+            height: 20px;
+            icon: CategoryIcons.of(root.kind(root.data.glyph));
+            color: Theme.label;
+        }
     }
 
     // NAME
@@ -707,6 +715,8 @@ export component DownloadsView inherits Rectangle {
     // The Downloading page; the other one is Completed.
     in property <bool> home: true;
     in property <length> hero-height: 264px;
+    // The height of the page. Its own would depend on the landscape.
+    in property <length> page-height;
     in property <[CategoryNav]> category-nav;
     in-out property <string> category;
     in property <string> free-text;
@@ -846,7 +856,8 @@ export component DownloadsView inherits Rectangle {
         height: 100%;
 
         if root.home: LandHero {
-            tall: root.hero-height;
+            // A long list gets the room, and the landscape lies lower.
+            tall: clamp(root.page-height - root.tasks.length * UdmState.row-height - 48px, min(168px, root.hero-height), root.hero-height);
             add-urls <=> root.add-urls;
             menu-state: root.menu-state;
             free-text: root.free-text;

@@ -122,7 +122,7 @@ export component AppWindow inherits Window {
     callback show-popup;
     in-out property <int> accent-index <=> UdmState.accent-index;
     in-out property <int> theme-family <=> UdmState.theme-family;
-    in-out property <bool> theme-frosted <=> UdmState.frosted;    in-out property <int> language-index <=> I18n.language;
+    in-out property <int> language-index <=> I18n.language;
     in-out property <ColorScheme> native-color-scheme <=> Palette.color-scheme;
     // First-frame paint color (state::follow_native_theme): the native
     // show-time erase uses the scene's own window background.
@@ -134,7 +134,7 @@ export component AppWindow inherits Window {
         if (root.theme-pref != 2) {
             root.theme-index = root.theme-pref;
         }
-        UdmState.wear(root.theme-family, root.theme-frosted, root.theme-index == 0,
+        UdmState.wear(root.theme-family, root.theme-index == 0,
             AppearanceEvents.auto-accent && AppearanceEvents.has-os-accent
                 ? AppearanceEvents.os-accent
                 : UdmState.accents[clamp(root.accent-index, 0, 4)]);
@@ -550,6 +550,7 @@ export component AppWindow inherits Window {
                             filter: root.filter;
                             home: root.library != 2;
                             hero-height: root.height < 640px ? 200px : 264px;
+                            page-height: root.height - 44px;
                             category-nav: root.category-nav;
                             category <=> root.category;
                             free-text: root.status.disk-free-text;
@@ -660,7 +661,6 @@ export component AppWindow inherits Window {
                             startup-location-warn: root.set-startup-location-warn;
                             accent-index <=> root.accent-index;
                             theme-family <=> root.theme-family;
-                            theme-frosted <=> root.theme-frosted;
                             language-index <=> root.language-index;                            appearance-changed => { root.appearance-changed(); }
                             download-dir <=> root.set-download-dir;
                             max-tasks <=> root.set-max-tasks;

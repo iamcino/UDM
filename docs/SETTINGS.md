@@ -10,7 +10,7 @@ Settings save as soon as you change them; there is no Save button. They stay on 
 
 | Setting | Default | Notes |
 |---|---|---|
-| Theme | Cinder | Porcelain, Crystal, Paper, Ink and Knitted are drawn as that material and bring their own colour. |
+| Theme | Cinder | Porcelain, Glass, Paper, Ink and Christmas are drawn as that material and bring their own colour. |
 | Color mode, Accent color, Language | | **Auto** uses what Windows uses. |
 | Start with Windows | Off | Needs no administrator. Keep UDM in a permanent folder. |
 | Open hidden in the tray | Off | |
