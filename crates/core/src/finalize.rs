@@ -261,7 +261,7 @@ fn zone_note(url: &str) -> String {
 /// note is an NTFS stream and moves with the rename. FAT and exFAT have no
 /// streams, which is no reason to fail a finished download.
 #[cfg(windows)]
-fn mark_from_internet(source: &Path, url: &str) {
+pub(crate) fn mark_from_internet(source: &Path, url: &str) {
     let mut stream = source.as_os_str().to_owned();
     stream.push(":Zone.Identifier");
     if let Err(error) = fs::write(&stream, zone_note(url)) {

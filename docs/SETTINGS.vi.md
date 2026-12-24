@@ -19,10 +19,20 @@ Cài đặt tự lưu ngay khi bạn thay đổi, không có nút Lưu. Tất c�
 | Thu nhỏ cũng vào khay | Tắt | |
 | Hiện thông báo của Windows | Bật | Khi tải xong hoặc lỗi hẳn. Bấm vào thông báo để mở tệp hoặc thư mục. |
 | Tự mở tệp | Tắt | Khi tải xong. |
+| Tự giải nén | Tắt | ZIP, 7z, RAR và TAR, vào thư mục cạnh tệp nén. Tệp nén vẫn còn. Xem bên dưới. |
 | Khi tải xong tất cả | Không làm gì | Cho máy ngủ hoặc tắt máy. Có 60 giây để hủy. Chỉ dùng cho lần này, mở lại UDM là về mặc định. |
 | Không để máy ngủ khi đang tải | Bật | Màn hình vẫn có thể tắt. |
 
 Ở khay: bấm chuột trái để mở cửa sổ, chuột phải để xem các lượt đang tải và thoát hẳn.
+
+### Tự giải nén
+
+UDM đọc tệp nén bằng thư viện có sẵn của Windows, nên mở được loại nào là tùy bản Windows: ZIP và TAR thì máy nào cũng được, các loại khác cần Windows 11 mới và có thể không mở được trên Windows 10.
+
+- Không bao giờ ghi đè tệp có sẵn. Nếu trùng tên, thư mục mới có thêm số.
+- Tệp nén có mật khẩu, chia nhiều phần, hoặc muốn ghi ra ngoài thư mục của nó thì để nguyên, và UDM báo lý do.
+- Windows vẫn coi các tệp bên trong là tải từ Internet, giống như tệp nén.
+- Nếu bật **Tự mở tệp**, UDM mở thư mục vừa giải nén thay cho tệp nén. **Khi tải xong tất cả** sẽ chờ giải nén xong.
 
 ## Tải xuống
 

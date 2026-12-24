@@ -115,6 +115,7 @@ export component AppWindow inherits Window {
     in-out property <bool> set-open-file-on-complete: false;
     in-out property <bool> set-notify-on-finish: true;
     in-out property <int> set-sounds: 1;
+    in-out property <bool> set-extract-on-complete: false;
     in-out property <bool> set-keep-awake: true;
     in-out property <bool> set-auto-retry: true;
     in property <[string]> set-speed-limit-options: ["Off"];
@@ -656,6 +657,7 @@ export component AppWindow inherits Window {
                             open-file-on-complete <=> root.set-open-file-on-complete;
                             notify-on-finish <=> root.set-notify-on-finish;
                             sounds <=> root.set-sounds;
+                            extract-on-complete <=> root.set-extract-on-complete;
                             keep-awake <=> root.set-keep-awake;
                             auto-retry <=> root.set-auto-retry;
                             speed-limit-options: root.set-speed-limit-options;

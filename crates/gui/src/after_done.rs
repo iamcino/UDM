@@ -24,7 +24,8 @@ const TICK: Duration = Duration::from_millis(500);
 /// What the engine is doing, reduced to what matters here.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Work {
-    /// Something downloads, waits for a slot or will be retried by itself.
+    /// Something downloads, waits for a slot, will be retried by itself or
+    /// is being unpacked.
     pub busy: bool,
     /// Queues that are running now.
     pub running: BTreeSet<u64>,
@@ -95,7 +96,7 @@ fn work(g: &Gui) -> Work {
     let totals = g.engine.totals();
     let waiting = g.engine.queue_waiting();
     let mut work = Work {
-        busy: totals.active + totals.queued > 0,
+        busy: totals.active + totals.queued > 0 || g.unpacker.borrow().busy(),
         ..Work::default()
     };
     for view in g.engine.queue_views() {
