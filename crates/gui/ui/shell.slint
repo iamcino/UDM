@@ -3,6 +3,7 @@
 // tells Windows which parts of the strip take clicks.
 import { Theme, Icon, IconData, Motion, Material } from "@cino-ui";
 import { UdmState } from "state.slint";
+import { LandPage } from "land_state.slint";
 import { UdmMark } from "brand.slint";
 import { I18n } from "i18n.slint";
 import { Glyphs } from "glyphs.slint";
@@ -128,6 +129,17 @@ export component CaptionRow inherits Rectangle {
 
     changed filter-focus-token => { root.searching = true; field.ask += 1; }
     out property <bool> holds-focus: downloads.focused || finished-tab.focused || queues.focused || gear.focused;
+
+    // Christmas hangs a string of lights between the tabs and the buttons;
+    // they come on as the files come in.
+    if UdmState.material && UdmState.theme-family == 5 && right.x - left.x - left.width > 150px: Image {
+        x: left.x + left.width + 16px;
+        y: 0px;
+        width: right.x - self.x - 16px;
+        height: 32px;
+        image-fit: ImageFit.fill;
+        source: LandPage.lights(self.width / 1px, 1px / 1phx, Theme.dark, LandPage.share);
+    }
 
     left := HorizontalLayout {
         x: 12px;

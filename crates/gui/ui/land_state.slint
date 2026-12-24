@@ -33,4 +33,14 @@ export global LandPage {
     // A small landscape to choose a theme by: theme, width, height, pixels
     // per logical pixel, dark, accent.
     pure callback sample(int, float, float, float, bool, color) -> image;
+    // How far the running files are together; 1 when nothing runs.
+    in property <float> share: 1;
+    // Christmas (src/noel.rs): a string of lights with `share` of them on
+    // (width, pixels per logical pixel, dark, share), and a winter evening
+    // (width, height, pixels per logical pixel, dark, presents), and a hat for
+    // the speed (side, pixels per logical pixel).
+    in property <int> gifts;
+    pure callback lights(float, float, bool, float) -> image;
+    pure callback evening(float, float, float, bool, int) -> image;
+    pure callback hat(float, float) -> image;
 }

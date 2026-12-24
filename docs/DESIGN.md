@@ -94,7 +94,12 @@ it answers, not in its colour alone:
 | Glass | Clear sheets, colour only at the cut edge | Lights up from the touch |
 | Paper | Folded facets that cast shadows | The fold lifts, then settles |
 | Ink | Brushed ridges with a wash below | Ink spreads and dries |
-| Christmas | Rows of stitches, a pattern in the first file | The wool gives and springs back |
+| Christmas | Rows of stitches with reindeer, firs and snowflakes knitted in | The wool gives and springs back |
+
+Christmas also has things of felt (`src/props.rs`) and a string of lights
+(`src/noel.rs`). They show something true: each finished file is a present under
+the tree, and the bulbs come on with the progress of the running files. Nothing
+moves by itself. Every thing stands where there are no words, checked by a test.
 
 The picture is computed once a second, and at up to 30 frames a second only
 while something moves. Reduced motion shows the last state at once, and
