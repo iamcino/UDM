@@ -1,5 +1,5 @@
 import { Glyphs, CategoryIcons } from "../glyphs.slint";
-import { AccentPicker, AppearanceEvents, ComboBox, Lang, Slider, TextField, Icon, Cino, IconData, DialogFrame, DialogHeader, DialogBody, DialogFooter, PillButton, Switch, PageHeader } from "@cino-ui";
+import { AccentPicker, AppearanceEvents, ComboBox, Lang, Slider, TextField, Icon, Cino, IconData, DialogFrame, DialogHeader, DialogBody, DialogFooter, PillButton, Switch, PageHeader, Material, MaterialSurface, MaterialPart, KeyFace } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 import { AfterDonePage } from "../after_done.slint";
 import { NetPage } from "../net_state.slint";
@@ -447,13 +447,15 @@ component ModeSegmented {
     }
     height: 32px + Theme.line-grow;
     width: (44px * root.items.length + 4px) * (Theme.fs-body / 14px);
-    SmoothRect {
+    // A tray of the material with one key in it, as the kit's Segmented.
+    if Material.drawn && !Material.ink-kind: MaterialSurface { width: 100%; height: 100%; part: MaterialPart.well; radius: Material.r-small + 2px; seed: 2; }
+    if !Material.drawn: SmoothRect {
         width: parent.width;
         height: parent.height;
         radius: Theme.r-control;
         fill: Theme.glass-track-bg;
     }
-    if root.items.length > 0: Rectangle {
+    if root.items.length > 0 && !Material.drawn: Rectangle {
         property <length> seg-w: (parent.width - 4px) / root.items.length;
         x: 2px + clamp(root.current, 0, root.items.length - 1) * self.seg-w;
         y: (parent.height - self.height) / 2;
@@ -490,15 +492,27 @@ component ModeSegmented {
                     root.focus-to = -1;
                 }
             }
-            SmoothRect {
+            face := KeyFace {
                 width: parent.width;
                 height: parent.height;
-                radius: Theme.r-control - 2px;
+                visible: Material.drawn;
+                bare: true;
+                on: i == root.current;
+                down: ta.pressed;
+                radius: Material.r-small;
+                seed: i + 3;
+                touch-x: ta.has-hover ? ta.pressed-x : self.width / 2;
+                touch-y: ta.has-hover ? ta.pressed-y : self.height / 2;
+            }
+            if !Material.drawn || (i != root.current && ta.has-hover): SmoothRect {
+                width: parent.width;
+                height: parent.height;
+                radius: Material.drawn ? Material.r-small : Theme.r-control - 2px;
                 fill: i != root.current && ta.has-hover ? Theme.sidebar-hover : transparent;
             }
             Icon {
                 icon: item.icon;
-                color: Theme.label;
+                color: Material.drawn ? Material.on-fill.mix(Material.ink, face.legend) : Theme.label;
                 width: 18px * (Theme.fs-body / 14px);
                 height: self.width;
             }

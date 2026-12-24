@@ -2,6 +2,20 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.14.0
+
+### Changed
+
+- The main window is new. The speed of the last minute is a landscape with one band for each running file, and three pages at the top replace the sidebar.
+- Six themes in light and dark: Cinder, Porcelain, Glass, Paper, Ink and Christmas. Icons, buttons, sounds and the rabbit are made of the material of the theme. Liquid Glass and the Frosted option are gone.
+- The Christmas theme has a tree, a snowman and a string of lights. Each finished file is a present under the tree, and the lights come on as your downloads progress.
+- Download details shows the parts a file is fetched in.
+- Windows stays awake while files download. UDM can put the PC to sleep or shut it down when everything is done.
+- The taskbar button shows the overall progress, and a notification can open the finished file or its folder.
+- A second speed limit for the hours you choose, your own HTTP or SOCKS5 proxy, and a folder, connections and login for each site.
+- UDM can unpack finished ZIP, 7z, RAR and TAR files into a folder next to the archive. Off until you turn it on in Settings.
+- With browser extension 0.12.0, you can choose many links on a page and send them to UDM together.
+
 ## 0.13.0
 
 ### Changed

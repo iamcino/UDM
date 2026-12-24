@@ -2,6 +2,20 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.14.0
+
+### Thay đổi
+
+- Cửa sổ chính hoàn toàn mới. Tốc độ của một phút gần nhất là một phong cảnh, mỗi file đang tải là một dải, và ba trang ở phía trên thay cho thanh bên.
+- Sáu theme, đều có sáng và tối: Than, Sứ, Kính, Giấy, Mực và Noel. Icon, nút bấm, âm thanh và chú thỏ đều làm từ chất liệu của theme. Liquid Glass và tùy chọn Frosted không còn nữa.
+- Theme Noel có cây thông, người tuyết và dây đèn. Mỗi file tải xong là một hộp quà dưới gốc cây, còn dây đèn sáng dần theo tiến độ tải.
+- Chi tiết tải xuống cho thấy các phần của file đang được tải.
+- Windows không tự ngủ khi đang tải. UDM có thể cho máy ngủ hoặc tắt máy khi tải xong hết.
+- Nút trên thanh tác vụ hiện tiến độ chung, và thông báo mở được file vừa tải xong hoặc thư mục chứa nó.
+- Thêm giới hạn tốc độ thứ hai cho khung giờ bạn chọn, proxy HTTP hoặc SOCKS5 riêng, và thư mục, số kết nối, đăng nhập cho từng trang web.
+- UDM giải nén được file ZIP, 7z, RAR và TAR đã tải xong vào một thư mục bên cạnh. Tính năng này tắt sẵn, bạn bật trong Cài đặt.
+- Với tiện ích trình duyệt 0.12.0, bạn chọn được nhiều liên kết trên một trang và gửi sang UDM cùng lúc.
+
 ## 0.13.0
 
 ### Thay đổi
