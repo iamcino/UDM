@@ -7725,12 +7725,12 @@ mod a1_render_tests {
         g.ui.set_view(2);
         g.ui.set_settings_page(0);
         let still = g.render("fb3-guide-other-page-still", (1040, 640));
-        // Compare above the status bar only: the two fixtures' idle engines
-        // can report gamma.bin as active or queued at render time, and that
-        // count is not what this test is about.
-        let page = 1040 * 600;
+        // Compare between the tabs and the status bar only: the two fixtures'
+        // idle engines can report gamma.bin as active or queued at render
+        // time, and those counts are not what this test is about.
+        let page = 1040 * 44..1040 * 600;
         assert!(
-            after[..page] == still[..page],
+            after[page.clone()] == still[page],
             "closing the guide must leave the General page unscrolled"
         );
     }
