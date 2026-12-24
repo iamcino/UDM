@@ -300,6 +300,25 @@ fn svg(drawing: &Drawing, seed: usize, look: Look, dark: bool, accent: Rgb) -> S
                 r#"stroke-dasharray="0.8 1.3" opacity="0.7""#,
             );
         }
+        // Inlay: a groove cut in the coat with gold rubbed into it, and the
+        // piece in cinnabar with a gold rim. Polished, so a line of light.
+        Look::Lacquer => {
+            let groove = pick("#3d160d", "#8a5a1e");
+            let gold = pick("#d79b35", "#f7d488");
+            let cinnabar = own.unwrap_or(pick("#b3261a", "#e8583a"));
+            pen.line(body, groove, 2.2, "");
+            pen.line(body, gold, 0.75, "");
+            pen.line(piece, pick("#5e130c", "#f0c063"), 3.4, "");
+            pen.line(piece, cinnabar, 2.3, "");
+            pen.line(
+                piece,
+                "#fff",
+                0.5,
+                r#"opacity="0.6" transform="translate(-0.45 -0.5)""#,
+            );
+            pen.fill(shape, cinnabar, "");
+            pen.line(shape, gold, 0.8, "");
+        }
     }
     pen.svg.push_str("</svg>\n");
     pen.svg
@@ -370,6 +389,7 @@ impl Look {
             3 => Self::Paper,
             4 => Self::Ink,
             5 => Self::Wool,
+            6 => Self::Lacquer,
             _ => Self::Plain,
         }
     }
@@ -414,7 +434,7 @@ pub fn dress(
 mod tests {
     use super::*;
 
-    const LOOKS: [Look; 7] = [
+    const LOOKS: [Look; 8] = [
         Look::Plain,
         Look::Ember,
         Look::Porcelain,
@@ -422,6 +442,7 @@ mod tests {
         Look::Paper,
         Look::Ink,
         Look::Wool,
+        Look::Lacquer,
     ];
     const LIGHT_ACCENT: Rgb = [0x09, 0x55, 0xb0];
     const DARK_ACCENT: Rgb = [0x7c, 0xc0, 0xff];

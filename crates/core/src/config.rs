@@ -103,6 +103,7 @@ pub const THEME_NAMES: &[&str] = &[
     "paper",
     "ink",
     "christmas",
+    "tet",
 ];
 
 /// What the extension shows for a theme it does not know: the plain theme in
@@ -115,6 +116,7 @@ fn for_extension<'a>(theme_name: &'a str, accent: &'a str) -> (&'a str, &'a str)
         "paper" => ("cinder", "orange"),
         "ink" => ("cinder", "purple"),
         "christmas" => ("cinder", "pink"),
+        "tet" => ("cinder", "orange"),
         _ => (theme_name, accent),
     }
 }

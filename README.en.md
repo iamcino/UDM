@@ -57,6 +57,7 @@ Every running file is a band in the landscape, as thick as the file is fast. The
 </tr>
 <tr>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-christmas-dark-en.png"><img src="docs/screenshots/theme-christmas-light-en.png" alt="Christmas"></picture><br><b>Christmas</b></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-tet-dark-en.png"><img src="docs/screenshots/theme-tet-light-en.png" alt="Tết"></picture><br><b>Tết</b></td>
 </tr>
 </table>
 

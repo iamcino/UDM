@@ -17,6 +17,7 @@ fn main() {
         "paper" => logo::Look::Paper,
         "ink" => logo::Look::Ink,
         "christmas" => logo::Look::Wool,
+        "tet" => logo::Look::Lacquer,
         other => panic!("no such rabbit: {other}"),
     };
     let dark = ground == "dark";

@@ -81,7 +81,7 @@ fn at(pixels: &[slint::Rgb8Pixel], dx: u32, dy: u32) -> [i32; 3] {
 #[test]
 fn the_brand_row_shows_the_rabbit_of_the_theme() {
     let mut seen = Vec::new();
-    for (family, name) in usagi::config::THEME_NAMES.iter().enumerate().take(6) {
+    for (family, name) in usagi::config::THEME_NAMES.iter().enumerate() {
         for dark in [false, true] {
             let picture = render(dark, family as i32);
             let side = if dark { "dark" } else { "light" };
