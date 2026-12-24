@@ -282,8 +282,25 @@ fn backdrop_for(family: i32) -> cino_ui::windows::BackdropMode {
     if should_reduce_transparency() || !glassy(family) {
         BackdropMode::None
     } else {
-        BackdropMode::ClearGlass
+        trial_mode()
     }
+}
+
+/// Trial only, never for a release: `UDM_GLASS` picks how Windows makes the
+/// window see-through.
+#[cfg(windows)]
+fn trial_mode() -> cino_ui::windows::BackdropMode {
+    use cino_ui::windows::BackdropMode;
+    let name = std::env::var("UDM_GLASS").unwrap_or_default();
+    let mode = match name.as_str() {
+        "acrylic" => BackdropMode::Acrylic,
+        "crystal" => BackdropMode::CrystalAcrylic,
+        "mica" => BackdropMode::Mica,
+        "none" => BackdropMode::None,
+        _ => BackdropMode::ClearGlass,
+    };
+    tracing::info!(name, ?mode, "glass trial");
+    mode
 }
 
 #[cfg(windows)]
@@ -335,12 +352,17 @@ pub fn apply_backdrop(
         let reduce = should_reduce_transparency();
         let glass = !reduce && glassy(family);
         let mode = if glass {
-            BackdropMode::ClearGlass
+            trial_mode()
         } else {
             BackdropMode::None
         };
         let unchanged = LAST_BACKDROP.with(|cell| cell.get() == Some(glass));
-        if !unchanged && set_window_backdrop(window, mode, dark).is_ok() {
+        if unchanged {
+            return (reduce, false);
+        }
+        let done = set_window_backdrop(window, mode, dark);
+        tracing::info!(?done, reduce, "glass trial: asked Windows");
+        if done.is_ok() {
             LAST_BACKDROP.with(|cell| cell.set(Some(glass)));
         }
         (reduce, false)
