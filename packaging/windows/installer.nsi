@@ -1198,6 +1198,8 @@ Section "Uninstall"
     ; The toast AppUserModelID registration UDM writes for itself
     ; (crates/gui/src/toast.rs). Per user, like the app writes it.
     DeleteRegKey HKCU "Software\Classes\AppUserModelId\Cino.UDM"
+    ; The class that answers a click on a notification, same file.
+    DeleteRegKey HKCU "Software\Classes\CLSID\{E06DA550-1BFC-4C32-AFE1-43388E899B72}"
 
     ; The uninstall entry lives in this install's scope hive. The
     ; HKLM delete from an unelevated run fails silently - the

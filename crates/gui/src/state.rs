@@ -182,6 +182,10 @@ pub struct Gui {
     /// command time; the next poll re-issues the focus token once it does.
     filter_focus_pending: Cell<bool>,
     pub(crate) queue_page: RefCell<crate::queue_page::Shown>,
+    pub(crate) after_done: RefCell<crate::after_done::AfterDone>,
+    pub(crate) taskbar: RefCell<crate::taskbar::Button>,
+    /// Clicks on notifications, from the COM thread.
+    pub(crate) toast_clicks: std::sync::mpsc::Receiver<crate::toast::Click>,
     /// Browser integration (items 1-3): the data root the browser
     /// rows read (registry keys, journal, manifests); the browsers
     /// the startup repair could not repoint (their rows show the
@@ -396,6 +400,9 @@ pub fn setup(
         quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
         filter_focus_pending: Cell::new(false),
         queue_page: RefCell::default(),
+        after_done: RefCell::default(),
+        taskbar: RefCell::default(),
+        toast_clicks: crate::toast::listen(),
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
         browser_refresh_at: RefCell::new(Instant::now()),
@@ -677,6 +684,7 @@ pub fn setup(
     // an unknown id is dropped, never guessed at.
     let g = gui.clone();
     crate::queue_page::wire(ui, &g);
+    crate::after_done::wire(ui, &g);
     ui.on_menu_command(move |id| {
         if let Some(command) = Command::from_id(id.as_str()) {
             invoke_command(&g, command);
@@ -906,6 +914,8 @@ pub fn setup(
             poll_update_checks(&poll_gui);
             poll_browser_rows(&poll_gui);
             poll_browser_toggle(&poll_gui);
+            poll_toast_clicks(&poll_gui);
+            crate::after_done::tick(&poll_gui);
             refresh(&poll_gui);
             refresh_focus(&poll_gui);
         },
@@ -2701,6 +2711,21 @@ fn task_display_name(g: &Rc<Gui>, id: u64) -> String {
         .unwrap_or_else(|| format!("#{id}"))
 }
 
+/// A click on a notification opens what it was about. When that is not
+/// possible the main window comes up, where the reason shows.
+fn poll_toast_clicks(g: &Rc<Gui>) {
+    while let Ok(click) = g.toast_clicks.try_recv() {
+        let failed = match click {
+            crate::toast::Click::Show => true,
+            crate::toast::Click::File(id) => open_task_path(g, id, false).is_some(),
+            crate::toast::Click::Folder(id) => open_task_path(g, id, true).is_some(),
+        };
+        if failed {
+            show_main_window(g);
+        }
+    }
+}
+
 pub(crate) fn refresh(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
     crate::num::set_vietnamese(ui.get_language_index() == 1);
@@ -2716,7 +2741,7 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
     }
 
     // surface engine log events (failures) as toasts
-    let mut finished: Vec<String> = Vec::new();
+    let mut finished: Vec<(u64, String)> = Vec::new();
     let mut failed: Vec<String> = Vec::new();
     for event in g.engine.drain_events(32) {
         if let Some(id) = completion_open_id(
@@ -2728,7 +2753,7 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
         }
         match event {
             Event::TaskCompleted { id, .. } => {
-                finished.push(task_display_name(g, id));
+                finished.push((id, task_display_name(g, id)));
             }
             Event::TaskFailed { id, error } => {
                 toast(g, format!("task #{id}: {error}"), true);
@@ -2805,6 +2830,14 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
     publish_strip(&ui, &snapshots, &selected);
     publish_menu(&ui, &snapshots, &selected);
     let waiting = crate::queue_page::publish(g, &ui, &snapshots);
+    g.taskbar.borrow_mut().show(
+        crate::win32_theme::hwnd_of(ui.window()),
+        crate::taskbar::progress(
+            snapshots
+                .iter()
+                .map(|task| (task.state, task.received, task.total_size)),
+        ),
+    );
     let mut rows: Vec<TaskRow> = visible
         .iter()
         .map(|s| {
@@ -3988,6 +4021,7 @@ fn save_settings_with(g: &Rc<Gui>, quiet: bool) {
     s.open_file_on_complete = ui.get_set_open_file_on_complete();
     s.notify_on_finish = ui.get_set_notify_on_finish();
     s.auto_retry = ui.get_set_auto_retry();
+    s.keep_awake = ui.get_set_keep_awake();
     s.user_agent = ui.get_set_user_agent().to_string();
     s.chrome_extension_id = ui.get_set_chrome_extension_id().to_string();
     s.log_level = match ui.get_set_log_index() {
@@ -5235,6 +5269,7 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
     ui.set_set_start_with_windows(crate::startup::is_enabled());
     ui.set_set_open_file_on_complete(s.open_file_on_complete);
     ui.set_set_notify_on_finish(s.notify_on_finish);
+    ui.set_set_keep_awake(s.keep_awake);
     ui.set_set_auto_retry(s.auto_retry);
     ui.set_set_startup_location_warn(crate::startup::exe_in_temp_or_downloads());
     // Wiring W2: the checks checkbox mirrors the flag file as it actually
@@ -5743,6 +5778,9 @@ pub(crate) fn gui_for_test_with_ui(
         quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
         filter_focus_pending: Cell::new(false),
         queue_page: RefCell::default(),
+        after_done: RefCell::default(),
+        taskbar: RefCell::default(),
+        toast_clicks: std::sync::mpsc::channel().1,
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
         browser_refresh_at: RefCell::new(Instant::now()),
@@ -6984,6 +7022,7 @@ mod a1_render_tests {
         let gc = g.clone();
         ui.on_find_requested(move || focus_filter(&gc));
         crate::queue_page::wire(&ui, &g);
+        crate::after_done::wire(&ui, &g);
         ui.invoke_focus_root();
         refresh_ui(&g);
         // Park the pointer on the empty bar. Hover is pointer-driven and the

@@ -147,6 +147,8 @@ import { AddView } from "views/add.slint";
 import { SettingsView, SettingsPages } from "views/settings.slint";
 import { AboutView } from "views/about.slint";
 import { ReplaceLinkDialog } from "relink.slint";
+import { AfterDonePage, AfterDoneDialog } from "after_done.slint";
+export { AfterDonePage }
 import { PopupWindow } from "popup.slint";
 export { PopupWindow }
 import { IntegrationWindow } from "integration.slint";
@@ -239,6 +241,7 @@ export component AppWindow inherits Window {
     in-out property <bool> set-start-with-windows: false;
     in-out property <bool> set-open-file-on-complete: false;
     in-out property <bool> set-notify-on-finish: true;
+    in-out property <bool> set-keep-awake: true;
     in-out property <bool> set-auto-retry: true;
     in property <[string]> set-speed-limit-options: ["Off"];
     in-out property <int> set-speed-limit-index: 0;
@@ -961,6 +964,7 @@ export component AppWindow inherits Window {
                             start-with-windows <=> root.set-start-with-windows;
                             open-file-on-complete <=> root.set-open-file-on-complete;
                             notify-on-finish <=> root.set-notify-on-finish;
+                            keep-awake <=> root.set-keep-awake;
                             auto-retry <=> root.set-auto-retry;
                             speed-limit-options: root.set-speed-limit-options;
                             speed-limit-index <=> root.set-speed-limit-index;
@@ -1285,6 +1289,15 @@ export component AppWindow inherits Window {
                     font-size: 11px * UdmState.text-scale;
                     font-weight: 600;
                 }
+                // The computer will act by itself: never a surprise.
+                if AfterDonePage.choice != 0: Text {
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                    text: AfterDonePage.choice == 1 ? I18n.tr("Sleeps when done") : I18n.tr("Shuts down when done");
+                    color: UdmState.warn;
+                    font-size: 11px * UdmState.text-scale;
+                    font-weight: 600;
+                }
                 Rectangle { horizontal-stretch: 1; preferred-width: 0px; }
                 // Free space, moved here from the sidebar card (canvas). A
                 // nearly full disk turns the figure amber.
@@ -1337,6 +1350,11 @@ export component AppWindow inherits Window {
         error: root.relink-error;
         accept => { root.relink-accept(); }
         cancel => { root.relink-open = false; shell-scope.focus(); }
+    }
+    AfterDoneDialog {
+        width: 100%;
+        height: 100%;
+        closed => { shell-scope.focus(); }
     }
         ResizeFrame {
             frame: root.frame;

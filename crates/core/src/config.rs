@@ -269,6 +269,9 @@ pub struct Settings {
     /// refusals, checksum and disk errors are never retried this way.
     /// Absent from 0.7.x settings JSON, which loads it on.
     pub auto_retry: bool,
+    /// Keep the computer from going to sleep by itself while something
+    /// downloads. Absent from 0.13 settings JSON, which loads it on.
+    pub keep_awake: bool,
     /// Library group in the sidebar is collapsed. Absent from 0.3.0
     /// settings JSON, which loads expanded (false). The sidebar UI
     /// reads this later; Save must keep the stored value.
@@ -323,6 +326,7 @@ impl Default for Settings {
             open_file_on_complete: false,
             notify_on_finish: true,
             auto_retry: true,
+            keep_awake: true,
             sidebar_library_collapsed: false,
             sidebar_categories_collapsed: false,
         }
@@ -492,7 +496,8 @@ impl Settings {
             | "start_minimized"
             | "start_with_windows"
             | "notify_on_finish"
-            | "auto_retry" => {
+            | "auto_retry"
+            | "keep_awake" => {
                 let b = parse_bool(value)
                     .ok_or_else(|| Error::Other(format!("`{value}` is not true/false")))?;
                 match key {
@@ -508,6 +513,7 @@ impl Settings {
                     "auto_categorize" => self.auto_categorize = b,
                     "notify_on_finish" => self.notify_on_finish = b,
                     "auto_retry" => self.auto_retry = b,
+                    "keep_awake" => self.keep_awake = b,
                     _ => unreachable!(),
                 }
             }
