@@ -6499,7 +6499,7 @@ mod a2_render_tests {
 /// cannot read images, so the render is verified programmatically (default is
 /// a fixed point of restore; sort/toggle/resize each change it) and PNGs are
 /// preserved under UDM_A3_RENDER_DIR for visual review.
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod a3_render_tests {
     use super::test_platform;
     use super::*;
@@ -6564,20 +6564,37 @@ mod a3_render_tests {
         ui.set_view(0);
 
         let dir = fresh_dir();
-        let engine = Arc::new(idle_engine(&dir.root));
-        // Paused tasks whose name order differs from admission order, so a name
-        // sort visibly reorders the projection without touching engine order.
-        for name in ["zebra.mp3", "apple.mp3", "mango.mp3"] {
-            engine
-                .add(AddRequest::new(&format!("http://127.0.0.1:9/{name}")).start_paused(true))
-                .unwrap();
+        // Finished files: only their page has columns to sort, hide and size.
+        // Each was added a minute after the one before.
+        {
+            let store = usagi::store::Store::open(dir.root.join("test.redb")).unwrap();
+            let start = util::now_millis() - 600_000;
+            for (i, name) in ["zebra.mp3", "apple.mp3", "mango.mp3"].iter().enumerate() {
+                let mut record = usagi::store::TaskRecord::new(
+                    store.next_task_id().unwrap(),
+                    &format!("http://127.0.0.1:9/{name}"),
+                    &dir.root.join("downloads"),
+                    Some(name.to_string()),
+                );
+                // A finished task without its file is dropped at start.
+                let bytes = vec![0u8; 100_000 * (i + 1)];
+                std::fs::create_dir_all(dir.root.join("downloads")).unwrap();
+                std::fs::write(dir.root.join("downloads").join(name), &bytes).unwrap();
+                record.state = TaskState::Completed;
+                record.total_size = Some(bytes.len() as u64);
+                record.created_at = start + 60_000 * i as i64;
+                record.finished_at = Some(record.created_at + 30_000);
+                store.put_task(&record).unwrap();
+            }
         }
+        let engine = Arc::new(idle_engine(&dir.root));
         let g = gui_for_test_with_ui(engine.clone(), None, ui.as_weak());
         ui.set_tasks(ModelRc::from(g.tasks.clone()));
         ui.set_endpoints(ModelRc::from(g.endpoints.clone()));
         ui.set_category_nav(ModelRc::from(g.category_nav.clone()));
         ui.set_set_category_rules(ModelRc::from(g.category_rules.clone()));
         // Apply the default layout exactly as setup() does, then populate rows.
+        ui.set_library(LIBRARY_FINISHED);
         push_columns_to_ui(&ui, &g.ui_prefs.borrow());
         refresh_ui(&g);
         assert_eq!(g.tasks.row_count(), 3);
@@ -6630,7 +6647,7 @@ mod a3_render_tests {
             |g: &Rc<Gui>| -> Vec<String> { g.tasks.iter().map(|r| r.name.to_string()).collect() };
 
         // Default resting render: no sort indicator, every column dynamic/visible.
-        // The projection preserves the engine's own order (newest-first here).
+        // Without a sort the latest file comes first.
         let default_names = names(&g);
         let default = render("a3-default");
         assert_eq!(ui.get_col_name_sort(), 0);
@@ -6638,10 +6655,8 @@ mod a3_render_tests {
         assert!(ui.get_col_name_visible());
         assert_eq!(ui.get_col_name_override(), -1.0);
 
-        // Sort by added ascending: created_at is populated at add time, so the
-        // projection reorders (engine order is newest-first) and the indicator
-        // appears on the Added header. Paused tasks have no probed filename yet,
-        // so name keys are Unknown; created is the reliable populated field.
+        // Sort by added ascending: the rows turn around and the indicator
+        // appears on the Added header.
         sort_column(&g, "created");
         assert_eq!(ui.get_col_added_sort(), 1);
         assert_eq!(names(&g), vec!["zebra.mp3", "apple.mp3", "mango.mp3"]);
@@ -6654,7 +6669,7 @@ mod a3_render_tests {
         // Restore default: byte-identical to the original default render.
         restore_columns(&g);
         assert_eq!(ui.get_col_added_sort(), 0);
-        assert_eq!(names(&g), default_names, "restore returns to engine order");
+        assert_eq!(names(&g), default_names, "restore returns to the first order");
         let restored = render("a3-restored");
         assert_eq!(
             differs(&default, &restored),
@@ -6698,59 +6713,16 @@ mod a3_render_tests {
             "language must change the render"
         );
 
-        // Item 3: at 1040 the actions header is right-aligned in its column,
-        // so its ink ends within the header bar, and the row's last control
-        // ends on that same edge. English already fitted; Vietnamese used to
-        // clip both past the bar.
-        let actions_inside = |frame: &[slint::Rgb8Pixel], label: &str| {
-            let w = 1040usize;
-            // Locate the actual header ink rather than pinning the old toolbar
-            // height and gray palette. Keep this a pixel clipping check: both
-            // the actions title and the last row control must fit the table.
-            let header_y = (160..320)
-                .find(|y| {
-                    ((w - 150)..(w - 16)).any(|x| {
-                        let p = frame[y * w + x];
-                        p.r > 130 && p.g > 130 && p.b > 130
-                    })
-                })
-                .expect("actions header ink must be present");
-            let bar_color = frame[(header_y - 3) * w + w - 32];
-            let mut bar_right = 0usize;
-            for x in 0..w {
-                let p = frame[(header_y - 3) * w + x];
-                if p == bar_color {
-                    bar_right = x;
-                }
-            }
-            let mut text_right = 0usize;
-            for y in header_y..header_y + 20 {
-                for x in 0..w {
-                    let p = frame[y * w + x];
-                    if p.r > 130 && p.g > 130 && p.b > 130 {
-                        text_right = text_right.max(x);
-                    }
-                }
-            }
-            assert!(
-                bar_right > 900 && text_right + 20 >= bar_right && text_right <= bar_right,
-                "{label}: actions header ends at x={text_right}, header bar at x={bar_right}"
-            );
-            let mut control_right = 0usize;
-            for y in header_y + 26..header_y + 80 {
-                for x in 0..=bar_right {
-                    if frame[y * w + x] != bar_color {
-                        control_right = control_right.max(x);
-                    }
-                }
-            }
-            assert!(
-                control_right.abs_diff(text_right) <= 2,
-                "{label}: last row control ends at x={control_right}, header text at x={text_right}"
-            );
+        // The last control of a row keeps its place in both languages. (Header
+        // and cells are compared column by column in mainwin_redesign_tests.)
+        let end_of_rows = |frame: &[slint::Rgb8Pixel]| {
+            let (w, ground) = (1040usize, frame[600 * 1040 + 520]);
+            let far = |p: &slint::Rgb8Pixel| p.g.abs_diff(ground.g) > 90;
+            (900..w).rev().find(|x| (200..380).any(|y| far(&frame[y * w + x])))
         };
-        actions_inside(&default, "en 1040");
-        actions_inside(&vi, "vi 1040");
+        let end = end_of_rows(&default).expect("a row ends in a control");
+        assert!((960..1024).contains(&end), "the last control ends at {end}");
+        assert_eq!(end_of_rows(&vi), Some(end));
 
         ui.hide().unwrap();
         engine.shutdown();
