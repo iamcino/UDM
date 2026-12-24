@@ -1920,6 +1920,7 @@ fn paint(g: &Gui) {
     }
     if let Some(main) = g.ui.upgrade() {
         crate::kit_frame::follow_main_theme(&main, &window.global::<crate::Theme>());
+        crate::glyphs::dress(&window.global(), &window.global());
     }
     window.set_url_text(SharedString::from(snap.url.as_str()));
     window.set_host_text(SharedString::from(url_host(&snap.url).as_str()));

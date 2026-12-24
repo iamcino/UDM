@@ -290,6 +290,7 @@ fn paint(g: &Rc<Gui>) {
          window.invoke_apply_appearance();
      }
      crate::kit_frame::follow_main_theme(&ui, &window.global::<crate::Theme>());
+     crate::glyphs::dress(&window.global(), &window.global());
 }
 
 /// Top-right of the captured work area, clamped inside it. The tray popup

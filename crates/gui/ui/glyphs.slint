@@ -1,136 +1,82 @@
-// UDM vector glyph pack (Fluent System Icons, filled, two-ink gradient).
-// Generated SVGs live in ../assets/glyphs/svg (light theme) and svg/dark;
-// regenerate them with packaging/generate-svg-glyphs.py. Icons are SVG
-// images on purpose: the GPU renderer (FemtoVG) leaves stepped edges on a
-// small filled Path, while an SVG is rasterised smoothly at the shown size.
-// `line` is the same shape for a one-colour icon (Liquid Glass Clear, a
-// Windows contrast theme, a primary button). `parts` only tells the kit's
-// Icon that this is a pack icon; its paths are not drawn.
+// UDM's own icons: the main line of each, and one piece in the accent that
+// completes it. The drawings are paths in ../assets/glyphs/set.tsv, and
+// src/glyphs.rs draws them for the theme, light or dark, and the accent, then
+// hands them over in `set`. The SVG files next to the table are the default
+// look, shown while nobody has called it.
+//
+// Icons are SVG images on purpose: the GPU renderer (FemtoVG) leaves stepped
+// edges on a small filled Path, while an SVG is rasterised smoothly at the
+// shown size. `line` is the same drawing for a one-colour icon (Liquid Glass
+// Clear, a Windows contrast theme, a primary button). `parts` only tells the
+// kit's Icon that this is a pack icon; its paths are not drawn.
+//
+// The order below is the order of the table (checked by a test).
 import { IconData, IconPalette, Theme } from "@cino-ui";
 
 export global Glyphs {
+    in property <[image]> set;
+    property <bool> dressed: root.set.length > 0;
     // Liquid Glass Icon style = Clear (1) draws the frosted one-colour glyph.
     property <bool> in-colour: !Theme.glass || Theme.glass-icon-style != 1;
-    // all-downloads. Hue blue.
-    out property <IconData> all-downloads: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/all-downloads.svg") : @image-url("../assets/glyphs/svg/all-downloads.svg"), line: @image-url("../assets/glyphs/svg/all-downloads.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // active. Hue cyan.
-    out property <IconData> active: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/active.svg") : @image-url("../assets/glyphs/svg/active.svg"), line: @image-url("../assets/glyphs/svg/active.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.cyan-grad }] };
-    // queued. Hue amber.
-    out property <IconData> queued: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/queued.svg") : @image-url("../assets/glyphs/svg/queued.svg"), line: @image-url("../assets/glyphs/svg/queued.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.amber-grad }] };
-    // finished. Hue green.
-    out property <IconData> finished: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/finished.svg") : @image-url("../assets/glyphs/svg/finished.svg"), line: @image-url("../assets/glyphs/svg/finished.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.green-grad }] };
-    // failed. Hue red.
-    out property <IconData> failed: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/failed.svg") : @image-url("../assets/glyphs/svg/failed.svg"), line: @image-url("../assets/glyphs/svg/failed.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.red-grad }] };
-    // paused. Hue amber.
-    out property <IconData> paused: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/paused.svg") : @image-url("../assets/glyphs/svg/paused.svg"), line: @image-url("../assets/glyphs/svg/paused.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.amber-grad }] };
-    // documents. Hue blue.
-    out property <IconData> documents: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/documents.svg") : @image-url("../assets/glyphs/svg/documents.svg"), line: @image-url("../assets/glyphs/svg/documents.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // images. Hue orange.
-    out property <IconData> images: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/images.svg") : @image-url("../assets/glyphs/svg/images.svg"), line: @image-url("../assets/glyphs/svg/images.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.orange-grad }] };
-    // videos. Hue violet.
-    out property <IconData> videos: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/videos.svg") : @image-url("../assets/glyphs/svg/videos.svg"), line: @image-url("../assets/glyphs/svg/videos.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.violet-grad }] };
-    // music. Hue pink.
-    out property <IconData> music: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/music.svg") : @image-url("../assets/glyphs/svg/music.svg"), line: @image-url("../assets/glyphs/svg/music.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.pink-grad }] };
-    // archives. Hue amber.
-    out property <IconData> archives: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/archives.svg") : @image-url("../assets/glyphs/svg/archives.svg"), line: @image-url("../assets/glyphs/svg/archives.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.amber-grad }] };
-    // programs. Hue blue.
-    out property <IconData> programs: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/programs.svg") : @image-url("../assets/glyphs/svg/programs.svg"), line: @image-url("../assets/glyphs/svg/programs.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // disk-images. Hue cyan.
-    out property <IconData> disk-images: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/disk-images.svg") : @image-url("../assets/glyphs/svg/disk-images.svg"), line: @image-url("../assets/glyphs/svg/disk-images.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.cyan-grad }] };
-    // other. Hue slate.
-    out property <IconData> other: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/other.svg") : @image-url("../assets/glyphs/svg/other.svg"), line: @image-url("../assets/glyphs/svg/other.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.slate-grad }] };
-    // tag. Hue pink.
-    out property <IconData> tag: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/tag.svg") : @image-url("../assets/glyphs/svg/tag.svg"), line: @image-url("../assets/glyphs/svg/tag.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.pink-grad }] };
-    // add. Hue blue.
-    out property <IconData> add: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/add.svg") : @image-url("../assets/glyphs/svg/add.svg"), line: @image-url("../assets/glyphs/svg/add.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // play. Hue green.
-    out property <IconData> play: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/play.svg") : @image-url("../assets/glyphs/svg/play.svg"), line: @image-url("../assets/glyphs/svg/play.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.green-grad }] };
-    // pause. Hue amber.
-    out property <IconData> pause: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/pause.svg") : @image-url("../assets/glyphs/svg/pause.svg"), line: @image-url("../assets/glyphs/svg/pause.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.amber-grad }] };
-    // stop. Hue red.
-    out property <IconData> stop: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/stop.svg") : @image-url("../assets/glyphs/svg/stop.svg"), line: @image-url("../assets/glyphs/svg/stop.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.red-grad }] };
-    // retry. Hue green.
-    out property <IconData> retry: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/retry.svg") : @image-url("../assets/glyphs/svg/retry.svg"), line: @image-url("../assets/glyphs/svg/retry.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.green-grad }] };
-    // trash. Hue red.
-    out property <IconData> trash: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/trash.svg") : @image-url("../assets/glyphs/svg/trash.svg"), line: @image-url("../assets/glyphs/svg/trash.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.red-grad }] };
-    // open. Hue blue.
-    out property <IconData> open: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/open.svg") : @image-url("../assets/glyphs/svg/open.svg"), line: @image-url("../assets/glyphs/svg/open.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // folder. Hue amber.
-    out property <IconData> folder: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/folder.svg") : @image-url("../assets/glyphs/svg/folder.svg"), line: @image-url("../assets/glyphs/svg/folder.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.amber-grad }] };
-    // link. Hue cyan.
-    out property <IconData> link: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/link.svg") : @image-url("../assets/glyphs/svg/link.svg"), line: @image-url("../assets/glyphs/svg/link.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.cyan-grad }] };
-    // copy. Hue blue.
-    out property <IconData> copy: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/copy.svg") : @image-url("../assets/glyphs/svg/copy.svg"), line: @image-url("../assets/glyphs/svg/copy.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // checklist. Hue green.
-    out property <IconData> checklist: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/checklist.svg") : @image-url("../assets/glyphs/svg/checklist.svg"), line: @image-url("../assets/glyphs/svg/checklist.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.green-grad }] };
-    // search. Hue blue.
-    out property <IconData> search: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/search.svg") : @image-url("../assets/glyphs/svg/search.svg"), line: @image-url("../assets/glyphs/svg/search.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // filter. Hue blue.
-    out property <IconData> filter: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/filter.svg") : @image-url("../assets/glyphs/svg/filter.svg"), line: @image-url("../assets/glyphs/svg/filter.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // settings. Hue cyan.
-    out property <IconData> settings: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/settings.svg") : @image-url("../assets/glyphs/svg/settings.svg"), line: @image-url("../assets/glyphs/svg/settings.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.cyan-grad }] };
-    // info. Hue cyan.
-    out property <IconData> info: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/info.svg") : @image-url("../assets/glyphs/svg/info.svg"), line: @image-url("../assets/glyphs/svg/info.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.cyan-grad }] };
-    // speed. Hue amber.
-    out property <IconData> speed: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/speed.svg") : @image-url("../assets/glyphs/svg/speed.svg"), line: @image-url("../assets/glyphs/svg/speed.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.amber-grad }] };
-    // connections. Hue cyan.
-    out property <IconData> connections: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/connections.svg") : @image-url("../assets/glyphs/svg/connections.svg"), line: @image-url("../assets/glyphs/svg/connections.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.cyan-grad }] };
-    // verified. Hue green.
-    out property <IconData> verified: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/verified.svg") : @image-url("../assets/glyphs/svg/verified.svg"), line: @image-url("../assets/glyphs/svg/verified.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.green-grad }] };
-    // browser. Hue blue.
-    out property <IconData> browser: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/browser.svg") : @image-url("../assets/glyphs/svg/browser.svg"), line: @image-url("../assets/glyphs/svg/browser.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // extension. Hue slate.
-    out property <IconData> extension: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/extension.svg") : @image-url("../assets/glyphs/svg/extension.svg"), line: @image-url("../assets/glyphs/svg/extension.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.slate-grad }] };
-    // clipboard. Hue cyan.
-    out property <IconData> clipboard: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/clipboard.svg") : @image-url("../assets/glyphs/svg/clipboard.svg"), line: @image-url("../assets/glyphs/svg/clipboard.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.cyan-grad }] };
-    // batch. Hue blue.
-    out property <IconData> batch: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/batch.svg") : @image-url("../assets/glyphs/svg/batch.svg"), line: @image-url("../assets/glyphs/svg/batch.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // target. Hue blue.
-    out property <IconData> target: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/target.svg") : @image-url("../assets/glyphs/svg/target.svg"), line: @image-url("../assets/glyphs/svg/target.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // schedule. Hue amber.
-    out property <IconData> schedule: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/schedule.svg") : @image-url("../assets/glyphs/svg/schedule.svg"), line: @image-url("../assets/glyphs/svg/schedule.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.amber-grad }] };
-    // sort. Hue blue.
-    out property <IconData> sort: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/sort.svg") : @image-url("../assets/glyphs/svg/sort.svg"), line: @image-url("../assets/glyphs/svg/sort.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // more. Hue blue.
-    out property <IconData> more: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/more.svg") : @image-url("../assets/glyphs/svg/more.svg"), line: @image-url("../assets/glyphs/svg/more.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // alert. Hue amber.
-    out property <IconData> alert: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/alert.svg") : @image-url("../assets/glyphs/svg/alert.svg"), line: @image-url("../assets/glyphs/svg/alert.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.amber-grad }] };
-    // update. Hue blue.
-    out property <IconData> update: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/update.svg") : @image-url("../assets/glyphs/svg/update.svg"), line: @image-url("../assets/glyphs/svg/update.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // power. Hue green.
-    out property <IconData> power: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/power.svg") : @image-url("../assets/glyphs/svg/power.svg"), line: @image-url("../assets/glyphs/svg/power.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.green-grad }] };
-    // bolt. Hue amber.
-    out property <IconData> bolt: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/bolt.svg") : @image-url("../assets/glyphs/svg/bolt.svg"), line: @image-url("../assets/glyphs/svg/bolt.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.amber-grad }] };
-    // network. Hue orange.
-    out property <IconData> network: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/network.svg") : @image-url("../assets/glyphs/svg/network.svg"), line: @image-url("../assets/glyphs/svg/network.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.orange-grad }] };
-    // log. Hue blue.
-    out property <IconData> log: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/log.svg") : @image-url("../assets/glyphs/svg/log.svg"), line: @image-url("../assets/glyphs/svg/log.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // history. Hue cyan.
-    out property <IconData> history: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/history.svg") : @image-url("../assets/glyphs/svg/history.svg"), line: @image-url("../assets/glyphs/svg/history.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.cyan-grad }] };
-    // edit. Hue blue.
-    out property <IconData> edit: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/edit.svg") : @image-url("../assets/glyphs/svg/edit.svg"), line: @image-url("../assets/glyphs/svg/edit.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // warning. Hue amber.
-    out property <IconData> warning: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/warning.svg") : @image-url("../assets/glyphs/svg/warning.svg"), line: @image-url("../assets/glyphs/svg/warning.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.amber-grad }] };
-    // eye. Hue cyan.
-    out property <IconData> eye: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/eye.svg") : @image-url("../assets/glyphs/svg/eye.svg"), line: @image-url("../assets/glyphs/svg/eye.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.cyan-grad }] };
-    // home. Hue blue.
-    out property <IconData> home: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/home.svg") : @image-url("../assets/glyphs/svg/home.svg"), line: @image-url("../assets/glyphs/svg/home.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // appearance. Hue pink.
-    out property <IconData> appearance: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/appearance.svg") : @image-url("../assets/glyphs/svg/appearance.svg"), line: @image-url("../assets/glyphs/svg/appearance.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.pink-grad }] };
-    // person. Hue blue.
-    out property <IconData> person: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/person.svg") : @image-url("../assets/glyphs/svg/person.svg"), line: @image-url("../assets/glyphs/svg/person.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // cookie. Hue orange.
-    out property <IconData> cookie: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/cookie.svg") : @image-url("../assets/glyphs/svg/cookie.svg"), line: @image-url("../assets/glyphs/svg/cookie.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.orange-grad }] };
-    // key. Hue amber.
-    out property <IconData> key: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/key.svg") : @image-url("../assets/glyphs/svg/key.svg"), line: @image-url("../assets/glyphs/svg/key.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.amber-grad }] };
-    // theme. Hue orange.
-    out property <IconData> theme: { asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/theme.svg") : @image-url("../assets/glyphs/svg/theme.svg"), line: @image-url("../assets/glyphs/svg/theme.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.orange-grad }] };
-    // General (Fluent two-row options sliders) for Settings -> General tab. Hue blue.
-    out property <IconData> general: {
-        asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/general.svg") : @image-url("../assets/glyphs/svg/general.svg"), line: @image-url("../assets/glyphs/svg/general.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
-    // Frosted glass (smooth Fluent droplet) for Appearance -> Frosted. Hue cyan.
-    out property <IconData> frosted: {
-        asset: Theme.dark ? @image-url("../assets/glyphs/svg/dark/frosted.svg") : @image-url("../assets/glyphs/svg/frosted.svg"), line: @image-url("../assets/glyphs/svg/frosted.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.cyan-grad }] };
+    out property <IconData> all-downloads: { asset: root.dressed ? root.set[0] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/all-downloads.svg") : @image-url("../assets/glyphs/svg/all-downloads.svg"), line: @image-url("../assets/glyphs/svg/all-downloads.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> active: { asset: root.dressed ? root.set[1] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/active.svg") : @image-url("../assets/glyphs/svg/active.svg"), line: @image-url("../assets/glyphs/svg/active.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> queued: { asset: root.dressed ? root.set[2] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/queued.svg") : @image-url("../assets/glyphs/svg/queued.svg"), line: @image-url("../assets/glyphs/svg/queued.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> finished: { asset: root.dressed ? root.set[3] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/finished.svg") : @image-url("../assets/glyphs/svg/finished.svg"), line: @image-url("../assets/glyphs/svg/finished.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> failed: { asset: root.dressed ? root.set[4] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/failed.svg") : @image-url("../assets/glyphs/svg/failed.svg"), line: @image-url("../assets/glyphs/svg/failed.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> paused: { asset: root.dressed ? root.set[5] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/paused.svg") : @image-url("../assets/glyphs/svg/paused.svg"), line: @image-url("../assets/glyphs/svg/paused.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> documents: { asset: root.dressed ? root.set[6] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/documents.svg") : @image-url("../assets/glyphs/svg/documents.svg"), line: @image-url("../assets/glyphs/svg/documents.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> images: { asset: root.dressed ? root.set[7] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/images.svg") : @image-url("../assets/glyphs/svg/images.svg"), line: @image-url("../assets/glyphs/svg/images.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> videos: { asset: root.dressed ? root.set[8] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/videos.svg") : @image-url("../assets/glyphs/svg/videos.svg"), line: @image-url("../assets/glyphs/svg/videos.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> music: { asset: root.dressed ? root.set[9] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/music.svg") : @image-url("../assets/glyphs/svg/music.svg"), line: @image-url("../assets/glyphs/svg/music.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> archives: { asset: root.dressed ? root.set[10] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/archives.svg") : @image-url("../assets/glyphs/svg/archives.svg"), line: @image-url("../assets/glyphs/svg/archives.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> programs: { asset: root.dressed ? root.set[11] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/programs.svg") : @image-url("../assets/glyphs/svg/programs.svg"), line: @image-url("../assets/glyphs/svg/programs.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> disk-images: { asset: root.dressed ? root.set[12] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/disk-images.svg") : @image-url("../assets/glyphs/svg/disk-images.svg"), line: @image-url("../assets/glyphs/svg/disk-images.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> other: { asset: root.dressed ? root.set[13] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/other.svg") : @image-url("../assets/glyphs/svg/other.svg"), line: @image-url("../assets/glyphs/svg/other.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> tag: { asset: root.dressed ? root.set[14] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/tag.svg") : @image-url("../assets/glyphs/svg/tag.svg"), line: @image-url("../assets/glyphs/svg/tag.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> add: { asset: root.dressed ? root.set[15] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/add.svg") : @image-url("../assets/glyphs/svg/add.svg"), line: @image-url("../assets/glyphs/svg/add.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> play: { asset: root.dressed ? root.set[16] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/play.svg") : @image-url("../assets/glyphs/svg/play.svg"), line: @image-url("../assets/glyphs/svg/play.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> pause: { asset: root.dressed ? root.set[17] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/pause.svg") : @image-url("../assets/glyphs/svg/pause.svg"), line: @image-url("../assets/glyphs/svg/pause.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> stop: { asset: root.dressed ? root.set[18] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/stop.svg") : @image-url("../assets/glyphs/svg/stop.svg"), line: @image-url("../assets/glyphs/svg/stop.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> retry: { asset: root.dressed ? root.set[19] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/retry.svg") : @image-url("../assets/glyphs/svg/retry.svg"), line: @image-url("../assets/glyphs/svg/retry.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> trash: { asset: root.dressed ? root.set[20] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/trash.svg") : @image-url("../assets/glyphs/svg/trash.svg"), line: @image-url("../assets/glyphs/svg/trash.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> open: { asset: root.dressed ? root.set[21] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/open.svg") : @image-url("../assets/glyphs/svg/open.svg"), line: @image-url("../assets/glyphs/svg/open.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> folder: { asset: root.dressed ? root.set[22] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/folder.svg") : @image-url("../assets/glyphs/svg/folder.svg"), line: @image-url("../assets/glyphs/svg/folder.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> link: { asset: root.dressed ? root.set[23] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/link.svg") : @image-url("../assets/glyphs/svg/link.svg"), line: @image-url("../assets/glyphs/svg/link.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> copy: { asset: root.dressed ? root.set[24] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/copy.svg") : @image-url("../assets/glyphs/svg/copy.svg"), line: @image-url("../assets/glyphs/svg/copy.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> checklist: { asset: root.dressed ? root.set[25] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/checklist.svg") : @image-url("../assets/glyphs/svg/checklist.svg"), line: @image-url("../assets/glyphs/svg/checklist.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> search: { asset: root.dressed ? root.set[26] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/search.svg") : @image-url("../assets/glyphs/svg/search.svg"), line: @image-url("../assets/glyphs/svg/search.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> filter: { asset: root.dressed ? root.set[27] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/filter.svg") : @image-url("../assets/glyphs/svg/filter.svg"), line: @image-url("../assets/glyphs/svg/filter.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> settings: { asset: root.dressed ? root.set[28] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/settings.svg") : @image-url("../assets/glyphs/svg/settings.svg"), line: @image-url("../assets/glyphs/svg/settings.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> info: { asset: root.dressed ? root.set[29] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/info.svg") : @image-url("../assets/glyphs/svg/info.svg"), line: @image-url("../assets/glyphs/svg/info.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> speed: { asset: root.dressed ? root.set[30] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/speed.svg") : @image-url("../assets/glyphs/svg/speed.svg"), line: @image-url("../assets/glyphs/svg/speed.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> connections: { asset: root.dressed ? root.set[31] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/connections.svg") : @image-url("../assets/glyphs/svg/connections.svg"), line: @image-url("../assets/glyphs/svg/connections.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> verified: { asset: root.dressed ? root.set[32] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/verified.svg") : @image-url("../assets/glyphs/svg/verified.svg"), line: @image-url("../assets/glyphs/svg/verified.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> browser: { asset: root.dressed ? root.set[33] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/browser.svg") : @image-url("../assets/glyphs/svg/browser.svg"), line: @image-url("../assets/glyphs/svg/browser.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> extension: { asset: root.dressed ? root.set[34] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/extension.svg") : @image-url("../assets/glyphs/svg/extension.svg"), line: @image-url("../assets/glyphs/svg/extension.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> clipboard: { asset: root.dressed ? root.set[35] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/clipboard.svg") : @image-url("../assets/glyphs/svg/clipboard.svg"), line: @image-url("../assets/glyphs/svg/clipboard.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> batch: { asset: root.dressed ? root.set[36] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/batch.svg") : @image-url("../assets/glyphs/svg/batch.svg"), line: @image-url("../assets/glyphs/svg/batch.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> target: { asset: root.dressed ? root.set[37] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/target.svg") : @image-url("../assets/glyphs/svg/target.svg"), line: @image-url("../assets/glyphs/svg/target.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> schedule: { asset: root.dressed ? root.set[38] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/schedule.svg") : @image-url("../assets/glyphs/svg/schedule.svg"), line: @image-url("../assets/glyphs/svg/schedule.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> sort: { asset: root.dressed ? root.set[39] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/sort.svg") : @image-url("../assets/glyphs/svg/sort.svg"), line: @image-url("../assets/glyphs/svg/sort.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> more: { asset: root.dressed ? root.set[40] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/more.svg") : @image-url("../assets/glyphs/svg/more.svg"), line: @image-url("../assets/glyphs/svg/more.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> alert: { asset: root.dressed ? root.set[41] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/alert.svg") : @image-url("../assets/glyphs/svg/alert.svg"), line: @image-url("../assets/glyphs/svg/alert.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> update: { asset: root.dressed ? root.set[42] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/update.svg") : @image-url("../assets/glyphs/svg/update.svg"), line: @image-url("../assets/glyphs/svg/update.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> power: { asset: root.dressed ? root.set[43] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/power.svg") : @image-url("../assets/glyphs/svg/power.svg"), line: @image-url("../assets/glyphs/svg/power.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> bolt: { asset: root.dressed ? root.set[44] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/bolt.svg") : @image-url("../assets/glyphs/svg/bolt.svg"), line: @image-url("../assets/glyphs/svg/bolt.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> network: { asset: root.dressed ? root.set[45] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/network.svg") : @image-url("../assets/glyphs/svg/network.svg"), line: @image-url("../assets/glyphs/svg/network.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> log: { asset: root.dressed ? root.set[46] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/log.svg") : @image-url("../assets/glyphs/svg/log.svg"), line: @image-url("../assets/glyphs/svg/log.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> history: { asset: root.dressed ? root.set[47] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/history.svg") : @image-url("../assets/glyphs/svg/history.svg"), line: @image-url("../assets/glyphs/svg/history.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> edit: { asset: root.dressed ? root.set[48] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/edit.svg") : @image-url("../assets/glyphs/svg/edit.svg"), line: @image-url("../assets/glyphs/svg/edit.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> warning: { asset: root.dressed ? root.set[49] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/warning.svg") : @image-url("../assets/glyphs/svg/warning.svg"), line: @image-url("../assets/glyphs/svg/warning.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> eye: { asset: root.dressed ? root.set[50] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/eye.svg") : @image-url("../assets/glyphs/svg/eye.svg"), line: @image-url("../assets/glyphs/svg/eye.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> home: { asset: root.dressed ? root.set[51] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/home.svg") : @image-url("../assets/glyphs/svg/home.svg"), line: @image-url("../assets/glyphs/svg/home.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> appearance: { asset: root.dressed ? root.set[52] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/appearance.svg") : @image-url("../assets/glyphs/svg/appearance.svg"), line: @image-url("../assets/glyphs/svg/appearance.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> person: { asset: root.dressed ? root.set[53] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/person.svg") : @image-url("../assets/glyphs/svg/person.svg"), line: @image-url("../assets/glyphs/svg/person.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> cookie: { asset: root.dressed ? root.set[54] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/cookie.svg") : @image-url("../assets/glyphs/svg/cookie.svg"), line: @image-url("../assets/glyphs/svg/cookie.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> key: { asset: root.dressed ? root.set[55] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/key.svg") : @image-url("../assets/glyphs/svg/key.svg"), line: @image-url("../assets/glyphs/svg/key.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> theme: { asset: root.dressed ? root.set[56] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/theme.svg") : @image-url("../assets/glyphs/svg/theme.svg"), line: @image-url("../assets/glyphs/svg/theme.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> general: { asset: root.dressed ? root.set[57] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/general.svg") : @image-url("../assets/glyphs/svg/general.svg"), line: @image-url("../assets/glyphs/svg/general.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
+    out property <IconData> frosted: { asset: root.dressed ? root.set[58] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/frosted.svg") : @image-url("../assets/glyphs/svg/frosted.svg"), line: @image-url("../assets/glyphs/svg/frosted.svg"), uses-asset: root.in-colour, parts: [{ ink: IconPalette.blue-grad }] };
     // Browser marks: original vendor SVGs, shapes and colors unchanged.
     out property <IconData> chrome: { asset: @image-url("../assets/glyphs/sources/chrome.svg"), uses-asset: true };
     out property <IconData> firefox: { asset: @image-url("../assets/glyphs/sources/firefox.svg"), uses-asset: true };

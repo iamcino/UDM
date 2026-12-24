@@ -1065,6 +1065,7 @@ fn paint(g: &Rc<Gui>) {
     }
     if let Some(main) = g.ui.upgrade() {
         crate::kit_frame::follow_main_theme(&main, &window.global::<crate::Theme>());
+        crate::glyphs::dress(&window.global(), &window.global());
     }
     window.set_url_text(SharedString::from(draft.url.clone()));
     window.set_filename_text(SharedString::from(draft.filename.clone()));

@@ -62,6 +62,7 @@ mod flicker_tests;
 mod footer_tests;
 #[cfg(test)]
 mod grow_render_tests;
+mod glyphs;
 mod i18n;
 mod integration_boot;
 mod integration_dialog;

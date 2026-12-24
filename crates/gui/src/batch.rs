@@ -509,6 +509,7 @@ fn paint(g: &Rc<Gui>) {
      window.set_theme_frosted(frosted);
      window.invoke_apply_appearance();
      crate::kit_frame::follow_main_theme(&ui, &window.global::<crate::Theme>());
+     crate::glyphs::dress(&window.global(), &window.global());
 }
 #[cfg(test)]
 mod tests {

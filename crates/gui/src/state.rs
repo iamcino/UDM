@@ -1887,6 +1887,7 @@ fn refresh_popup(g: &Rc<Gui>) {
             &ui.global::<crate::Theme>(),
             &pop.global::<crate::Theme>(),
         );
+        crate::glyphs::dress(&pop.global(), &pop.global());
         crate::kit_frame::apply_popup_chrome(pop.window(), family, frosted, dark);
     }
     drop(borrowed_popup);
@@ -5165,6 +5166,7 @@ fn follow_native_theme(ui: &AppWindow) {
     let theme = ui.global::<crate::Theme>();
     theme.set_reduced_transparency(reduce);
     theme.set_mica_active(mica_active);
+    crate::glyphs::dress(&ui.global(), &theme);
     crate::tray::set_menu_theme(dark);
     crate::first_frame::set_background(ui.get_first_frame_bg());
 }

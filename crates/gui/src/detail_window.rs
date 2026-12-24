@@ -640,6 +640,7 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
                 &ui.global::<crate::Theme>(),
                 &job.window.global::<crate::Theme>(),
             );
+            crate::glyphs::dress(&job.window.global(), &job.window.global());
         }
         apply_model(&job.window, &job.model);
     }
