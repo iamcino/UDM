@@ -279,12 +279,15 @@ export component SetRow inherits Rectangle {
         background: Theme.separator;
     }
     HorizontalLayout {
-        padding-left: root.indent ? 48px : 16px;
+        padding-left: root.indent ? 48px : root.has-glyph ? 14px : 16px;
         padding-right: 14px;
         padding-top: 8px;
         padding-bottom: 8px;
         spacing: 12px;
+        // A drawing keeps 2px free on each side. Without them it stands on the
+        // same line as everything else in the card.
         if root.has-glyph: VerticalLayout {
+            padding-right: 2px;
             alignment: center;
             Icon {
                 property <length> side: 20px;

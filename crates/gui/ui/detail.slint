@@ -82,10 +82,12 @@ component CardRow inherits Rectangle {
     // Tooltip and the copy button give all of a long link or path.
     height: 44px + Theme.line-grow;
     HorizontalLayout {
-        padding-left: 14px;
+        // The drawing stands on the line of the card, not its box.
+        padding-left: 12px;
         padding-right: root.copyable ? 6px : 14px;
         spacing: 12px;
         VerticalLayout {
+            padding-right: 2px;
             horizontal-stretch: 0;
             alignment: center;
             Icon { width: 18px; height: 18px; icon: root.icon; color: Theme.label2; }
