@@ -96,6 +96,15 @@ export component PageTab inherits Rectangle {
     }
 }
 
+// The parts of the caption strip that take clicks, in logical pixels: the left
+// group from the left edge, the right group from the right edge.
+export struct CaptionParts {
+    left: float,
+    left-end: float,
+    right-end: float,
+    right: float,
+}
+
 export component CaptionRow inherits Rectangle {
     in property <int> view;
     in property <int> library;
@@ -107,18 +116,16 @@ export component CaptionRow inherits Rectangle {
     // Room of the window's own buttons at the right.
     in property <length> buttons;
     callback go(int, int);
-    // From and to of the parts that take clicks: the left group from the left
-    // edge, the right group from the right edge.
-    callback placed(length, length, length, length);
+    out property <CaptionParts> parts: {
+        left: left.x / 1px,
+        left-end: (left.x + left.width) / 1px,
+        right-end: (root.width - right.x - right.width) / 1px,
+        right: (root.width - right.x) / 1px,
+    };
 
     property <bool> searching: root.filter != "";
     height: 44px;
 
-    function report() {
-        root.placed(left.x, left.x + left.width, root.width - right.x - right.width, root.width - right.x);
-    }
-    init => { root.report(); }
-    changed width => { root.report(); }
     changed filter-focus-token => { root.searching = true; field.ask += 1; }
     out property <bool> holds-focus: downloads.focused || finished-tab.focused || queues.focused || gear.focused;
 
@@ -128,7 +135,6 @@ export component CaptionRow inherits Rectangle {
         width: self.preferred-width;
         height: 32px + Theme.line-grow;
         spacing: 4px;
-        changed width => { root.report(); }
         VerticalLayout {
             padding-right: 8px;
             alignment: center;
@@ -168,7 +174,6 @@ export component CaptionRow inherits Rectangle {
         width: self.preferred-width;
         height: 32px + Theme.line-grow;
         spacing: 4px;
-        changed width => { root.report(); }
         field := Rectangle {
             property <int> ask;
             width: root.searching ? 220px : 0px;

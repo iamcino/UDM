@@ -1030,7 +1030,13 @@ pub(crate) fn sync_maximized(g: &Rc<Gui>) {
     }
     ui.set_window_maximized(crate::win32_theme::is_zoomed(hwnd));
     // After the kit has put its own frame in place.
-    if ui.get_frame().native {
+    let frame = ui.get_frame();
+    if frame.native {
+        let parts = ui.get_caption_parts();
+        crate::caption::place(
+            [parts.left, parts.left_end, parts.right_end, parts.right],
+            frame.caption_height,
+        );
         crate::caption::install(hwnd);
     }
 }
@@ -1054,12 +1060,6 @@ fn close_main_window(g: &Rc<Gui>) {
 }
 
 fn wire_chrome_callbacks(ui: &AppWindow, gui: &Rc<Gui>) {
-    let g = gui.clone();
-    ui.on_caption_placed(move |a, b, c, d| {
-        if let Some(ui) = g.ui.upgrade() {
-            crate::caption::place([a, b, c, d], ui.get_frame().caption_height);
-        }
-    });
     let g = gui.clone();
     ui.on_chrome_close(move || close_main_window(&g));
     let g = gui.clone();
