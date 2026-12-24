@@ -66,6 +66,7 @@ pub struct Http12Client {
     h2_only: bool,
     read_timeout: bool,
     redirect_limit: u32,
+    logins: Arc<crate::sites::Logins>,
     // Serial entry through headers also bounds cold pre-ALPN opens.
     // This is a request-entry bound, never a socket census.
     headers_gate: Arc<tokio::sync::Mutex<()>>,
@@ -214,7 +215,9 @@ impl Http12Client {
                 })
                 .redirect(Policy::none());
         }
-        if !settings.use_system_proxy {
+        if let Some(own) = &settings.own_proxy {
+            builder = builder.proxy(own.client_proxy()?);
+        } else if !settings.use_system_proxy {
             builder = builder.no_proxy();
         }
         if h2_only {
@@ -237,6 +240,7 @@ impl Http12Client {
             h2_only,
             read_timeout,
             redirect_limit: settings.max_redirects,
+            logins: settings.logins.clone(),
             headers_gate: Arc::new(tokio::sync::Mutex::new(())),
         })
     }
@@ -258,8 +262,9 @@ impl Http12Client {
 
     async fn send_redirecting(&self, spec: &RequestSpec) -> Result<Response> {
         let mut current = spec.clone();
+        let mut may_log_in = true;
         for hop in 0..=self.redirect_limit {
-            let response = self.send_once(&current).await?;
+            let response = self.send_once(&current, may_log_in).await?;
             if let Some(family) = self.family {
                 if !family.accepts(response.remote_addr()) {
                     return Err(Error::InvalidResponse(
@@ -284,6 +289,9 @@ impl Http12Client {
                     "family redirect limit or scheme".into(),
                 ));
             }
+            // A redirect from https to http must not draw the password out
+            // in the clear.
+            may_log_in &= response.url().scheme() != "https" || next.scheme() == "https";
             if next.origin() != response.url().origin() {
                 current.extra_headers.clear();
             }
@@ -300,7 +308,7 @@ impl Http12Client {
         Err(Error::InvalidResponse("family redirect limit".into()))
     }
 
-    async fn send_once(&self, spec: &RequestSpec) -> Result<Response> {
+    async fn send_once(&self, spec: &RequestSpec, may_log_in: bool) -> Result<Response> {
         let mut builder: RequestBuilder = match spec.method {
             Method::GET => self.client.get(&spec.url),
             Method::HEAD => self.client.head(&spec.url),
@@ -321,6 +329,23 @@ impl Http12Client {
             let name = HeaderName::from_bytes(name.as_bytes())
                 .map_err(|e| Error::Other(format!("bad header name `{name}`: {e}")))?;
             builder = builder.header(name, value.as_str());
+        }
+        // What the browser sent with this download wins over the saved login.
+        let has_auth = spec
+            .extra_headers
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case("authorization"));
+        if may_log_in && !has_auth && !self.logins.is_empty() {
+            let login = url::Url::parse(&spec.url)
+                .ok()
+                .filter(|url| url.username().is_empty())
+                .and_then(|url| self.logins.basic_for(&url));
+            if let Some(login) = login {
+                let mut value = HeaderValue::from_str(&login)
+                    .map_err(|_| Error::Other("the login for this site is not valid".into()))?;
+                value.set_sensitive(true);
+                builder = builder.header(http::header::AUTHORIZATION, value);
+            }
         }
         if let Some(ua) = &spec.user_agent_override {
             builder = builder.header(http::header::USER_AGENT, ua.as_str());
@@ -434,5 +459,139 @@ mod tests {
             assert_eq!(response.text().await.unwrap(), "ok");
             job.await.unwrap();
         }
+    }
+
+    /// Answers one request per given response and hands back what it got.
+    async fn serve(answers: Vec<String>) -> (u16, tokio::task::JoinHandle<Vec<String>>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let job = tokio::spawn(async move {
+            let mut seen = Vec::new();
+            for answer in answers {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut request = vec![0; 4096];
+                let n = stream.read(&mut request).await.unwrap();
+                seen.push(String::from_utf8_lossy(&request[..n]).to_lowercase());
+                stream.write_all(answer.as_bytes()).await.unwrap();
+            }
+            seen
+        });
+        (port, job)
+    }
+
+    fn ok() -> String {
+        "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".into()
+    }
+
+    fn logins(site: &str) -> Arc<crate::sites::Logins> {
+        Arc::new(crate::sites::Logins::new([(
+            site.to_string(),
+            crate::sites::Login {
+                user: "me".into(),
+                password: "pw".into(),
+            },
+        )]))
+    }
+
+    #[tokio::test]
+    async fn a_site_login_stays_with_its_site() {
+        let (other, other_job) = serve(vec![ok()]).await;
+        let away = format!(
+            "HTTP/1.1 302 Found\r\nLocation: http://localhost:{other}/f\r\n\
+             Content-Length: 0\r\nConnection: close\r\n\r\n"
+        );
+        let (port, job) = serve(vec![away, ok()]).await;
+        let mut settings = settings();
+        settings.use_system_proxy = false;
+        settings.logins = logins("127.0.0.1");
+        let client = Http12Client::new(&settings).unwrap();
+        let url = format!("http://127.0.0.1:{port}/f");
+        client.send(&RequestSpec::get(&url)).await.unwrap();
+        // A login the browser sent wins over the saved one.
+        let own = RequestSpec::get(&url).with_header("Authorization", "Bearer x");
+        client.send(&own).await.unwrap();
+
+        let seen = job.await.unwrap();
+        assert!(
+            seen[0].contains("authorization: basic bwu6chc="),
+            "{}",
+            seen[0]
+        );
+        assert!(seen[1].contains("authorization: bearer x"), "{}", seen[1]);
+        assert!(!seen[1].contains("basic"), "{}", seen[1]);
+        let elsewhere = &other_job.await.unwrap()[0];
+        assert!(!elsewhere.contains("authorization"), "{elsewhere}");
+    }
+
+    fn through(address: String) -> NetSettings {
+        let mut own = crate::config::Settings::default();
+        own.own_proxy.on = true;
+        own.own_proxy.address = address;
+        own.own_proxy.user = "me".into();
+        NetSettings::from_settings(&own)
+    }
+
+    #[tokio::test]
+    async fn requests_go_through_the_persons_http_proxy() {
+        let (port, job) = serve(vec![ok()]).await;
+        let client = Http12Client::new(&through(format!("http://127.0.0.1:{port}"))).unwrap();
+        client
+            .send(&RequestSpec::get("http://files.example/f"))
+            .await
+            .unwrap();
+        let seen = &job.await.unwrap()[0];
+        assert!(seen.starts_with("get http://files.example/f "), "{seen}");
+        assert!(seen.contains("proxy-authorization: basic bwu6"), "{seen}");
+
+        // The local network is reached directly: this proxy is gone.
+        let (nas, nas_job) = serve(vec![ok()]).await;
+        client
+            .send(&RequestSpec::get(&format!("http://127.0.0.1:{nas}/f")))
+            .await
+            .unwrap();
+        assert!(nas_job.await.unwrap()[0].starts_with("get /f "));
+    }
+
+    #[tokio::test]
+    async fn a_socks_proxy_gets_the_name_and_the_login() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let job = tokio::spawn(async move {
+            let (mut s, _) = listener.accept().await.unwrap();
+            let mut head = [0u8; 2];
+            s.read_exact(&mut head).await.unwrap();
+            let mut methods = vec![0; head[1] as usize];
+            s.read_exact(&mut methods).await.unwrap();
+            assert!(methods.contains(&2), "offers a login: {methods:?}");
+            s.write_all(&[5, 2]).await.unwrap();
+            // RFC 1929: version, user, password.
+            s.read_exact(&mut head).await.unwrap();
+            let mut user = vec![0; head[1] as usize];
+            s.read_exact(&mut user).await.unwrap();
+            let mut password = vec![0; s.read_u8().await.unwrap() as usize];
+            s.read_exact(&mut password).await.unwrap();
+            s.write_all(&[1, 0]).await.unwrap();
+            let mut connect = [0u8; 5];
+            s.read_exact(&mut connect).await.unwrap();
+            assert_eq!(connect[3], 3, "asks by name, not by address");
+            let mut name = vec![0; connect[4] as usize];
+            s.read_exact(&mut name).await.unwrap();
+            let port = s.read_u16().await.unwrap();
+            s.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).await.unwrap();
+            let mut request = vec![0; 4096];
+            let _ = s.read(&mut request).await.unwrap();
+            s.write_all(ok().as_bytes()).await.unwrap();
+            (user, String::from_utf8(name).unwrap(), port)
+        });
+        let client = Http12Client::new(&through(format!("socks5://127.0.0.1:{port}"))).unwrap();
+        client
+            .send(&RequestSpec::get("http://files.example/f"))
+            .await
+            .unwrap();
+        let (user, name, port) = job.await.unwrap();
+        assert_eq!(user, b"me");
+        assert_eq!((name.as_str(), port), ("files.example", 80));
     }
 }

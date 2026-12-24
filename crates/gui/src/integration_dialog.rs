@@ -1181,6 +1181,20 @@ fn open_next(g: &Rc<Gui>) {
     }
 }
 
+/// The folder a dialog starts with instead of the category's: the one set
+/// for the site, else the last one confirmed for the category.
+fn preset_dir(
+    settings: &usagi::config::Settings,
+    url: &str,
+    category: Option<&str>,
+) -> Option<String> {
+    crate::net_page::site_dir(settings, url).or_else(|| {
+        category
+            .and_then(|id| settings.remember_dir_by_category.get(id))
+            .cloned()
+    })
+}
+
 /// The decision the dialog would start with for one entry: settings
 /// categories adopted, the initial draft, and the remembered folder for
 /// the inferred category. Mirrors `open_front`'s draft init plus
@@ -1197,12 +1211,9 @@ fn dialog_default_decision(
         .map(initial_filename)
         .unwrap_or_default();
     let mut draft = DialogDraft::initial(settings.auto_categorize, &filename, &rules);
-    if let Some(dir) = draft
-        .category_id
-        .as_deref()
-        .and_then(|id| settings.remember_dir_by_category.get(id))
-    {
-        draft.note_dir_edit(dir);
+    let url = entry.intent.as_ref().map_or("", |intent| &intent.url);
+    if let Some(dir) = preset_dir(settings, url, draft.category_id.as_deref()) {
+        draft.note_dir_edit(&dir);
     }
     draft.decision(&settings.download_dir(), &rules)
 }
@@ -1293,13 +1304,8 @@ fn open_front(g: &Rc<Gui>, entry: DiscoveryEntry) {
         // (if any) is preselected as a sticky manual override so the next
         // integration of the same category lands in the last confirmed directory.
         ui.remember_dir = false;
-        if let Some(dir) = ui
-            .draft
-            .category_id
-            .as_deref()
-            .and_then(|id| settings.remember_dir_by_category.get(id))
-        {
-            ui.draft.note_dir_edit(dir);
+        if let Some(dir) = preset_dir(&settings, &url, ui.draft.category_id.as_deref()) {
+            ui.draft.note_dir_edit(&dir);
         }
         ui.probed = ProbeState::Pending;
         ui.probe_error = None;

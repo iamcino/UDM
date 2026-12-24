@@ -349,6 +349,13 @@ impl Error {
 fn http_status_text(status: u16, url: &str, retry_after: Option<Duration>) -> String {
     let mut text = if status == 429 {
         format!("rate limited by the server (HTTP 429) for {url}")
+    } else if status == 401 {
+        format!(
+            "server returned HTTP 401 for {url}: it wants a login. \
+             Add one in Settings > Connection > Sites, or use a new link"
+        )
+    } else if status == 407 {
+        format!("the proxy wants a login (HTTP 407) for {url}")
     } else {
         format!("server returned HTTP {status} for {url}")
     };

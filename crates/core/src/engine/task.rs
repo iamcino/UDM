@@ -1241,6 +1241,7 @@ async fn transfer(
     if ctx.settings.dual_stack_paths || experiment.is_some() {
         let settings = ctx.state.net.settings();
         let eligible = !ctx.settings.use_system_proxy
+            && !ctx.settings.own_proxy.on
             && !settings.use_system_proxy
             && ctx.state.net.effective_pref(plan.pref) != TransportPref::Http3Only
             && plan.bound.is_some()

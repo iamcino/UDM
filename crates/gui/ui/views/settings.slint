@@ -2,13 +2,14 @@ import { Glyphs } from "../glyphs.slint";
 import { AccentPicker, AppearanceEvents, ComboBox, Lang, Slider, TextField, Icon, Cino, IconData, DialogFrame, DialogHeader, DialogBody, DialogFooter, PillButton, Switch, PageHeader } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 import { AfterDonePage } from "../after_done.slint";
+import { NetPage } from "../net_state.slint";
 import { CategoryRuleRow } from "../model.slint";
 // Settings form. Values live in window properties; "Save" pushes them to the
 // engine, which persists them into the redb file.
 
 import { Theme, Segmented, SmoothRect, Motion, InputModality, FocusRing, Fluent } from "@cino-ui";
 import { UdmState } from "../state.slint";
-import { ActionButton, BrandButton, CountBox, SectionTitle, CinoScrollView } from "../widgets.slint";
+import { ActionButton, BrandButton, CountBox, SectionTitle, CinoScrollView, TimeField, SecretField } from "../widgets.slint";
 
 
 // On-demand browser-integration guidance. The overlay is part of the
@@ -458,7 +459,6 @@ export component SettingsView inherits Rectangle {
     in-out property <int> transport-index;
     in-out property <int> conflict-index;
     in-out property <bool> http3;
-    in-out property <bool> proxy;
     in-out property <bool> verify;
     in-out property <bool> auto-categorize;
     in-out property <string> user-agent;
@@ -583,7 +583,6 @@ export component SettingsView inherits Rectangle {
     changed transport-index => { root.queue-save(); }
     changed conflict-index => { root.queue-save(); }
     changed http3 => { root.queue-save(); }
-    changed proxy => { root.queue-save(); }
     changed verify => { root.queue-save(); }
     changed auto-categorize => { root.queue-save(); }
     changed user-agent => { root.queue-save(); }
@@ -951,6 +950,41 @@ export component SettingsView inherits Rectangle {
                                 }
                             }
                             SetRow {
+                                glyph: Glyphs.schedule;
+                                title: I18n.tr("Another limit for part of the day");
+                                note: NetPage.hours-now ? I18n.tr("In use now.") : "";
+                                Switch {
+                                    accessible-label: I18n.tr("Another limit for part of the day");
+                                    checked <=> NetPage.hours-on;
+                                    toggled => { NetPage.hours-edited(); }
+                                }
+                            }
+                            if NetPage.hours-on: SetRow {
+                                has-glyph: false;
+                                indent: true;
+                                title: I18n.tr("Every day");
+                                note: NetPage.hours-error;
+                                note-color: UdmState.err;
+                                TimeField {
+                                    label: I18n.tr("Start at");
+                                    value <=> NetPage.hours-from;
+                                    committed => { NetPage.hours-edited(); }
+                                }
+                                Text { text: "–"; color: Theme.label2; vertical-alignment: center; font-size: 13px * UdmState.text-scale; }
+                                TimeField {
+                                    label: I18n.tr("Stop at");
+                                    value <=> NetPage.hours-to;
+                                    committed => { NetPage.hours-edited(); }
+                                }
+                                ComboBox {
+                                    width: 130px;
+                                    label: I18n.tr("Another limit for part of the day");
+                                    model: NetPage.hours-options;
+                                    current-index <=> NetPage.hours-index;
+                                    selected => { NetPage.hours-edited(); }
+                                }
+                            }
+                            SetRow {
                                 glyph: Glyphs.retry;
                                 title: I18n.tr("Try again after an error");
                                 note: I18n.tr("Up to 3 times, 30 seconds apart, when the network fails.");
@@ -1011,10 +1045,78 @@ export component SettingsView inherits Rectangle {
                             }
                             SetRow {
                                 glyph: Glyphs.network;
-                                title: I18n.tr("Use the system proxy");
-                                note: I18n.tr("HTTP/3 turns off for addresses that go through a proxy.");
+                                title: "Proxy";
+                                note: NetPage.proxy-mode == 2 ? I18n.tr("The local network is reached directly.")
+                                    : I18n.tr("HTTP/3 turns off for addresses that go through a proxy.");
+                                last: NetPage.proxy-mode != 2;
+                                ComboBox {
+                                    width: 180px;
+                                    label: "Proxy";
+                                    model: [I18n.tr("Same as Windows"), I18n.tr("No proxy"), I18n.tr("My own")];
+                                    current-index <=> NetPage.proxy-mode;
+                                    selected => { NetPage.proxy-edited(); }
+                                }
+                            }
+                            if NetPage.proxy-mode == 2: SetRow {
+                                has-glyph: false;
+                                indent: true;
+                                title: I18n.tr("Address");
+                                note: NetPage.proxy-error;
+                                note-color: UdmState.err;
+                                TextField {
+                                    horizontal-stretch: 0;
+                                    width: min(280px, root.form-w - 300px);
+                                    label: I18n.tr("Address");
+                                    placeholder: "socks5://host:1080";
+                                    text <=> NetPage.proxy-address;
+                                    accepted(value) => { NetPage.proxy-edited(); }
+                                    changed has-focus => { if (!self.has-focus) { NetPage.proxy-edited(); } }
+                                }
+                            }
+                            if NetPage.proxy-mode == 2: SetRow {
+                                has-glyph: false;
+                                indent: true;
+                                title: I18n.tr("Login");
                                 last: true;
-                                Switch { checked <=> root.proxy; }
+                                TextField {
+                                    horizontal-stretch: 0;
+                                    width: 150px;
+                                    label: I18n.tr("User name");
+                                    placeholder: I18n.tr("User name");
+                                    text <=> NetPage.proxy-user;
+                                    accepted(value) => { NetPage.proxy-edited(); }
+                                    changed has-focus => { if (!self.has-focus) { NetPage.proxy-edited(); } }
+                                }
+                                SecretField {
+                                    horizontal-stretch: 0;
+                                    width: 150px;
+                                    label: I18n.tr("Password");
+                                    placeholder: NetPage.proxy-has-password ? I18n.tr("Saved") : I18n.tr("Password");
+                                    text <=> NetPage.proxy-password;
+                                    accepted => { NetPage.proxy-edited(); }
+                                    changed has-focus => { if (!self.has-focus) { NetPage.proxy-edited(); } }
+                                }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        GroupTitle { text: I18n.tr("Sites"); }
+                        SetCard {
+                            SetRow {
+                                glyph: Glyphs.key;
+                                title: I18n.tr("Folder, connections and login per site");
+                                note: I18n.tr("For example your NAS, or a site that allows few connections.");
+                                last: NetPage.sites.length == 0;
+                                ActionButton { label: I18n.tr("Add site"); icon: Glyphs.add; secondary: true; clicked => { NetPage.edit(-1); } }
+                            }
+                            for row[i] in NetPage.sites: SetRow {
+                                has-glyph: false;
+                                indent: true;
+                                title: row.site;
+                                note: row.detail;
+                                last: i == NetPage.sites.length - 1;
+                                ActionButton { label: I18n.tr("Edit"); compact: true; secondary: true; clicked => { NetPage.edit(i); } }
                             }
                         }
                     }

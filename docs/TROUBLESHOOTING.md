@@ -11,7 +11,7 @@
 | It starts again instead of continuing | The server doesn't support continuing, or the file on the server changed. |
 | It is at 100% but not finished | UDM is writing the last part and checking the file. Large files take a little longer. |
 | It is slower than expected | Check **Speed limit**. Try fewer connections if the server limits them. |
-| A company network that needs a proxy | Keep **Use the system proxy** on in **Settings > Connection** and don't choose **HTTP/3 only**. |
+| A company network that needs a proxy | Keep **Proxy** on **Same as Windows** in **Settings > Connection**, or enter your own there, and don't choose **HTTP/3 only**. |
 | A queue didn't start on time | UDM must be open and the computer awake. See [Queues](QUEUES.md#good-to-know). |
 
 ## Browser

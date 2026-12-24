@@ -685,6 +685,7 @@ pub fn setup(
     let g = gui.clone();
     crate::queue_page::wire(ui, &g);
     crate::after_done::wire(ui, &g);
+    crate::net_page::wire(ui, &g);
     ui.on_menu_command(move |id| {
         if let Some(command) = Command::from_id(id.as_str()) {
             invoke_command(&g, command);
@@ -2830,6 +2831,7 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
     publish_strip(&ui, &snapshots, &selected);
     publish_menu(&ui, &snapshots, &selected);
     let waiting = crate::queue_page::publish(g, &ui, &snapshots);
+    crate::net_page::tick(g, &ui);
     g.taskbar.borrow_mut().show(
         crate::win32_theme::hwnd_of(ui.window()),
         crate::taskbar::progress(
@@ -4001,7 +4003,6 @@ fn save_settings_with(g: &Rc<Gui>, quiet: bool) {
         _ => ConflictPolicy::UniqueSuffix,
     };
     s.http3_enabled = ui.get_set_http3();
-    s.use_system_proxy = ui.get_set_proxy();
     s.verify_checksums = ui.get_set_verify();
     s.auto_categorize = ui.get_set_auto_categorize();
     s.close_to_tray = ui.get_set_close_to_tray();
@@ -5258,7 +5259,7 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
         ConflictPolicy::Fail => 2,
     });
     ui.set_set_http3(s.http3_enabled);
-    ui.set_set_proxy(s.use_system_proxy);
+    crate::net_page::publish(ui, s);
     ui.set_set_verify(s.verify_checksums);
     ui.set_set_auto_categorize(s.auto_categorize);
     ui.set_set_close_to_tray(s.close_to_tray);
@@ -7023,6 +7024,7 @@ mod a1_render_tests {
         ui.on_find_requested(move || focus_filter(&gc));
         crate::queue_page::wire(&ui, &g);
         crate::after_done::wire(&ui, &g);
+        crate::net_page::wire(&ui, &g);
         ui.invoke_focus_root();
         refresh_ui(&g);
         // Park the pointer on the empty bar. Hover is pointer-driven and the

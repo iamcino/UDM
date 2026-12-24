@@ -33,7 +33,12 @@ pub struct NetSettings {
     pub connect_timeout: Duration,
     pub stall_timeout: Duration,
     pub max_redirects: u32,
+    /// Requests go through a proxy: the system's or UDM's own.
     pub use_system_proxy: bool,
+    /// UDM's own proxy. It replaces the system's.
+    pub own_proxy: Option<ProxyRoute>,
+    /// Logins the person set for a site.
+    pub logins: std::sync::Arc<crate::sites::Logins>,
     pub http3_enabled: bool,
     pub learn_alt_svc: bool,
     pub alt_svc_max_age: Duration,
@@ -49,13 +54,81 @@ impl NetSettings {
             connect_timeout: Duration::from_secs(s.connect_timeout_secs),
             stall_timeout: Duration::from_secs(s.stall_timeout_secs),
             max_redirects: s.max_redirects,
-            use_system_proxy: s.use_system_proxy,
+            use_system_proxy: s.use_system_proxy || s.own_proxy.on,
+            own_proxy: s
+                .own_proxy
+                .on
+                .then(|| ProxyRoute::from_settings(&s.own_proxy)),
+            logins: std::sync::Arc::new(crate::sites::Logins::from_rules(&s.site_rules)),
             http3_enabled: s.http3_enabled,
             learn_alt_svc: s.learn_alt_svc,
             alt_svc_max_age: Duration::from_secs(s.alt_svc_max_age_secs),
             h3_ipv4_only: s.dual_stack_paths,
             default_pref: s.transport_pref,
         }
+    }
+}
+
+/// UDM's own proxy with its login unsealed. Never logged.
+#[derive(Clone)]
+pub struct ProxyRoute {
+    address: String,
+    login: Option<crate::sites::Login>,
+}
+
+/// Addresses that never go through UDM's own proxy: this computer and the
+/// local network, where a NAS lives.
+const LOCAL: &str = "localhost,.local,127.0.0.0/8,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,\
+                     169.254.0.0/16,fc00::/7,fe80::/10";
+
+impl std::fmt::Debug for ProxyRoute {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProxyRoute")
+            .field("address", &self.address)
+            .field("login", &self.login.is_some())
+            .finish()
+    }
+}
+
+impl ProxyRoute {
+    fn from_settings(own: &crate::sites::OwnProxy) -> Self {
+        let password = crate::request_context::unseal_text(&own.password_sealed);
+        ProxyRoute {
+            address: own.address.clone(),
+            login: (!own.user.is_empty()).then(|| crate::sites::Login {
+                user: own.user.clone(),
+                password: password.unwrap_or_default(),
+            }),
+        }
+    }
+
+    /// The proxy for the HTTP/1.1 and HTTP/2 client.
+    pub(crate) fn client_proxy(&self) -> Result<reqwest::Proxy> {
+        let bad = || Error::Other("the proxy address in Settings is not valid".into());
+        // SOCKS: let the proxy look names up too, so they do not leak to the
+        // local DNS server.
+        let address =
+            crate::sites::parse_proxy(&self.address)?.replacen("socks5://", "socks5h://", 1);
+        let mut url = Url::parse(&address).map_err(|_| bad())?;
+        if let Some(login) = &self.login {
+            url.set_username(&login.user).map_err(|_| bad())?;
+            url.set_password(Some(&login.password)).map_err(|_| bad())?;
+        }
+        Ok(reqwest::Proxy::all(url)
+            .map_err(|_| bad())?
+            .no_proxy(reqwest::NoProxy::from_string(LOCAL)))
+    }
+
+    /// Which addresses go through it, for the HTTP/3 decision.
+    fn matcher(&self) -> Matcher {
+        Matcher::builder().all("http://own.proxy").no(LOCAL).build()
+    }
+}
+
+fn proxy_matcher(settings: &NetSettings) -> Option<Matcher> {
+    match &settings.own_proxy {
+        Some(own) => Some(own.matcher()),
+        None => settings.use_system_proxy.then(Matcher::from_system),
     }
 }
 
@@ -490,7 +563,7 @@ impl NetStack {
         } else {
             None
         };
-        let system_proxy = net_settings.use_system_proxy.then(Matcher::from_system);
+        let system_proxy = proxy_matcher(&net_settings);
         Ok(NetStack {
             inner: Arc::new(Inner {
                 h2_experiment: RwLock::new(None),
@@ -688,7 +761,7 @@ impl NetStack {
         self.inner.http.write().rebuild(&next)?;
         self.inner.http_no_read_timeout.write().rebuild(&next)?;
         self.inner.test_roots.write().clear();
-        *self.inner.system_proxy.write() = next.use_system_proxy.then(Matcher::from_system);
+        *self.inner.system_proxy.write() = proxy_matcher(&next);
         {
             let mut slot = self.inner.h3.write();
             if next.http3_enabled && slot.is_none() {
@@ -1292,6 +1365,13 @@ impl NetStack {
         }
         let https_port = url.port_or_known_default().unwrap_or(443);
         let key = origin_key(&host, https_port);
+        // A login is only added to HTTP/1.1 and HTTP/2 requests. The person's
+        // own proxy is never gone around, not even for "HTTP/3 only".
+        if settings.logins.basic_for(url).is_some()
+            || (settings.own_proxy.is_some() && self.is_system_proxied(url))
+        {
+            return None;
+        }
         // QUIC cannot go through an HTTP proxy. Where the system routes this
         // address through one, going around it would leak or simply fail.
         if pref != TransportPref::Http3Only
@@ -1590,6 +1670,35 @@ mod tests {
             .put(AltSvcEntry::new("cdn.example", 443, 3600));
         let url = Url::parse("https://cdn.example/file.bin").unwrap();
         assert!(stack.h3_target(&url, TransportPref::Auto).is_some());
+    }
+
+    #[test]
+    fn the_persons_own_proxy_and_logins_never_go_over_quic() {
+        let stack = stack();
+        let target = |url: &str| {
+            stack
+                .h3_target(&Url::parse(url).unwrap(), TransportPref::Http3Only)
+                .is_some()
+        };
+        assert!(target("https://files.example/f"));
+        let mut settings = Settings::default();
+        settings.own_proxy.on = true;
+        settings.own_proxy.address = "socks5://p.example:1080".into();
+        stack.update_settings(&settings).unwrap();
+        assert!(!target("https://files.example/f"));
+        assert!(stack.settings().use_system_proxy, "counts as proxied");
+
+        stack.update_settings(&Settings::default()).unwrap();
+        assert!(target("https://files.example/f"));
+        stack.inner.settings.write().logins = Arc::new(crate::sites::Logins::new([(
+            "files.example".to_string(),
+            crate::sites::Login {
+                user: "me".into(),
+                password: "pw".into(),
+            },
+        )]));
+        assert!(!target("https://files.example/f"));
+        assert!(target("https://other.example/f"));
     }
 
     #[test]
