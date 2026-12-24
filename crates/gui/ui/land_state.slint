@@ -24,11 +24,12 @@ export global LandPage {
     callback row-hovered(string, bool);
     callback repaint();
     // The progress of one file in the material of the theme: width, height,
-    // pixels per logical pixel, 0 to 1, colour number, theme, dark.
-    pure callback bar(float, float, float, float, int, int, bool) -> image;
+    // pixels per logical pixel, 0 to 1, colour number, theme, dark, accent.
+    pure callback bar(float, float, float, float, int, int, bool, color) -> image;
     // A file as the parts it is fetched in ("size,done" for each): width,
-    // height, pixels per logical pixel, theme, dark, colour outside materials.
-    pure callback parts(string, float, float, float, int, bool, color) -> image;
+    // height, pixels per logical pixel, theme (-1 for none), dark, colour outside
+    // materials, accent.
+    pure callback parts(string, float, float, float, int, bool, color, color) -> image;
     // A small landscape to choose a theme by: theme, width, height, pixels
     // per logical pixel, dark, accent.
     pure callback sample(int, float, float, float, bool, color) -> image;

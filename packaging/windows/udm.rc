@@ -17,8 +17,11 @@
 // 1 = the application manifest (asInvoker, DPI aware, long paths)
 1 RT_MANIFEST "app.manifest"
 
-// 2 = application icon (shown in Explorer, taskbar, Alt-Tab)
-2 ICON "icon.ico"
+// 3 = the application icon, 2 or 4 = the one for Christmas. Explorer and
+// shortcuts show the lowest number, so build.rs says 2 in December. The
+// window and taskbar icons are picked while UDM runs (kit_frame.rs).
+3 ICON "icon.ico"
+UDM_CHRISTMAS_ICON ICON "icon-christmas.ico"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION     VER_FILEVERSION

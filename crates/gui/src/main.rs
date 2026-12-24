@@ -61,6 +61,9 @@ mod first_frame;
 mod flicker_tests;
 #[cfg(test)]
 mod grow_render_tests;
+mod ember;
+mod ember_kit;
+mod ember_sound;
 mod glyphs;
 mod i18n;
 mod integration_boot;
@@ -72,6 +75,7 @@ mod land_paint;
 mod list_state;
 mod look;
 mod log_rotate;
+mod logo;
 #[cfg(test)]
 mod mainwin_redesign_tests;
 mod net_page;
@@ -94,9 +98,11 @@ mod real_window_tests;
 mod recycle;
 #[cfg(test)]
 mod section2_tests;
+mod season;
 mod selection;
 mod speed_limit;
 mod startup;
+mod sound;
 mod state;
 mod task_actions;
 mod taskbar;

@@ -577,6 +577,7 @@ export component SettingsView inherits Rectangle {
     in-out property <bool> start-with-windows;
     in-out property <bool> open-file-on-complete;
     in-out property <bool> notify-on-finish;
+    in-out property <int> sounds;
     in-out property <bool> keep-awake;
     in-out property <bool> auto-retry;
     // Total speed limit: "Off", the presets, and a stored custom value
@@ -695,6 +696,7 @@ export component SettingsView inherits Rectangle {
     changed start-with-windows => { root.queue-save(); }
     changed open-file-on-complete => { root.queue-save(); }
     changed notify-on-finish => { root.queue-save(); }
+    changed sounds => { root.queue-save(); }
     changed keep-awake => { root.queue-save(); }
     changed auto-retry => { root.queue-save(); }
     changed speed-limit-index => { root.queue-save(); }
@@ -809,6 +811,17 @@ export component SettingsView inherits Rectangle {
                                             : c == UdmState.accents[4] ? 4 : 0;
                                         root.appearance-changed();
                                     }
+                                }
+                            }
+                            SetRow {
+                                glyph: Glyphs.alert;
+                                title: I18n.tr("Sounds");
+                                note: I18n.tr("Made by the theme, while UDM is in front.");
+                                Segmented {
+                                    width: 312px * (Theme.fs-body / 14px);
+                                    options: [I18n.tr("Off"), I18n.tr("Notices"), I18n.tr("Presses too")];
+                                    current: root.sounds;
+                                    selected(i) => { root.sounds = i; }
                                 }
                             }
                             SetRow {

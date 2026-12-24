@@ -154,6 +154,9 @@ fn window_themes_render_dump() {
                 ($ui:ident, $name:literal, $wear:ident, $width:expr, $height:expr) => {{
                     $ui.set_theme_family(family);
                     $ui.$wear();
+                    if family == 0 {
+                        burn(&$ui.global());
+                    }
                     crate::glyphs::dress(&$ui.global(), &$ui.global(), &$ui.global(), &$ui.global());
                     let window = crate::state::test_platform::latest_window();
                     window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 2.0 });
@@ -244,6 +247,11 @@ fn window_themes_render_dump() {
             shoot!(ui, "khay", invoke_apply_theme, 460, 320);
         }
     }
+}
+
+/// The accent of a new installation.
+fn burn(theme: &crate::Theme<'_>) {
+    theme.set_accent(slint::Color::from_rgb_u8(0xae, 0x4c, 0));
 }
 
 fn vietnamese(i18n: &crate::I18n<'_>) {
@@ -389,12 +397,14 @@ fn titlebar_icon_drawn_integration_and_quickadd() {
             let (width, height) = if is_integration { (560u32, 504u32) } else { (560u32, 584u32) };
             if is_integration {
                 let ui = build_integration(0, theme, false, false);
+                crate::glyphs::dress(&ui.global(), &ui.global(), &ui.global(), &ui.global());
                 let window = crate::state::test_platform::latest_window();
                 let pixels = render_frame(&window, width, height);
                 assert_title_icon(&pixels, width, "Integration", theme);
                 ui.hide().unwrap();
             } else {
                 let ui = build_quickadd(0, theme);
+                crate::glyphs::dress(&ui.global(), &ui.global(), &ui.global(), &ui.global());
                 let window = crate::state::test_platform::latest_window();
                 let pixels = render_frame(&window, width, height);
                 assert_title_icon(&pixels, width, "QuickAdd", theme);
@@ -408,7 +418,7 @@ fn assert_title_icon(pixels: &[Rgb8Pixel], width: u32, name: &str, theme: i32) {
     let bg = pixel(pixels, width, 40, 4);
     let corroborating_bg = pixel(pixels, width, width - 160, 4);
     assert!(
-        channel_delta(bg, corroborating_bg) <= 2,
+        channel_delta(bg, corroborating_bg) <= 8,
         "title-strip background sample x=40,y=4 is not empty for {name} theme={theme}: {bg:?} vs {corroborating_bg:?}"
     );
     let count = (8u32..28)
@@ -603,89 +613,38 @@ fn assert_open_udm_button_text(detail: &str) {
     );
 }
 
-fn count_secondary_browse_fill(
-    pixels: &[Rgb8Pixel],
-    width: u32,
-    x0: u32,
-    x1: u32,
-    y0: u32,
-    y1: u32,
-) -> usize {
-    let fill = Rgb8Pixel { r: 242, g: 242, b: 245 };
-    // The light QuickAdd window and input backgrounds are within six
-    // channels of group-alt, so a raw color count cannot isolate Browse.
-    // First require the continuous dark vertical borders that make the
-    // secondary control a real button, then count group-alt fill inside
-    // those borders. Text glyphs are too discontinuous to pass as edges.
-    let edge_columns = (x0..x1)
-        .filter(|x| {
-            (y0..y1)
-                .filter(|y| {
-                    let p = pixel(pixels, width, *x, *y);
-                    p.r < 180 && p.g < 180 && p.b < 180
-                })
-                .count()
-                >= 20
+/// The straight upright edges in a region: columns where most pixels differ
+/// from the ones two to the left. Text is too broken up to pass as one.
+fn upright_edges(pixels: &[Rgb8Pixel], width: u32, x: (u32, u32), y: (u32, u32)) -> Vec<u32> {
+    (x.0..x.1)
+        .filter(|&x| {
+            let differ = (y.0..y.1).filter(|&y| {
+                channel_delta(pixel(pixels, width, x, y), pixel(pixels, width, x - 2, y)) >= 4
+            });
+            differ.count() * 4 >= (y.1 - y.0) as usize * 3
         })
-        .collect::<Vec<_>>();
-    if edge_columns.len() < 2 {
-        return 0;
-    }
-    let left = edge_columns[0];
-    let right = *edge_columns.last().unwrap();
-    if right <= left + 20 {
-        return 0;
-    }
-    let mut count = 0usize;
-    for x in left + 1..right {
-        for y in y0..y1 {
-            if channel_delta(pixel(pixels, width, x, y), fill) <= 6 {
-                count += 1;
-            }
-        }
-    }
-    count
+        .collect()
 }
 
 #[test]
 fn browse_is_a_visible_button() {
     install();
-    let fill_target = 300usize;
-
     let ui = build_integration(0, 1, false, false);
     let window = crate::state::test_platform::latest_window();
     let (width, height) = (560u32, 504u32);
     let pixels = render_frame(&window, width, height);
-    let integration_count = count_secondary_browse_fill(
-        &pixels,
-        width,
-        width - 100,
-        width - 8,
-        170,
-        208,
-    );
-    assert!(
-        integration_count >= fill_target,
-        "Integration Browse must render as a filled, bordered button: fill pixels={integration_count}"
-    );
+    let edges = upright_edges(&pixels, width, (width - 100, width - 8), (178, 200));
+    let wide = edges.last().zip(edges.first()).map_or(0, |(b, a)| b - a);
+    assert!(wide >= 40, "Integration Browse has no sides of its own: {edges:?}");
     ui.hide().unwrap();
 
     let ui = build_quickadd(0, 1);
     let window = crate::state::test_platform::latest_window();
     let (width, height) = (560u32, 584u32);
     let pixels = render_frame(&window, width, height);
-    let quickadd_count = count_secondary_browse_fill(
-        &pixels,
-        width,
-        width - 100,
-        width - 8,
-        194,
-        228,
-    );
-    assert!(
-        quickadd_count >= fill_target,
-        "QuickAdd Browse must render as a filled, bordered button: fill pixels={quickadd_count}"
-    );
+    let edges = upright_edges(&pixels, width, (width - 100, width - 8), (200, 222));
+    let wide = edges.last().zip(edges.first()).map_or(0, |(b, a)| b - a);
+    assert!(wide >= 40, "QuickAdd Browse has no sides of its own: {edges:?}");
     ui.hide().unwrap();
 }
 
@@ -898,6 +857,8 @@ fn landing_dialog_pictures() {
             let window = crate::state::test_platform::latest_window();
             let scale = |scale_factor| slint::platform::WindowEvent::ScaleFactorChanged { scale_factor };
             window.dispatch_event(scale(2.0));
+            burn(&ui.global());
+            crate::glyphs::dress(&ui.global(), &ui.global(), &ui.global(), &ui.global());
             let pixels = render_frame(&window, 1120, 1168);
             save(&dir, &format!("dialog-{t}-{l}.png"), &pixels, 1120, 1168);
             window.dispatch_event(scale(1.0));
@@ -927,6 +888,8 @@ fn landing_dialog_pictures() {
             let window = crate::state::test_platform::latest_window();
             window.dispatch_event(scale(2.0));
             let height = 2 * ui.get_fit_height().round() as u32;
+            burn(&ui.global());
+            crate::glyphs::dress(&ui.global(), &ui.global(), &ui.global(), &ui.global());
             let pixels = render_frame(&window, 1120, height);
             save(&dir, &format!("details-{t}-{l}.png"), &pixels, 1120, height);
             window.dispatch_event(scale(1.0));

@@ -7,9 +7,66 @@
 //   * one accent colour; buttons are quiet until hovered
 //   * controls are compact: 28-30px tall, 7px radius
 
-import { Theme, Icon, IconData, Cino, NumberBox, TextField, FocusRing, SmoothRect, InputModality, ResizeFrame, TitleBar, WindowFrame, KeyFace, Material, MaterialGround } from "@cino-ui";
+import { Theme, Icon, IconData, Cino, NumberBox, TextField, FocusRing, SmoothRect, InputModality, ResizeFrame, TitleBar, WindowFrame, KeyFace, Material, MaterialGround, MaterialSurface, MaterialPart, Motion } from "@cino-ui";
 import { UdmState } from "state.slint";
 import { UdmMark } from "brand.slint";
+
+// A key in the material of the theme. A coal glows up under the pointer at
+// once and cools slowly; the other materials come from the kit.
+export component ThemeKey {
+    in property <bool> on;
+    in property <bool> hover;
+    in property <bool> down;
+    in property <length> radius: Material.r-small;
+    in property <length> touch-x: root.width / 2;
+    in property <length> touch-y: root.height / 2;
+    changed down => { if (root.down) { Material.touched(0); } }
+    if !UdmState.ember: KeyFace {
+        width: 100%;
+        height: 100%;
+        on: root.on;
+        latches: false;
+        down: root.down;
+        radius: root.radius;
+        touch-x: root.touch-x;
+        touch-y: root.touch-y;
+    }
+    if UdmState.ember: coal := Rectangle {
+        property <bool> near: root.hover || root.down;
+        property <float> heat: self.near ? 1 : 0;
+        property <float> crack: root.down ? 1 : 0;
+        animate heat { duration: Motion.reduced ? 0ms : self.near ? 90ms : 900ms; easing: ease-out; }
+        animate crack { duration: Motion.reduced ? 0ms : root.down ? 50ms : 650ms; easing: ease-out; }
+        MaterialSurface {
+            width: 100%;
+            height: 100%;
+            part: MaterialPart.key;
+            radius: root.radius;
+            on: root.on ? 1 : 0;
+        }
+        if coal.heat > 0: MaterialSurface {
+            width: 100%;
+            height: 100%;
+            part: MaterialPart.key;
+            radius: root.radius;
+            on: root.on ? 1 : 0;
+            glow: 0.6;
+            opacity: coal.heat;
+        }
+        if coal.crack > 0: MaterialSurface {
+            width: 100%;
+            height: 100%;
+            part: MaterialPart.key;
+            radius: root.radius;
+            on: root.on ? 1 : 0;
+            glow: 1;
+            press: 1;
+            touch-x: root.touch-x;
+            touch-y: root.touch-y;
+            opacity: coal.crack;
+        }
+    }
+}
 
 // Yeager-style frameless chrome overlay: custom painted caption buttons,
 // native winit drag/resize callbacks supplied by Rust, and no Win32 caption.
@@ -159,11 +216,11 @@ export component ActionButton inherits Rectangle {
         // gray-text colour instead and keep full opacity (Shen r4 Desert/Aquatic).
         opacity: root.is-enabled || Theme.high-contrast ? 1 : 0.35;
         clip: !root.faced;
-        if root.faced: KeyFace {
+        if root.faced: ThemeKey {
             width: 100%;
             height: 100%;
             on: root.primary;
-            latches: false;
+            hover: touch.has-hover;
             down: touch.pressed;
             radius: Material.r-small;
             touch-x: touch.pressed-x;
@@ -313,11 +370,11 @@ export component SquircleButton inherits Rectangle {
         border-width: fs.has-focus ? 2px : root.faced ? 0px : touch.has-hover && root.is-enabled ? 1px : 0px;
         border-color: fs.has-focus ? UdmState.accent-ring : root.hue.with-alpha(0.60);
         animate background { duration: 120ms; easing: ease-out; }
-        if root.faced: KeyFace {
+        if root.faced: ThemeKey {
             width: 100%;
             height: 100%;
             on: false;
-            latches: false;
+            hover: touch.has-hover;
             down: touch.pressed;
             radius: Material.r-small;
             touch-x: touch.pressed-x;
@@ -414,7 +471,7 @@ export component CheckMark inherits Rectangle {
     border-radius: 4px;
     border-width: root.focused ? 2px : root.checked || root.partial ? 0px : 1px;
     border-color: root.focused ? UdmState.accent-ring : Theme.label2;
-    background: root.checked || root.partial ? Theme.accent : transparent;
+    background: root.checked || root.partial ? (UdmState.ember ? Theme.accent-fill : Theme.accent) : transparent;
     if root.checked || root.partial: Icon {
         x: 1px;
         y: 1px;
@@ -935,11 +992,11 @@ export component LabeledIconButton inherits Rectangle {
         border-width: fs.has-focus ? 2px : 0px;
         border-color: root.primary ? UdmState.accent-fg : UdmState.accent-ring;
         animate background { duration: 120ms; easing: ease-out; }
-        if UdmState.material: KeyFace {
+        if UdmState.material: ThemeKey {
             width: 100%;
             height: 100%;
             on: root.primary;
-            latches: false;
+            hover: touch.has-hover;
             down: touch.pressed;
             radius: Material.r-small;
             touch-x: touch.pressed-x;

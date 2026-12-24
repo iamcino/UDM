@@ -1,22 +1,21 @@
-// UDM's logo: the colour Usagi rabbit on Cino-UI's theme-aware AccentLogo
-// tile (cino-ui 0.11). AccentLogo draws only the tile here: graphite in
-// the dark, light otherwise.
-// The rabbit keeps its own colours and is not tinted by the accent. In a
-// Windows contrast theme (Theme.high-contrast) the picture hides and
-// AccentLogo draws the rabbit silhouette in the text colour; keep that path
-// in step with assets/logo/README.md.
-import { AccentLogo } from "@cino-ui";
+// UDM's logo: the rabbit seen from behind, made of the material of the theme
+// (src/logo.rs) and drawn at the exact pixel size on screen. No tile: it
+// stands on the window itself. In a Windows contrast theme AccentLogo draws
+// the silhouette in the text colour; keep that path in step with
+// assets/logo/README.md.
+import { AccentLogo, Theme } from "@cino-ui";
+import { Glyphs } from "glyphs.slint";
+import { UdmState } from "state.slint";
 
 export component UdmMark inherits AccentLogo {
+    tile: false;
     commands: root.mono ? "M148.2 297.2C123.7 289.6 101.4 270 102.8 251.3C104.2 232.6 126.3 233.6 143.3 250.4C154.5 261.1 161.1 275.6 162.4 287.3C162.4 287.3 148.2 297.2 148.2 297.2ZM362.1 274.7C362.1 274.7 346.1 268 346.1 268C344.9 256.3 348.3 240.7 357.1 227.9C370.2 208 391.6 202.4 396.9 220.4C402.2 238.4 384.4 262.2 362.1 274.7ZM186.9 408C185.3 393 202.8 382.7 223 382.3C244.9 381.6 257.8 392.1 255.9 405.8C254 419.5 234.4 426.7 215.7 425.2C198.6 423.7 188.1 419.7 186.9 408ZM347.3 391.2C348.5 402.8 339 408.9 322.6 414C304.6 419.3 284 416.4 279.3 403.4C274.5 390.3 285 377.4 306.6 373.5C326.4 369.7 345.7 376.1 347.3 391.2ZM201.8 229.1C186.6 196.9 168.2 149.8 167 122.9C165.7 94.3 198.3 82.5 212.8 108C225.2 130.3 233.5 176.7 239 213.3C239 213.3 201.8 229.1 201.8 229.1ZM260.8 211C260.4 175.6 263.8 143.2 275.2 123.4C288 100.1 318.5 85 338.3 96.5C356.4 108.1 347 131 325.8 138.3C307.9 145.3 300.3 169.7 300.1 215.4C300.1 215.4 260.8 211 260.8 211ZM244.6 185.7C313.1 178.5 368.1 220 381.8 286.2C395.5 352.3 348 397.8 267.8 406.3C187.6 414.7 131.6 380 131.2 312.5C130.9 245 176.1 192.9 244.6 185.7ZM269.4 293.8C255 283.2 244.7 286.4 238.7 303.2C221 305.9 216 315.4 223.6 331.6C213.1 346 216.2 356.2 233 362.3C235.7 380 245.2 385 261.4 377.4C275.8 387.9 286.1 384.8 292.1 368C309.8 365.2 314.8 355.7 307.2 339.5C317.7 325.1 314.6 314.9 297.8 308.8C295.1 291.2 285.6 286.1 269.4 293.8Z" : "";
 
-    // Vector art, drawn at the exact pixel size on screen. Its canvas is the
-    // whole tile. Up to 48 physical pixels the bold drawing replaces the
-    // outlined one, whose lines would be thinner than a pixel.
     if !root.mono: Image {
         width: 100%;
         height: 100%;
-        source: root.width / 1phx <= 48 ? @image-url("../assets/logo/udm-mark-small.svg") : @image-url("../assets/logo/udm-mark.svg");
+        // The handler comes with the icons; reading them draws this again.
+        source: Glyphs.set.length == 0 ? @image-url("") : Glyphs.mark(round(root.width / 1phx), UdmState.theme-family, Theme.dark, Theme.accent-text);
         image-fit: contain;
     }
 }

@@ -2172,6 +2172,14 @@ fn act_verb(g: &Rc<Gui>, id: u64, verb: TaskVerb) {
 }
 
 pub(crate) fn toast(g: &Rc<Gui>, message: String, is_error: bool) {
+    if is_error {
+        crate::sound::notice(crate::sound::Cue::Warning);
+    }
+    tell(g, message, is_error);
+}
+
+/// A toast without a sound.
+fn tell(g: &Rc<Gui>, message: String, is_error: bool) {
     let Some(ui) = g.ui.upgrade() else { return };
     ui.set_toast(ui.invoke_translate(message.into()));
     ui.set_toast_error(is_error);
@@ -2762,7 +2770,7 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
                 finished.push((id, task_display_name(g, id)));
             }
             Event::TaskFailed { id, error } => {
-                toast(g, format!("task #{id}: {error}"), true);
+                tell(g, format!("task #{id}: {error}"), true);
                 // A failure that will be tried again by itself is not news yet.
                 if g.engine.auto_retry_in(id).is_none() {
                     failed.push(task_display_name(g, id));
@@ -2771,11 +2779,17 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
             _ => {}
         }
     }
+    let heard = match (finished.is_empty(), failed.is_empty()) {
+        (true, true) => false,
+        (_, false) => crate::sound::notice(crate::sound::Cue::Error),
+        (false, true) => crate::sound::notice(crate::sound::Cue::Success),
+    };
     if g.engine.settings().notify_on_finish && (!finished.is_empty() || !failed.is_empty()) {
         let vi = crate::look::speaks_vietnamese(&g.engine.settings());
         let mut tray = g.tray.borrow_mut();
         let mut toaster = g.toaster.borrow_mut();
-        for note in crate::notify::notes(&finished, &failed, vi) {
+        for mut note in crate::notify::notes(&finished, &failed, vi) {
+            note.quiet = heard;
             crate::toast::deliver(&note, toaster.as_mut(), &mut |n| {
                 tray.as_mut().is_some_and(|t| t.notify(n))
             });
@@ -3904,6 +3918,9 @@ fn save_settings_with(g: &Rc<Gui>, quiet: bool) {
     s.open_file_on_complete = ui.get_set_open_file_on_complete();
     s.notify_on_finish = ui.get_set_notify_on_finish();
     s.auto_retry = ui.get_set_auto_retry();
+    s.sounds = usagi::config::SOUND_CHOICES[ui.get_set_sounds().clamp(0, 2) as usize].into();
+    crate::sound::choose(&s.sounds, ui.get_theme_family());
+    ui.global::<crate::Material>().set_touch_sounds(crate::sound::touches());
     s.keep_awake = ui.get_set_keep_awake();
     s.user_agent = ui.get_set_user_agent().to_string();
     s.chrome_extension_id = ui.get_set_chrome_extension_id().to_string();
@@ -5147,6 +5164,8 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
     ui.set_set_start_with_windows(crate::startup::is_enabled());
     ui.set_set_open_file_on_complete(s.open_file_on_complete);
     ui.set_set_notify_on_finish(s.notify_on_finish);
+    let choice = usagi::config::SOUND_CHOICES.iter().position(|c| *c == s.sounds);
+    ui.set_set_sounds(choice.unwrap_or(1) as i32);
     ui.set_set_keep_awake(s.keep_awake);
     ui.set_set_auto_retry(s.auto_retry);
     ui.set_set_startup_location_warn(crate::startup::exe_in_temp_or_downloads());

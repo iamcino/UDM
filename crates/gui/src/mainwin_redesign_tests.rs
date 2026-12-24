@@ -246,6 +246,13 @@ impl Rig {
         slint::platform::update_timers_and_animations();
     }
 
+    /// The icons, the logo and the material, as the app hands them over.
+    fn dress(&self) {
+        let ui = &self.ui;
+        crate::glyphs::dress(&ui.global(), &ui.global(), &ui.global(), &ui.global());
+        crate::land::wire_pictures(&ui.global());
+    }
+
     fn accent(&self, index: i32) {
         self.ui.set_accent_index(index);
         self.ui.invoke_apply_native_theme();
@@ -267,6 +274,25 @@ fn changed(a: &Frame, b: &Frame, r: (u32, u32, u32, u32)) -> Option<(u32, u32, u
     out
 }
 
+/// Where a click adds a download: the Add button.
+fn add_button(r: &Rig) -> (u32, u32, u32, u32) {
+    let adds = |x, y| {
+        let hit = r.hit(x, y);
+        // The dialog is a stand-in, but the field may have the focus now.
+        hit == ["quick-add"] || hit == ["add"]
+    };
+    let (x, y) = (700..1270)
+        .step_by(12)
+        .flat_map(|x| (50..110).step_by(8).map(move |y| (x, y)))
+        .find(|&(x, y)| adds(x, y))
+        .expect("an Add button");
+    let left = (600..=x).rev().find(|&x| !adds(x, y)).unwrap() + 1;
+    let right = (x..1280).find(|&x| !adds(x, y)).unwrap();
+    let top = (40..=y).rev().find(|&y| !adds(x, y)).unwrap() + 1;
+    let bottom = (y..200).find(|&y| !adds(x, y)).unwrap();
+    (left, right, top, bottom)
+}
+
 /// Horizontal ink extent against the region's own top-left background.
 fn ink(f: &Frame, x0: u32, x1: u32, y0: u32, y1: u32) -> Option<(u32, u32)> {
     let bg = f.at(x0, y0);
@@ -275,50 +301,6 @@ fn ink(f: &Frame, x0: u32, x1: u32, y0: u32, y1: u32) -> Option<(u32, u32)> {
         (x0..x1).find(|&x| hit(x))?,
         (x0..x1).rev().find(|&x| hit(x))?,
     ))
-}
-
-/// Solid blobs of one exact color, as bounding boxes.
-fn blobs(
-    f: &Frame,
-    color: (u8, u8, u8),
-    r: (u32, u32, u32, u32),
-    min: usize,
-) -> Vec<(u32, u32, u32, u32)> {
-    let mut seen = BTreeSet::new();
-    let mut out = Vec::new();
-    for y in r.2..r.3 {
-        for x in r.0..r.1 {
-            if rgb(f.at(x, y)) != color || seen.contains(&(x, y)) {
-                continue;
-            }
-            let (mut stack, mut n, mut b) = (vec![(x, y)], 0, (x, x, y, y));
-            seen.insert((x, y));
-            while let Some((cx, cy)) = stack.pop() {
-                n += 1;
-                b = (b.0.min(cx), b.1.max(cx), b.2.min(cy), b.3.max(cy));
-                for (nx, ny) in [
-                    (cx + 1, cy),
-                    (cx.wrapping_sub(1), cy),
-                    (cx, cy + 1),
-                    (cx, cy.wrapping_sub(1)),
-                ] {
-                    if nx >= r.0
-                        && nx < r.1
-                        && ny >= r.2
-                        && ny < r.3
-                        && rgb(f.at(nx, ny)) == color
-                        && seen.insert((nx, ny))
-                    {
-                        stack.push((nx, ny));
-                    }
-                }
-            }
-            if n >= min {
-                out.push(b);
-            }
-        }
-    }
-    out
 }
 
 /// Right edge of the list, the y of its header on the Completed page, and the
@@ -444,38 +426,52 @@ fn u1_the_landscape_opens_with_the_first_running_file() {
             ["24", ".6", "MiB/s", "2 files"],
         );
         let live = r.frame(&format!("u1-land-t{theme}"), 1280, 760);
-        for (_, colour) in colours {
-            let c = (colour.red(), colour.green(), colour.blue());
-            let bands = |f| blobs(f, c, (0, 1280, CAPTION, CAPTION + 264), 400).len();
-            assert_eq!(bands(&quiet), 0);
-            assert!(bands(&live) >= 1, "theme {theme}: no band of {c:?}");
-        }
+        assert_eq!(colours.len(), 2);
+        // Which colour goes where is checked by the painters' own tests.
+        let b = changed(&quiet, &live, (0, 1280, CAPTION + 100, CAPTION + 264));
+        let b = b.unwrap_or_else(|| panic!("theme {theme}: no landscape"));
+        assert!(b.1 - b.0 > 900 && b.3 - b.2 > 100, "theme {theme}: {b:?}");
     }
 }
 
+/// Going from one accent to the next must end in the same picture as starting
+/// with it, and the button, the checkbox and the bars must follow.
 #[test]
 fn u1_changing_the_accent_leaves_no_surface_on_the_old_one() {
-    for theme in [0, 1] {
+    let chosen = |theme| {
         let mut rows = samples();
         rows[1].selected = true;
         let r = rig(0, theme, rows);
         r.ui.set_selected_count(1);
-        for (i, accent) in ACCENTS.iter().enumerate() {
+        r
+    };
+    for theme in [0, 1] {
+        let r = chosen(theme);
+        let mut last: Option<Frame> = None;
+        for i in 0..ACCENTS.len() {
             r.accent(i as i32);
+            r.dress();
             let f = r.frame(&format!("u1-accent-t{theme}-a{i}"), 1280, 760);
-            let count = |c: (u8, u8, u8), r: (u32, u32, u32, u32)| blobs(&f, c, r, 60).len();
-            assert!(count(*accent, (0, 1280, 50, 130)) >= 1, "Add button");
-            assert!(count(*accent, (0, 1280, 138, 600)) >= 1, "checkbox");
-            // The kit's bar uses the deepened or lifted accent, not the raw one.
-            let fill = r.ui.global::<crate::Theme>().get_accent_fill();
-            let fill = (fill.red(), fill.green(), fill.blue());
-            assert!(count(fill, (0, 1280, 138, 600)) >= 1, "progress");
-            for (j, old) in ACCENTS.iter().enumerate().filter(|(j, _)| *j != i) {
-                assert_eq!(
-                    count(*old, (0, 1280, 44, 760)),
-                    0,
-                    "accent {j} survives under accent {i}"
-                );
+            let fresh = chosen(theme);
+            fresh.accent(i as i32);
+            fresh.dress();
+            let want = fresh.frame("u1-accent-fresh", 1280, 760);
+            let left = changed(&f, &want, (0, 1280, 0, 760));
+            assert_eq!(left, None, "something is left of the accent before {i}");
+            if let Some(last) = last.replace(f) {
+                let f = |(x0, x1, y0, y1): (u32, u32, u32, u32)| {
+                    (x0..x1)
+                        .flat_map(|x| (y0..y1).map(move |y| (x, y)))
+                        .filter(|&(x, y)| delta(last.at(x, y), want.at(x, y)) > 40)
+                        .count()
+                };
+                for (what, area) in [
+                    ("Add button", (0, 1280, 50, 130)),
+                    ("checkbox", (0, 200, 138, 600)),
+                    ("progress", (500, 1280, 138, 600)),
+                ] {
+                    assert!(f(area) >= 60, "{what} keeps its colour at accent {i}");
+                }
             }
         }
     }
@@ -526,11 +522,26 @@ fn u2_choosing_files_moves_nothing_above_them() {
 #[test]
 fn u2_one_dominant_add_serves_both_routes() {
     for language in [0, 1] {
+        let [blue, pink] = [0, 3].map(|accent| {
+            let r = rig(language, 0, vec![]);
+            r.accent(accent);
+            r.dress();
+            r.frame(&format!("u2-add-l{language}-a{accent}"), 1280, 760)
+        });
         let r = rig(language, 0, vec![]);
-        let f = r.frame(&format!("u2-add-l{language}"), 1280, 760);
-        let adds = blobs(&f, ACCENTS[0], (0, 1280, 40, 260), 400);
-        assert_eq!(adds.len(), 1, "exactly one accent-filled Add: {adds:?}");
-        let (x, y) = (adds[0].0 + 6, (adds[0].2 + adds[0].3) / 2);
+        r.frame("u2-add-find", 1280, 760);
+        let add = add_button(&r);
+        let (x, y) = (add.0 + 6, (add.2 + add.3) / 2);
+        // It carries the accent, and nothing else up there is as large.
+        let recoloured = |x0, x1| {
+            (x0..x1)
+                .flat_map(|x| (add.2..add.3).map(move |y| (x, y)))
+                .filter(|&(x, y)| delta(blue.at(x, y), pink.at(x, y)) > 40)
+                .count()
+        };
+        let own = recoloured(add.0, add.1);
+        assert!(own > 1200, "the Add button is not in the accent: {own}");
+        assert!(recoloured(0, add.0 - 8) + recoloured(add.1 + 8, 1280) < own / 4);
         // Empty field: the full Add Download dialog. A URL: submit it.
         assert_eq!(r.hit(x, y), ["quick-add"]);
         r.ui.set_add_urls("https://example.com/a.zip".into());
@@ -692,6 +703,7 @@ fn u3_hovered_action_brightens_against_its_hovered_row() {
         for accent in 0..5 {
             let r = rig(0, theme, vec![row(1, "completed", "Completed")]);
             r.accent(accent);
+            r.dress();
             let base = r.frame("u3-hover-base", 1280, 760);
             let (right, _, first) = table(&r, &base);
             for (name, x) in [("trash", right - 22), ("folder", right - 56)] {
@@ -700,9 +712,13 @@ fn u3_hovered_action_brightens_against_its_hovered_row() {
                 let rest = r.frame(&format!("u3-hover-row-t{theme}-a{accent}"), 1280, 760);
                 r.hover(x, first + 25);
                 let hot = r.frame(&format!("u3-hover-{name}-t{theme}-a{accent}"), 1280, 760);
-                // A fill pixel beside the glyph, inside the 28px target.
-                let (px, py) = (x - 10, first + 25);
-                let d = delta(rest.at(px, py), hot.at(px, py));
+                // Beside the glyph, inside the 28px target.
+                let beside = (x - 13..x - 9)
+                    .flat_map(|px| (first + 13..first + 37).map(move |py| (px, py)));
+                let d = beside
+                    .map(|(px, py)| delta(rest.at(px, py), hot.at(px, py)))
+                    .max()
+                    .unwrap();
                 assert!(
                     d >= 16,
                     "theme {theme} {name}: hover moves the fill by only {d}"
@@ -864,25 +880,28 @@ fn contrast_table_for_five_accents_both_themes() {
     let mut report = String::new();
     for theme in [0, 1] {
         let r = rig(0, theme, vec![row(2, "downloading", "Downloading")]);
+        r.frame("contrast-find", 1280, 760);
+        let add = add_button(&r);
+        r.hover(700, 600);
         for (i, accent) in ACCENTS.iter().enumerate() {
             r.accent(i as i32);
+            r.dress();
             let f = r.frame(&format!("contrast-t{theme}-a{i}"), 1280, 760);
-            // Add label: the most contrasting solid pixel inside the fill.
-            let add = blobs(&f, *accent, (0, 1280, 40, 260), 400)[0];
-            let mut best = (1.0, (0, 0), (0, 0, 0));
-            for y in add.2 + 6..add.3 - 6 {
-                for x in add.0 + 8..add.1 - 8 {
-                    let k = ratio(rgb(f.at(x, y)), *accent);
-                    if k > best.0 {
-                        best = (k, (x, y), rgb(f.at(x, y)));
-                    }
+            let mut face = Vec::new();
+            for y in add.2 + 8..add.3 - 8 {
+                for x in add.0 + 10..add.1 - 10 {
+                    face.push(rgb(f.at(x, y)));
                 }
             }
-            report += &format!(
-                "theme={theme} accent={i} {accent:?} add-label={:?}@{:?} {:.2}:1\n",
-                best.2, best.1, best.0
-            );
-            assert!(best.0 >= 4.5, "Add label {:.2}", best.0);
+            // The label covers less than half of the face, so the middle
+            // tone is the face, and the label is what stands off it most.
+            face.sort_by(|a, b| ratio(*a, (0, 0, 0)).total_cmp(&ratio(*b, (0, 0, 0))));
+            let middle = face[face.len() / 2];
+            let ends = [face[0], face[face.len() - 1]];
+            let best = ends.map(|c| ratio(c, middle));
+            let best = best[0].max(best[1]);
+            report += &format!("theme={theme} accent={i} {accent:?} on {middle:?} {best:.2}:1\n");
+            assert!(best >= 4.5, "theme {theme} accent {i}: Add label {best:.2}");
         }
     }
     eprint!("{report}");
@@ -1316,6 +1335,7 @@ fn themes_render_dump() {
             let r = rig(1, theme, rows.clone());
             r.ui.set_library(5);
             r.ui.set_theme_family(family);
+            r.ui.set_accent_index(2);
             r.ui.invoke_apply_native_theme();
             crate::glyphs::dress(&r.ui.global(), &r.ui.global(), &r.ui.global(), &r.ui.global());
             crate::land::wire_pictures(&r.ui.global());
@@ -1451,6 +1471,10 @@ fn landing_pictures() {
                 r
             });
             let r = rig(language, theme, rows.collect());
+            // As a new installation looks.
+            r.ui.set_accent_index(2);
+            r.ui.invoke_apply_native_theme();
+            crate::glyphs::dress(&r.ui.global(), &r.ui.global(), &r.ui.global(), &r.ui.global());
             let mut links = vec![crate::CategoryNav {
                 id: "".into(),
                 label: say("All categories"),

@@ -55,7 +55,7 @@ fn assert_pixels(relative: &str, image: &image::RgbaImage) {
 
 #[test]
 fn committed_icons_have_no_white_fringe() {
-    for file in ["icon-256.png", "icon-source.png"] {
+    for file in ["icon-256.png", "icon-christmas-256.png", "icon-source.png"] {
         assert_no_white_fringe(file);
     }
 }
@@ -81,7 +81,7 @@ fn browser_logos_and_windows_icon_frames_have_no_white_fringe() {
     ] {
         assert_no_white_fringe(file);
     }
-    for file in ["icon.ico"] {
+    for file in ["icon.ico", "icon-christmas.ico"] {
         let bytes = std::fs::read(assets().join(file)).unwrap();
         assert_eq!(&bytes[..4], &[0, 0, 1, 0]);
         let count = u16::from_le_bytes([bytes[4], bytes[5]]) as usize;

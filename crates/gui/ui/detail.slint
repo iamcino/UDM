@@ -368,8 +368,8 @@ export component DetailWindow inherits Window {
                             height: 24px;
                             image-fit: ImageFit.fill;
                             source: LandPage.parts(root.parts, (root.width - 40px) / 1px, 24, 1px / 1phx,
-                                UdmState.material ? UdmState.theme-family : 0, Theme.dark,
-                                root.failed ? UdmState.err : root.tone == 4 ? UdmState.warn : Theme.accent-text);
+                                UdmState.material ? UdmState.theme-family : -1, Theme.dark,
+                                root.failed ? UdmState.err : root.tone == 4 ? UdmState.warn : Theme.accent-text, Theme.accent-text);
                             accessible-role: progress-indicator;
                             accessible-label: root.filename-text;
                             accessible-value-minimum: 0;
