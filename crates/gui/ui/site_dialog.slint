@@ -1,0 +1,149 @@
+// Settings > Connection > Sites: what one site gets by itself.
+
+import { Theme, TextField, ComboBox, DialogFrame, DialogHeader, DialogBody, DialogFooter } from "@cino-ui";
+import { I18n } from "i18n.slint";
+import { UdmState } from "state.slint";
+import { ActionButton, SecretField } from "widgets.slint";
+import { NetPage } from "net_state.slint";
+
+component Label inherits Text {
+    color: Theme.label2;
+    font-size: 12px * UdmState.text-scale;
+}
+
+export component SiteDialog inherits Rectangle {
+    callback closed();
+    property <bool> open: NetPage.dialog-open;
+    visible: root.open;
+    background: Theme.scrim;
+
+    TouchArea { }
+
+    function dismiss() {
+        NetPage.dialog-open = false;
+        NetPage.password = "";
+    }
+
+    FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.dismiss();
+                return EventResult.accept;
+            }
+            if (event.text == Key.Return) {
+                NetPage.save();
+                return EventResult.accept;
+            }
+            reject
+        }
+
+        DialogFrame {
+            x: max(24px, (root.width - self.width) / 2);
+            y: max(24px, (root.height - self.height) / 2);
+            content-width: min(520px, root.width - 48px);
+
+            DialogHeader {
+                title: NetPage.dialog-index < 0 ? I18n.tr("Add site") : I18n.tr("Edit site");
+            }
+            DialogBody {
+                VerticalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        spacing: 6px;
+                        Label { text: I18n.tr("Site"); }
+                        site-field := TextField {
+                            text <=> NetPage.site;
+                            label: I18n.tr("Site");
+                            placeholder: "example.com";
+                            accepted(value) => { NetPage.save(); }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 6px;
+                        Label { text: I18n.tr("Save to"); }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            TextField {
+                                horizontal-stretch: 1;
+                                text <=> NetPage.folder;
+                                label: I18n.tr("Save to");
+                                placeholder: I18n.tr("The usual folder");
+                                accepted(value) => { NetPage.save(); }
+                            }
+                            ActionButton { label: I18n.tr("Choose…"); secondary: true; clicked => { NetPage.browse(); } }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 6px;
+                        Label { text: I18n.tr("Connections per download"); }
+                        HorizontalLayout {
+                            alignment: start;
+                            ComboBox {
+                                width: 160px;
+                                label: I18n.tr("Connections per download");
+                                model: [I18n.tr("Auto"), "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"];
+                                current-index <=> NetPage.connections;
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 6px;
+                            Label { text: I18n.tr("User name"); }
+                            TextField {
+                                text <=> NetPage.user;
+                                label: I18n.tr("User name");
+                                placeholder: I18n.tr("No login");
+                                accepted(value) => { NetPage.save(); }
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 6px;
+                            Label { text: I18n.tr("Password"); }
+                            SecretField {
+                                text <=> NetPage.password;
+                                label: I18n.tr("Password");
+                                placeholder: NetPage.has-password ? I18n.tr("Saved") : "";
+                                accepted => { NetPage.save(); }
+                            }
+                        }
+                    }
+                    Text {
+                        text: NetPage.error != "" ? NetPage.error
+                            : I18n.tr("Windows encrypts the password for your account. The login goes only to this exact address.");
+                        color: NetPage.error != "" ? UdmState.err : Theme.label2;
+                        font-size: 11px * UdmState.text-scale;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            DialogFooter {
+                if NetPage.dialog-index >= 0: ActionButton {
+                    label: I18n.tr("Remove");
+                    tint: UdmState.err;
+                    clicked => { NetPage.remove(); }
+                }
+                ActionButton { label: I18n.tr("Cancel"); clicked => { root.dismiss(); } }
+                ActionButton { label: I18n.tr("Save"); primary: true; is-enabled: NetPage.site != ""; clicked => { NetPage.save(); } }
+            }
+        }
+    }
+
+    changed open => {
+        grab.running = root.open;
+        if (!root.open) { root.closed(); }
+    }
+    grab := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (root.open) { site-field.focus-input(); }
+        }
+    }
+}

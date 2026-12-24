@@ -149,6 +149,8 @@ import { AboutView } from "views/about.slint";
 import { ReplaceLinkDialog } from "relink.slint";
 import { AfterDonePage, AfterDoneDialog } from "after_done.slint";
 export { AfterDonePage }
+import { SiteDialog } from "site_dialog.slint";
+export { NetPage, SiteRow } from "net_state.slint";
 import { PopupWindow } from "popup.slint";
 export { PopupWindow }
 import { IntegrationWindow } from "integration.slint";
@@ -438,7 +440,6 @@ export component AppWindow inherits Window {
     in-out property <int> set-transport-index: 0;
     in-out property <int> set-conflict-index: 0;
     in-out property <bool> set-http3: true;
-    in-out property <bool> set-proxy: true;
     in-out property <bool> set-verify: true;
     in-out property <bool> set-auto-categorize: false;
     in-out property <string> set-user-agent;
@@ -979,7 +980,6 @@ export component AppWindow inherits Window {
                             transport-index <=> root.set-transport-index;
                             conflict-index <=> root.set-conflict-index;
                             http3 <=> root.set-http3;
-                            proxy <=> root.set-proxy;
                             verify <=> root.set-verify;
                             auto-categorize <=> root.set-auto-categorize;
                             category-rules: root.set-category-rules;
@@ -1350,6 +1350,11 @@ export component AppWindow inherits Window {
         error: root.relink-error;
         accept => { root.relink-accept(); }
         cancel => { root.relink-open = false; shell-scope.focus(); }
+    }
+    SiteDialog {
+        width: 100%;
+        height: 100%;
+        closed => { shell-scope.focus(); }
     }
     AfterDoneDialog {
         width: 100%;

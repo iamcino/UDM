@@ -33,6 +33,7 @@ Cài đặt tự lưu ngay khi bạn thay đổi, không có nút Lưu. Tất c�
 | Số lượt tải cùng lúc | 3 | |
 | Số kết nối mỗi lượt tải | 8 | Nhiều hơn thường nhanh hơn, nhưng có máy chủ giới hạn. |
 | Giới hạn tốc độ | Không | Tính chung cho mọi lượt tải. |
+| Giới hạn khác theo giờ | Tắt | Thay cho giới hạn trên trong khoảng giờ bạn đặt, mỗi ngày. |
 | Tự thử lại khi lỗi | Bật | Tối đa 3 lần, cách nhau 30 giây, khi lỗi mạng. |
 
 ## Danh mục
@@ -44,8 +45,17 @@ Mỗi danh mục gom một nhóm đuôi tệp vào một thư mục con. Thay đ
 | Cài đặt | Mặc định | Ghi chú |
 |---|---|---|
 | HTTP/3 | Tự động | Dùng khi máy chủ có hỗ trợ. |
-| Dùng proxy của hệ thống | Bật | Địa chỉ đi qua proxy thì không dùng HTTP/3. |
+| Proxy | Theo Windows | Địa chỉ đi qua proxy thì không dùng HTTP/3. Chọn **Proxy riêng** để ghi địa chỉ HTTP hoặc SOCKS5 và đăng nhập. Mạng nội bộ vẫn đi thẳng. UDM tự kiểm tra bản mới thì vẫn theo Windows. |
+| Trang web | Trống | Thư mục, số kết nối và đăng nhập cho từng trang, xem bên dưới. |
 | User-Agent | `udm/<phiên bản>` | Tên UDM gửi cho máy chủ. |
+
+### Từng trang web
+
+Bấm **Thêm trang web** và ghi địa chỉ, ví dụ `example.com` hoặc `nas.local:5001`. Để trống phần nào thì phần đó như thường.
+
+- **Thư mục và số kết nối** cũng áp dụng cho tên miền con, như `dl.example.com`. Thư mục bạn tự chọn khi tải vẫn được ưu tiên.
+- **Đăng nhập** chỉ gửi đến đúng địa chỉ đã ghi, theo kiểu Basic mà NAS và máy chủ công ty hay dùng. Nếu địa chỉ bắt đầu bằng `http://`, mật khẩu đi qua mạng mà không được mã hoá.
+- **Mật khẩu** được Windows mã hoá cho tài khoản của bạn. Chép UDM sang máy khác thì phải nhập lại.
 
 ## Trình duyệt, Bảng tạm
 

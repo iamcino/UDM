@@ -25,6 +25,13 @@ The system-proxy option defaults on and can be turned off in settings. When
 on, system HTTP proxy settings are used for HTTP/1.1 and HTTP/2, and addresses
 that go through a proxy do not use HTTP/3. HTTP/3 is direct QUIC/UDP: the
 HTTP/3-only choice, or turning the system proxy off, connects around the proxy.
+Your own proxy (HTTP or SOCKS5) replaces the system one and is never connected
+around, except for this computer and the local network. With SOCKS5 the proxy
+looks host names up.
+
+Logins for sites and for your own proxy are sealed with Windows DPAPI for the
+current user. A site login is sent only to the exact host you wrote and is
+dropped when a redirect goes from `https` to `http`. Passwords are never logged.
 
 UDM sends no usage counts, machine fingerprint, feature analytics, advertising
 identifiers or remote crash reports. Local task/history/settings management works

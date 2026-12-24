@@ -11,7 +11,7 @@
 | Tải lại từ đầu thay vì tải tiếp | Máy chủ không hỗ trợ tải tiếp, hoặc tệp trên máy chủ đã đổi. |
 | Đã 100% nhưng chưa xong | UDM đang ghi nốt và kiểm tra tệp. Tệp lớn cần thêm một lúc. |
 | Chậm hơn mong đợi | Kiểm tra **Giới hạn tốc độ**. Thử giảm số kết nối nếu máy chủ giới hạn. |
-| Mạng công ty bắt dùng proxy | Để bật **Dùng proxy của hệ thống** trong **Cài đặt > Kết nối**, và không chọn **Chỉ HTTP/3**. |
+| Mạng công ty bắt dùng proxy | Để **Proxy** là **Theo Windows** trong **Cài đặt > Kết nối**, hoặc ghi proxy riêng ở đó, và không chọn **Chỉ HTTP/3**. |
 | Hàng đợi không chạy đúng giờ | UDM phải đang mở và máy không ngủ. Xem [Hàng đợi](QUEUES.vi.md#cần-biết). |
 
 ## Trình duyệt

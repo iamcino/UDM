@@ -6,29 +6,9 @@ import { Theme, ComboBox, TextField, Switch, Segmented, PageHeader, EmptyState, 
 import { I18n } from "../i18n.slint";
 import { Glyphs } from "../glyphs.slint";
 import { UdmState } from "../state.slint";
-import { ActionButton, Chip, CinoScrollView, SquircleButton } from "../widgets.slint";
+import { ActionButton, Chip, CinoScrollView, SquircleButton, TimeField } from "../widgets.slint";
 import { SetCard, SetRow, AfterDoneRow } from "settings.slint";
 import { QueuePage, QueueFile } from "../queue_state.slint";
-
-// A time of day typed as 23:00. Saved when the field is left or on Enter, so
-// a half-typed time is never taken for a plan.
-component TimeField inherits Rectangle {
-    in property <string> label;
-    in-out property <string> value;
-    callback committed();
-    width: 84px * (Theme.fs-body / 14px);
-    height: field.height;
-    field := TextField {
-        width: 100%;
-        label: root.label;
-        placeholder: "23:00";
-        text <=> root.value;
-        accepted(text) => { root.committed(); }
-        changed has-focus => {
-            if (!self.has-focus) { root.committed(); }
-        }
-    }
-}
 
 component FileRow inherits Rectangle {
     in property <QueueFile> file;

@@ -1976,11 +1976,13 @@ impl Engine {
         // (absolute root + validated rules) so later settings changes cannot
         // reroute this task, and the worker locks the route after the probe,
         // before any partial is claimed. No folder is created here.
-        let auto_route = request.dest_dir.is_none() && settings.auto_categorize;
-        let dest_dir = request
-            .dest_dir
-            .clone()
-            .unwrap_or_else(|| settings.download_dir());
+        let site = crate::sites::rule_for(&settings.site_rules, &url);
+        let wanted = request.dest_dir.clone().or_else(|| {
+            site.filter(|rule| !rule.folder.is_empty())
+                .map(|rule| PathBuf::from(&rule.folder))
+        });
+        let auto_route = wanted.is_none() && settings.auto_categorize;
+        let dest_dir = wanted.unwrap_or_else(|| settings.download_dir());
         if !auto_route {
             fs::create_dir_all(&dest_dir)
                 .map_err(|e| Error::io(dunce::simplified(&dest_dir).to_path_buf(), e))?;
@@ -2023,7 +2025,10 @@ impl Engine {
                 claimed: false,
                 received: 0,
             });
-        record.segments_planned = request.segments.unwrap_or(settings.segments_per_task);
+        record.segments_planned = request
+            .segments
+            .or_else(|| site.map(|rule| rule.connections).filter(|n| *n > 0))
+            .unwrap_or(settings.segments_per_task);
         record.state = if request.start_paused {
             TaskState::Paused
         } else {
@@ -2220,6 +2225,12 @@ impl Engine {
     /// `None` means no limit.
     pub fn speed_limit(&self) -> Option<u64> {
         self.state.managed.app_speed()
+    }
+
+    /// The limit of [`crate::config::SpeedHours`] while those hours run;
+    /// `Some(None)` is "no limit now". It replaces [`Engine::speed_limit`].
+    pub fn speed_hours_now(&self) -> Option<Option<u64>> {
+        self.state.managed.hours()
     }
 
     /// Set or clear the total speed limit over every download. It is stored
@@ -2427,6 +2438,7 @@ async fn supervise(state: Arc<SharedState>, rx: flume::Receiver<Command>, idle: 
                 artifact_tick(&state, now);
                 if !idle {
                     queue_run::tick(&state);
+                    speed_hours_tick(&state);
                     auto_retry_tick(&state, now);
                     admit_queued(&state);
                 }
@@ -2477,6 +2489,20 @@ async fn supervise(state: Arc<SharedState>, rx: flume::Receiver<Command>, idle: 
     state.flush_all();
     state.emit(Event::Shutdown);
     tracing::info!("engine stopped");
+}
+
+/// The limit of [`crate::config::SpeedHours`] starts and ends by the clock.
+fn speed_hours_tick(state: &Arc<SharedState>) {
+    let limit = {
+        let settings = state.settings.read();
+        let hours = &settings.speed_hours;
+        (hours.on && hours.covers(queue_run::local_now(state.queue_runs.now()).1))
+            .then_some(hours.bytes_per_sec)
+    };
+    if state.managed.set_hours(limit) {
+        state.managed.publish(&state.budget);
+        state.emit(Event::SettingsChanged);
+    }
 }
 
 /// Start the automatic retries that are due (`Settings::auto_retry`). A task

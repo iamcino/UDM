@@ -7,7 +7,7 @@
 //   * one accent colour; buttons are quiet until hovered
 //   * controls are compact: 28-30px tall, 7px radius
 
-import { Theme, Icon, IconData, Cino, NumberBox, ResizeFrame, TitleBar, WindowFrame } from "@cino-ui";
+import { Theme, Icon, IconData, Cino, NumberBox, TextField, FocusRing, SmoothRect, InputModality, ResizeFrame, TitleBar, WindowFrame } from "@cino-ui";
 import { UdmState } from "state.slint";
 import { UdmMark } from "brand.slint";
 
@@ -698,6 +698,76 @@ export component GlyphTextField inherits Rectangle {
                 accepted => { root.accepted(self.text); }
                 edited => { root.edited(self.text); }
             }
+        }
+    }
+}
+
+// A time of day typed as 23:00. Saved when the field is left or on Enter, so
+// a half-typed time is never taken for a plan.
+export component TimeField inherits Rectangle {
+    in property <string> label;
+    in-out property <string> value;
+    callback committed();
+    width: 84px * (Theme.fs-body / 14px);
+    height: field.height;
+    field := TextField {
+        width: 100%;
+        label: root.label;
+        placeholder: "23:00";
+        text <=> root.value;
+        accepted(text) => { root.committed(); }
+        changed has-focus => {
+            if (!self.has-focus) { root.committed(); }
+        }
+    }
+}
+
+// A field that hides what is typed. Same look as the kit's TextField, which
+// has no such mode.
+export component SecretField inherits Rectangle {
+    in property <string> placeholder;
+    in property <string> label;
+    in-out property <string> text;
+    callback accepted();
+    out property <bool> has-focus: input.has-focus;
+    height: Theme.h-control + Theme.line-grow;
+    min-width: 120px;
+    horizontal-stretch: 1;
+    SmoothRect {
+        width: parent.width;
+        height: parent.height;
+        radius: Theme.r-control;
+        fill: Theme.group-alt;
+        stroke: input.has-focus ? Theme.accent-fill : Theme.separator;
+        stroke-width: 1px;
+    }
+    FocusRing { focused: input.has-focus; x: -4px; y: -4px; width: parent.width + 8px; height: parent.height + 8px; }
+    if root.text == "": Text {
+        x: 10px;
+        width: max(parent.width - 20px, 0px);
+        height: 100%;
+        overflow: elide;
+        text: root.placeholder;
+        color: Theme.label2;
+        font-size: Theme.fs-body;
+        vertical-alignment: center;
+    }
+    input := TextInput {
+        x: 10px;
+        width: parent.width - 20px;
+        height: 100%;
+        text <=> root.text;
+        input-type: password;
+        color: Theme.label;
+        font-size: Theme.fs-body;
+        vertical-alignment: center;
+        single-line: true;
+        accessible-role: text-input;
+        accessible-label: root.label;
+        accepted => { root.accepted(); }
+        key-pressed(event) => {
+            if (event.text == Key.Tab) { InputModality.tab(); }
+            reject
         }
     }
 }

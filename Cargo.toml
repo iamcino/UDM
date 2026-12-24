@@ -28,6 +28,8 @@ reqwest = { version = "0.13", default-features = false, features = [
     "stream",
     "charset",
     "system-proxy",
+    # UDM's own proxy can be a SOCKS5 one.
+    "socks",
     # Bring-your-own crypto provider: we install `ring` process-wide so that
     # there is exactly one TLS backend in the binary (no aws-lc-rs, no NASM,
     # no CMake, cross-compiles cleanly to x86_64-pc-windows-gnu).

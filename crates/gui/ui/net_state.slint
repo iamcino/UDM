@@ -1,0 +1,50 @@
+// Settings that src/net_page.rs keeps: the speed limit for part of the day,
+// UDM's own proxy and the site rules. The settings page and the site dialog
+// read them from here instead of passing them through every component.
+
+export struct SiteRow {
+    site: string,
+    detail: string,
+}
+
+export global NetPage {
+    // Another speed limit between two times.
+    in-out property <bool> hours-on;
+    in-out property <string> hours-from: "08:00";
+    in-out property <string> hours-to: "18:00";
+    in property <[string]> hours-options: ["Off"];
+    in-out property <int> hours-index;
+    in property <string> hours-error;
+    // The limit of these hours counts right now.
+    in property <bool> hours-now;
+    callback hours-edited();
+
+    // 0 the one Windows uses, 1 none, 2 UDM's own.
+    in-out property <int> proxy-mode;
+    in-out property <string> proxy-address;
+    in-out property <string> proxy-user;
+    // Never filled from the stored password.
+    in-out property <string> proxy-password;
+    in property <bool> proxy-has-password;
+    in property <string> proxy-error;
+    callback proxy-edited();
+
+    in property <[SiteRow]> sites;
+
+    // The dialog for one site. `dialog-index` is -1 for a new one.
+    in-out property <bool> dialog-open;
+    in property <int> dialog-index: -1;
+    in-out property <string> site;
+    in-out property <string> folder;
+    // 0 follows Settings, else the number itself.
+    in-out property <int> connections;
+    in-out property <string> user;
+    in-out property <string> password;
+    in property <bool> has-password;
+    in property <string> error;
+    // Open the dialog; -1 for a new site.
+    callback edit(int);
+    callback browse();
+    callback save();
+    callback remove();
+}

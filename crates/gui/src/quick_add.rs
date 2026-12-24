@@ -382,6 +382,9 @@ fn url_edited(g: &Rc<Gui>) {
     };
     {
         let mut session = g.quick_add.borrow_mut();
+        if !session.draft.dest_explicit {
+            session.draft.dest_dir = crate::net_page::usual_dir(&g.engine.settings(), &url);
+        }
         session.draft.url = url;
         session.error.clear();
         // A changed URL invalidates an open review and a stale preview.
@@ -470,8 +473,8 @@ fn category_picked(g: &Rc<Gui>, index: i32) {
     }
     let settings = g.engine.settings();
     let dir = if index == 0 {
-        let text = util::display_path(&settings.download_dir());
         let mut session = g.quick_add.borrow_mut();
+        let text = crate::net_page::usual_dir(&settings, &session.draft.url);
         session.draft.dest_dir = text.clone();
         session.draft.dest_explicit = false;
         session.selected_category_id = None;

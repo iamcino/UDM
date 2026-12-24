@@ -72,6 +72,7 @@ mod look;
 mod log_rotate;
 #[cfg(test)]
 mod mainwin_redesign_tests;
+mod net_page;
 mod notify;
 mod num;
 mod os_drop;

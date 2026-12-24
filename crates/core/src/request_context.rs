@@ -250,6 +250,19 @@ impl RequestContext {
     }
 }
 
+/// Seal a password for the current Windows user. `None` where that is not
+/// possible: the caller must refuse to store it.
+pub fn seal_text(text: &str) -> Option<String> {
+    let sealed = dpapi::protect(text.as_bytes())?;
+    Some(format!("dpapi1:{}", hex::encode(sealed)))
+}
+
+/// Inverse of [`seal_text`]; `None` for another user's or a damaged blob.
+pub fn unseal_text(sealed: &str) -> Option<String> {
+    let bytes = hex::decode(sealed.strip_prefix("dpapi1:")?).ok()?;
+    String::from_utf8(dpapi::unprotect(&bytes)?).ok()
+}
+
 #[cfg(windows)]
 #[allow(unsafe_code)]
 mod dpapi {

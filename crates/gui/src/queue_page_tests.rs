@@ -287,3 +287,91 @@ fn the_computer_may_sleep_or_shut_down_after_the_last_file() {
         f.render(name, (1060, 1100));
     }
 }
+
+#[test]
+fn sites_proxy_and_hours_are_saved_from_settings() {
+    let f = fixture();
+    let net = f.ui.global::<crate::NetPage>();
+    let settings = || f.engine.settings();
+
+    net.set_hours_on(true);
+    net.set_hours_from("22:00".into());
+    net.set_hours_to("nope".into());
+    net.invoke_hours_edited();
+    assert_eq!(net.get_hours_error(), "Write the time like 23:00");
+    assert!(!settings().speed_hours.on);
+    net.set_hours_to("6:30".into());
+    net.set_hours_index(2);
+    net.invoke_hours_edited();
+    let hours = settings().speed_hours;
+    assert_eq!(
+        (hours.on, hours.to.as_str(), hours.bytes_per_sec),
+        (true, "06:30", 512 * 1024)
+    );
+
+    // "My own" changes nothing until its address makes sense.
+    let system = settings().use_system_proxy;
+    net.set_proxy_mode(2);
+    net.invoke_proxy_edited();
+    assert_eq!((settings().own_proxy.on, net.get_proxy_mode()), (false, 2));
+    net.set_proxy_address("http://me:pw@p.test:1".into());
+    net.invoke_proxy_edited();
+    assert_ne!(net.get_proxy_error(), "");
+    assert!(!settings().own_proxy.on);
+    net.set_proxy_address("socks5://127.0.0.1:9".into());
+    net.invoke_proxy_edited();
+    assert!(settings().own_proxy.on);
+    assert_eq!(settings().use_system_proxy, system);
+    f.ui.set_view(2);
+    f.ui.set_settings_page(3);
+    f.render("settings-connection", (1060, 1000));
+    f.ui.set_settings_page(1);
+    f.render("settings-downloads", (1060, 1100));
+    net.set_proxy_mode(1);
+    net.invoke_proxy_edited();
+    assert!(!settings().own_proxy.on && !settings().use_system_proxy);
+
+    let folder = std::env::temp_dir().join("udm-films").display().to_string();
+    net.invoke_edit(-1);
+    assert!(net.get_dialog_open());
+    net.set_site("https://Films.test/some/page".into());
+    net.invoke_save();
+    assert_eq!(net.get_error(), "Set a folder, the connections or a login");
+    net.set_folder(folder.as_str().into());
+    net.set_connections(4);
+    f.ui.set_settings_page(3);
+    f.render("site-dialog", (1060, 760));
+    net.invoke_save();
+    assert!(!net.get_dialog_open());
+    let rule = settings().site_rules[0].clone();
+    assert_eq!((rule.site.as_str(), rule.connections), ("films.test", 4));
+    f.render("settings-sites", (1060, 900));
+
+    // The add dialog names the folder the file will really go to.
+    let url = "http://dl.films.test/a.mkv";
+    assert_eq!(crate::net_page::usual_dir(&settings(), url), folder);
+    assert_ne!(
+        crate::net_page::usual_dir(&settings(), "http://other.test/a"),
+        folder
+    );
+
+    net.invoke_edit(-1);
+    net.set_site("films.test".into());
+    net.set_connections(2);
+    net.invoke_save();
+    assert_eq!(net.get_error(), "This site is already in the list");
+    net.invoke_edit(0);
+    net.invoke_remove();
+    assert!(settings().site_rules.is_empty());
+
+    // A password that cannot be encrypted is refused, never stored plainly.
+    if usagi::request_context::seal_text("x").is_none() {
+        net.invoke_edit(-1);
+        net.set_site("nas.local:5001".into());
+        net.set_user("me".into());
+        net.set_password("pw".into());
+        net.invoke_save();
+        assert!(net.get_error().contains("could not encrypt"));
+        assert!(settings().site_rules.is_empty());
+    }
+}

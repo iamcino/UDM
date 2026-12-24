@@ -1006,7 +1006,9 @@ fn cmd_doctor(cli: &Cli) -> Result<ExitCode> {
     println!("  user-agent:        {}", settings.user_agent);
     println!(
         "  system proxy:      {}",
-        if settings.use_system_proxy {
+        if settings.own_proxy.on {
+            "replaced by the one in settings"
+        } else if settings.use_system_proxy {
             "honoured (can be turned off in settings)"
         } else {
             "ignored"

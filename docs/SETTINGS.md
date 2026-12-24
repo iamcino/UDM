@@ -33,6 +33,7 @@ In the tray: left-click opens the window, right-click shows the running download
 | Downloads at once | 3 | |
 | Connections per download | 8 | More is usually faster; some servers limit them. |
 | Speed limit | None | For all downloads together. |
+| Another limit for part of the day | Off | Replaces the limit above between the times you set, every day. |
 | Try again after an error | On | Up to 3 times, 30 seconds apart, when the network fails. |
 
 ## Categories
@@ -44,8 +45,17 @@ Each category puts a group of file extensions into one subfolder. Changes apply 
 | Setting | Default | Notes |
 |---|---|---|
 | HTTP/3 | Auto | Used when the server offers it. |
-| Use the system proxy | On | Addresses that go through a proxy don't use HTTP/3. |
+| Proxy | Same as Windows | Addresses that go through a proxy don't use HTTP/3. **My own** takes an HTTP or SOCKS5 address and a login. The local network is still reached directly. UDM's own update check keeps using the Windows proxy. |
+| Sites | Empty | Folder, connections and login per site, see below. |
 | User-Agent | `udm/<version>` | The name UDM sends to servers. |
+
+### Per site
+
+Press **Add site** and write the address, for example `example.com` or `nas.local:5001`. What you leave empty works as usual.
+
+- **Folder and connections** also count for subdomains such as `dl.example.com`. A folder you choose for a download still wins.
+- **The login** goes only to the exact address you wrote, as Basic login, which most NAS devices and company servers use. With an `http://` link the password crosses the network unencrypted.
+- **The password** is encrypted by Windows for your account. On another computer you have to enter it again.
 
 ## Browser and Clipboard
 

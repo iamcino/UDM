@@ -124,6 +124,45 @@ pub fn appearance_from_value(v: &serde_json::Value) -> serde_json::Value {
     serde_json::json!({"theme": theme, "theme_name": theme_name, "frosted": frosted, "accent": accent})
 }
 
+/// A second total speed limit that replaces the usual one between two times
+/// of the day, every day.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SpeedHours {
+    pub on: bool,
+    /// `HH:MM`, local time. `to` before `from` runs past midnight.
+    pub from: String,
+    pub to: String,
+    /// 0 means no limit in these hours.
+    pub bytes_per_sec: u64,
+}
+
+impl Default for SpeedHours {
+    fn default() -> Self {
+        SpeedHours {
+            on: false,
+            from: "08:00".into(),
+            to: "18:00".into(),
+            bytes_per_sec: 1024 * 1024,
+        }
+    }
+}
+
+impl SpeedHours {
+    /// Whether the hours cover `now`.
+    pub fn covers(&self, now: crate::engine::schedule::LocalTime) -> bool {
+        let (Ok(from), Ok(to)) = (self.from.parse(), self.to.parse()) else {
+            return false;
+        };
+        self.on
+            && if from <= to {
+                from <= now && now < to
+            } else {
+                now >= from || now < to
+            }
+    }
+}
+
 /// All tunables. Serialised as JSON into the `settings` table.
 ///
 /// There is deliberately **no** field for analytics, telemetry, update
@@ -161,6 +200,13 @@ pub struct Settings {
     pub alt_svc_max_age_secs: u64,
     /// Use the OS proxy settings (WinHTTP/IE proxy) for HTTP/1.1+2 requests.
     pub use_system_proxy: bool,
+    /// UDM's own proxy. While it is on, the system proxy is not used.
+    /// Absent before 0.14, which loads it off.
+    pub own_proxy: crate::sites::OwnProxy,
+    /// Folder, connections and login per site. Absent before 0.14.
+    pub site_rules: Vec<crate::sites::SiteRule>,
+    /// Another total speed limit for part of the day. Absent before 0.14.
+    pub speed_hours: SpeedHours,
     pub user_agent: String,
     /// Maximum number of HTTP redirects to follow.
     pub max_redirects: u32,
@@ -296,6 +342,9 @@ impl Default for Settings {
             learn_alt_svc: true,
             alt_svc_max_age_secs: 24 * 3600,
             use_system_proxy: true,
+            own_proxy: Default::default(),
+            site_rules: Vec::new(),
+            speed_hours: SpeedHours::default(),
             user_agent: DEFAULT_USER_AGENT.to_string(),
             max_redirects: 10,
             connect_timeout_secs: 20,
@@ -404,6 +453,16 @@ impl Settings {
         // id and a non-empty path; drop blank entries from hand-edited db.
         self.remember_dir_by_category
             .retain(|id, dir| !id.trim().is_empty() && !dir.trim().is_empty());
+        // Rules a hand-edited database broke must not break every download.
+        self.site_rules
+            .retain(|rule| crate::sites::parse_site(&rule.site).is_ok_and(|s| s == rule.site));
+        self.site_rules.truncate(crate::sites::MAX_SITES);
+        for rule in &mut self.site_rules {
+            rule.connections = rule.connections.min(64);
+        }
+        if self.own_proxy.on && crate::sites::parse_proxy(&self.own_proxy.address).is_err() {
+            self.own_proxy.on = false;
+        }
         if !self.http3_enabled {
             self.transport_pref = TransportPref::NoHttp3;
         }
@@ -653,6 +712,38 @@ mod tests {
         // Guards against silently ignoring a renamed setting.
         let bad = br#"{"max_concurrent_tasks": 2, "telemetry_endpoint": "https://evil.example"}"#;
         assert!(Settings::from_json(bad).is_err());
+    }
+
+    #[test]
+    fn speed_hours_may_run_past_midnight() {
+        use crate::engine::schedule::LocalTime;
+        let at = |h, m| LocalTime::new(h, m).unwrap();
+        let mut hours = SpeedHours {
+            on: true,
+            ..SpeedHours::default()
+        };
+        assert!(hours.covers(at(8, 0)) && hours.covers(at(17, 59)));
+        assert!(!hours.covers(at(7, 59)) && !hours.covers(at(18, 0)));
+        hours.from = "22:00".into();
+        hours.to = "06:00".into();
+        assert!(hours.covers(at(23, 0)) && hours.covers(at(0, 0)) && hours.covers(at(5, 59)));
+        assert!(!hours.covers(at(6, 0)) && !hours.covers(at(12, 0)));
+        hours.to = "nonsense".into();
+        assert!(!hours.covers(at(23, 0)));
+        hours.to = "06:00".into();
+        hours.on = false;
+        assert!(!hours.covers(at(23, 0)));
+    }
+
+    #[test]
+    fn broken_site_rules_and_proxies_are_dropped_on_load() {
+        let json =
+            br#"{"site_rules":[{"site":"ok.test","connections":999},{"site":"a b"},{"site":""}],
+            "own_proxy":{"on":true,"address":"nonsense://x"}}"#;
+        let s = Settings::from_json(json).unwrap();
+        assert_eq!(s.site_rules.len(), 1);
+        assert_eq!(s.site_rules[0].connections, 64);
+        assert!(!s.own_proxy.on);
     }
 
     #[test]

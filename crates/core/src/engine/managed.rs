@@ -75,6 +75,9 @@ pub struct Managed {
     ledger: Mutex<RunLedger>,
     holds: Mutex<HashMap<u64, HoldProvenance>>,
     speed: Mutex<Option<SpeedPolicyRecord>>,
+    /// Replaces the stored app cap while the speed hours run: `Some(None)`
+    /// is "no limit". Never stored.
+    hours: Mutex<Option<Option<std::num::NonZeroU64>>>,
     /// Intent revision -> coordinator ownership, as journaled.
     owned_flag: Mutex<HashMap<u64, bool>>,
     queue_policy: AtomicU64,
@@ -180,6 +183,7 @@ impl Managed {
             ledger: Mutex::new(ledger),
             holds: Mutex::new(holds),
             speed: Mutex::new(snap.speed),
+            hours: Mutex::new(None),
             owned_flag: Mutex::new(owned_flag),
             queue_policy: AtomicU64::new(policy),
             seq: AtomicU64::new(1),
@@ -420,11 +424,13 @@ impl Managed {
         settings: &Settings,
     ) -> Result<TaskRecord> {
         let url = crate::net::stack::validate(&request.url)?.to_string();
-        let auto_route = request.dest_dir.is_none() && settings.auto_categorize;
-        let dest_dir = request
-            .dest_dir
-            .clone()
-            .unwrap_or_else(|| settings.download_dir());
+        let site = crate::sites::rule_for(&settings.site_rules, &url);
+        let wanted = request.dest_dir.clone().or_else(|| {
+            site.filter(|rule| !rule.folder.is_empty())
+                .map(|rule| std::path::PathBuf::from(&rule.folder))
+        });
+        let auto_route = wanted.is_none() && settings.auto_categorize;
+        let dest_dir = wanted.unwrap_or_else(|| settings.download_dir());
         if !auto_route {
             std::fs::create_dir_all(&dest_dir)
                 .map_err(|e| Error::io(dunce::simplified(&dest_dir).to_path_buf(), e))?;
@@ -446,7 +452,10 @@ impl Managed {
         record.expected_hash = request.expected_hash.clone();
         record.transport_pref = request.transport_pref.unwrap_or(settings.transport_pref);
         record.note = request.note.clone();
-        record.segments_planned = request.segments.unwrap_or(settings.segments_per_task);
+        record.segments_planned = request
+            .segments
+            .or_else(|| site.map(|rule| rule.connections).filter(|n| *n > 0))
+            .unwrap_or(settings.segments_per_task);
         record.state = TaskState::Paused;
 
         let ordinal = {
@@ -693,6 +702,20 @@ impl Managed {
         self.replace_speed(store, next)
     }
 
+    /// Start, change or end the limit of the speed hours. True when it changed.
+    pub fn set_hours(&self, limit: Option<u64>) -> bool {
+        let next = limit.map(std::num::NonZeroU64::new);
+        let mut hours = self.hours.lock();
+        let changed = *hours != next;
+        *hours = next;
+        changed
+    }
+
+    /// The limit of the speed hours while they run.
+    pub fn hours(&self) -> Option<Option<u64>> {
+        self.hours.lock().map(|limit| limit.map(|rate| rate.get()))
+    }
+
     /// The app-wide speed cap in bytes per second, if one is set.
     pub fn app_speed(&self) -> Option<u64> {
         match self.speed.lock().as_ref().map(|s| s.app) {
@@ -808,7 +831,11 @@ impl Managed {
                 .as_ref()
                 .map(|s| cap_of(s.default_file))
                 .unwrap_or_default(),
-            app: speed.as_ref().map(|s| cap_of(s.app)).unwrap_or_default(),
+            app: match *self.hours.lock() {
+                Some(None) => cap_of(StoredCap::Disabled),
+                Some(Some(rate)) => cap_of(StoredCap::Capped(rate)),
+                None => speed.as_ref().map(|s| cap_of(s.app)).unwrap_or_default(),
+            },
             queue: HashMap::new(),
             file: HashMap::new(),
             membership: HashMap::new(),
