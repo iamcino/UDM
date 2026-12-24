@@ -2,8 +2,6 @@
 //! `mark <look> <light|dark> <pixels> <file>`.
 #![allow(dead_code)]
 
-#[path = "../src/ember.rs"]
-mod ember;
 #[path = "../src/logo.rs"]
 mod logo;
 
@@ -23,12 +21,6 @@ fn main() {
     };
     let dark = ground == "dark";
     let size = size.parse().expect("a size in pixels");
-    // The fire of a new install.
-    let accent = if dark {
-        [0xff, 0xb3, 0x7a]
-    } else {
-        [0xc7, 0x4b, 0x0a]
-    };
-    let picture = logo::draw(look, dark, accent, size).expect("a picture");
+    let picture = logo::draw(look, dark, size).expect("a picture");
     picture.save_png(file).expect("the file can be written");
 }

@@ -1,10 +1,10 @@
 //! UDM's rabbit, made of the material of the theme.
 //!
 //! It is always the same animal: seen from behind, one ear up and one folded,
-//! with a cloud for a tail. What changes is how it is made: burning coal,
-//! cobalt under glaze, a drop of tinted glass, a folded sheet, brush strokes
-//! with a seal, or wool with a pompom. Its outline is in
-//! `assets/logo/parts.tsv`, on a canvas of 1024.
+//! with a cloud for a tail. What changes is how it is made: cobalt under
+//! glaze, a drop of tinted glass, a folded sheet, brush strokes with a seal, or
+//! wool with a pompom. Cinder keeps the first, drawn rabbit in the colours of a
+//! fire. Its outline is in `assets/logo/parts.tsv`, on a canvas of 1024.
 //!
 //! Up to 48 pixels the drawing is a bolder one: what is thinner than a pixel
 //! would only turn into grey.
@@ -12,10 +12,9 @@
 use std::f32::consts::{PI, TAU};
 
 use tiny_skia::{
-    Color, FillRule, LineCap, LineJoin, Mask, Paint, Path, PathBuilder, Pixmap, Stroke, Transform,
+    Color, FillRule, GradientStop, LineCap, LineJoin, Mask, Paint, Path, PathBuilder, Pixmap,
+    Point, RadialGradient, SpreadMode, Stroke, Transform,
 };
-
-use crate::ember::flame;
 
 /// What the icons are made of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,7 +31,6 @@ pub enum Look {
 }
 
 type V = [f32; 3];
-type Rgb = [u8; 3];
 
 const PARTS: &str = include_str!("../assets/logo/parts.tsv");
 /// The canvas is 1024 wide; the rabbit fills the picture.
@@ -345,24 +343,24 @@ fn round_line(width: f32) -> Stroke {
     }
 }
 
-/// The rabbit in a square of `size` pixels, on nothing. `accent` is the
-/// colour of the flame; the other materials bring their own colours.
-pub fn draw(look: Look, dark: bool, accent: Rgb, size: u32) -> Option<Pixmap> {
+/// The rabbit in a square of `size` pixels, on nothing.
+pub fn draw(look: Look, dark: bool, size: u32) -> Option<Pixmap> {
     // Drawn larger and brought down, which is what keeps it smooth.
     let times = match size {
         0..=64 => 4,
         65..=160 => 3,
         _ => 2,
     };
-    let rabbit = Rabbit::new((size * times) as usize, size <= 48);
+    let (n, small) = ((size * times) as usize, size <= 48);
+    let rabbit = || Rabbit::new(n, small);
     let large = match look {
         Look::Plain => return None,
-        Look::Ember => coal(&rabbit, dark, accent),
-        Look::Porcelain => porcelain(&rabbit),
-        Look::Glass => glass(&rabbit, dark),
-        Look::Paper => paper(&rabbit, dark),
-        Look::Ink => ink(&rabbit, dark),
-        Look::Wool => wool(&rabbit, dark),
+        Look::Ember => cinder(small, n, dark),
+        Look::Porcelain => porcelain(&rabbit()),
+        Look::Glass => glass(&rabbit(), dark),
+        Look::Paper => paper(&rabbit(), dark),
+        Look::Ink => ink(&rabbit(), dark),
+        Look::Wool => wool(&rabbit(), dark),
     }?;
     let mut out = Pixmap::new(size, size)?;
     let row = large.width() as usize * 4;
@@ -382,93 +380,54 @@ pub fn draw(look: Look, dark: bool, accent: Rgb, size: u32) -> Option<Pixmap> {
     Some(out)
 }
 
-/// Cracks between blocks of charcoal: how far the nearest one is, and a tone
-/// for the block.
-fn cracks(x: f32, y: f32) -> (f32, f32) {
-    let (w, h) = (92.0, 70.0);
-    let bend = |seed: u32| {
-        34.0 * (noise(x / 60.0, y / 60.0, seed) - 0.5)
-            + 14.0 * (noise(x / 16.0, y / 16.0, seed + 1) - 0.5)
+/// UDM's first rabbit in the colours of a fire: warmest at the tail, ember red
+/// at the tips, with a line of charcoal around it. It only stands for Cinder;
+/// it is a flat badge, not a real coal.
+fn cinder(small: bool, n: usize, dark: bool) -> Option<Pixmap> {
+    let mut out = Pixmap::new(n as u32, n as u32)?;
+    let view = view(n);
+    let stop = |at: f32, [r, g, b]: V| Some(GradientStop::new(at, Color::from_rgba(r, g, b, 1.0)?));
+    let tail = Point::from_xy(525.0, 650.0);
+    let mut fur = paint_of(hex(0xff9f3f), 1.0);
+    fur.shader = RadialGradient::new(
+        tail,
+        0.0,
+        tail,
+        560.0,
+        vec![
+            stop(0.0, hex(0xffcf73))?,
+            stop(0.4, hex(0xff9f3f))?,
+            stop(1.0, hex(0xdd4a17))?,
+        ],
+        SpreadMode::Pad,
+        Transform::identity(),
+    )?;
+    // Charcoal would vanish on a dark window; there the line glows a little.
+    let line = paint_of(if dark { hex(0x8a3d1a) } else { hex(0x33262a) }, 1.0);
+    let ears = paint_of(hex(0xffd27a), 1.0);
+    let cloud = paint_of(hex(0xfff3d6), 1.0);
+    let mut fill = |name: &str, paint: &Paint, edge: f32| {
+        let path = part(name);
+        out.fill_path(&path, paint, FillRule::Winding, view, None);
+        if edge > 0.0 {
+            out.stroke_path(&path, paint, &round_line(edge), view, None);
+        }
     };
-    let (px, py) = (x + bend(5), y + bend(7));
-    let (ci, cj) = ((px / w).floor() as i32, (py / h).floor() as i32);
-    let mut near = (f32::MAX, 0.0, 0.0, 0.0);
-    let mut next = (f32::MAX, 0.0, 0.0);
-    for b in cj - 1..=cj + 1 {
-        for a in ci - 1..=ci + 1 {
-            let sx = (a as f32 + 0.08 + 0.84 * hash(a, b, 1)) * w;
-            let sy = (b as f32 + 0.08 + 0.84 * hash(a, b, 2)) * h;
-            let far = (px - sx).powi(2) + (py - sy).powi(2);
-            if far < near.0 {
-                next = (near.0, near.1, near.2);
-                near = (far, sx, sy, hash(a, b, 3));
-            } else if far < next.0 {
-                next = (far, sx, sy);
-            }
-        }
+    if small {
+        fill("whole", &line, 30.0);
+        fill("whole", &fur, 0.0);
+        fill("ears", &ears, 10.0);
+        fill("rim", &cloud, 0.0);
+    } else {
+        fill("whole", &line, 0.0);
+        fill("limbs", &fur, 0.0);
+        fill("main", &fur, 0.0);
+        fill("ears", &ears, 0.0);
+        fill("shine", &paint_of(hex(0xffe9b8), 1.0), 0.0);
+        fill("rim", &line, 0.0);
+        fill("tail", &cloud, 0.0);
     }
-    let apart = (next.1 - near.1).hypot(next.2 - near.2).max(1.0);
-    ((next.0 - near.0) / (2.0 * apart), near.3)
-}
-
-/// A lump of charcoal that burns from the tail.
-fn coal(r: &Rabbit, dark: bool, accent: Rgb) -> Option<Pixmap> {
-    let fire = |heat: f32| flame(accent, heat).map(|c| f32::from(c) / 255.0);
-    let small = r.small;
-    r.paint(90.0, |s| {
-        let alpha = r.cover(s.whole);
-        if alpha <= 0.0 {
-            let glow = ((-s.whole / 26.0).exp() - 0.03) * if dark { 0.30 } else { 0.18 };
-            return (fire(0.45), glow);
-        }
-        let (gap, tone) = cracks(s.x, s.y);
-        let [nx, ny, nz] = s.normal;
-        let lit = (-0.55 * nx - 0.65 * ny + 0.52 * nz).max(0.0);
-        // On a dark bar a small dark lump would be lost.
-        let floor = match (small, dark) {
-            (true, true) => 0.62,
-            (true, false) => 0.30,
-            _ => 0.12,
-        };
-        let grain = 0.10 * (noise(s.x / 7.0, s.y / 7.0, 3) - 0.5);
-        let crust = floor + 0.62 * lit * (0.6 + 0.7 * tone) + grain;
-        let crust = mix(hex(0x14100f), hex(0x5a514b), crust);
-
-        let by_tail = (-s.tail.max(0.0) / 70.0).exp();
-        let by_ear = (-s.ears.max(0.0) / 22.0).exp();
-        let joint = (-s.seam / 9.0).exp() * if s.whole < -14.0 { 1.0 } else { 0.4 };
-        let (heat, glow) = if small {
-            let under = (s.whole / 26.0).exp() * ease(-0.6, 0.9, ny) * 0.9;
-            (
-                0.25 + 0.75 * by_tail + 0.1 * by_ear,
-                (joint * 0.9).max(under),
-            )
-        } else {
-            let spread = 0.18 * (noise(s.x / 120.0, s.y / 120.0, 9) - 0.3);
-            let heat = (0.30 + 0.62 * by_tail + 0.5 * by_ear + spread).min(1.2);
-            let light = (-(gap - 3.0).max(0.0) / (4.0 + 11.0 * heat)).exp();
-            (heat, light.max(joint * 0.8))
-        };
-        let warm = fire(0.12 + 0.72 * heat * (0.5 + 0.5 * glow));
-        let mut c = mix(crust, warm, glow * (0.25 + heat));
-        // Rim before fire, so the ears and the tail stay bright.
-        let rim = (s.whole / 9.0).exp() * (0.35 + 0.65 * lit);
-        c = mix(
-            c,
-            if dark { hex(0x9a8d83) } else { hex(0x7c726a) },
-            rim * 0.5,
-        );
-        let ear = soft(s.ears - if small { 12.0 } else { 3.0 }, 6.0);
-        c = mix(c, fire(0.50 + 0.2 * lit), ear);
-        let tail = soft(s.tail - if small { 14.0 } else { 4.0 }, 9.0);
-        if tail > 0.0 {
-            let deep = (-s.tail / 62.0).clamp(0.0, 1.0);
-            let vein = (-(gap - 2.0).max(0.0) / 7.0).exp() * (1.0 - deep);
-            let core = mix(fire(0.62), mix(fire(1.0), WHITE, 0.55), deep.powf(0.8));
-            c = mix(c, mix(core, fire(0.35), vein * 0.55), tail);
-        }
-        (c, alpha)
-    })
+    Some(out)
 }
 
 /// White clay, cobalt under the glaze, and a window reflected in it.
@@ -1095,7 +1054,7 @@ mod tests {
         for look in LOOKS {
             for dark in [false, true] {
                 for size in [16, 28, 56, 200] {
-                    let p = draw(look, dark, [0xae, 0x4c, 0], size).unwrap();
+                    let p = draw(look, dark, size).unwrap();
                     let alpha = |x: f32, y: f32| {
                         let at = |v: f32, c: f32| ((v - c) / 1024.0 * ZOOM + 0.5) * size as f32;
                         let (i, j) = (at(x, CENTRE.0) as u32, at(y, CENTRE.1) as u32);
@@ -1114,7 +1073,7 @@ mod tests {
 
     #[test]
     fn the_outline_has_all_its_parts() {
-        for name in ["whole", "main", "limbs", "ears", "tail"] {
+        for name in ["whole", "main", "limbs", "ears", "tail", "rim", "shine"] {
             let bounds = part(name).bounds();
             assert!(bounds.width() > 100.0 && bounds.height() > 100.0, "{name}");
         }
