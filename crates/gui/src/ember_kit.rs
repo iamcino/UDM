@@ -5,16 +5,16 @@ use std::cell::RefCell;
 
 use tiny_skia::Pixmap;
 
-use crate::ember::{ground, key, Key};
+use crate::ember::{ground, key, well, Key};
 
 /// The number of this material in the kit's `Material.kind`. The kit has 0 to
-/// 4 and keeps 5 for a season to come.
+/// 5 and keeps 9 for this one.
 pub const KIND: i32 = 9;
 
 /// Pictures kept, as a key asks for the same few again and again.
 const KEPT: usize = 48;
 
-type Asked = [i32; 12];
+type Asked = [i32; 13];
 
 fn kept(asked: Asked, paint: impl FnOnce() -> Option<Pixmap>) -> slint::Image {
     thread_local! {
@@ -52,8 +52,8 @@ pub fn bind(material: &crate::Material<'_>) {
                     scale,
                 );
             }
-            // Only keys are drawn as coal.
-            if part != 0 || !fits(width) || !fits(height) {
+            // Keys, cards and trays: a card is a slab of cold coal.
+            if !matches!(part, 0..=2) || !fits(width) || !fits(height) {
                 return slint::Image::default();
             }
             // Nobody sees a finger's place to the pixel.
@@ -65,6 +65,7 @@ pub fn bind(material: &crate::Material<'_>) {
             };
             let [r, g, b] = [fill.red(), fill.green(), fill.blue()];
             let asked = [
+                part,
                 i32::from(dark),
                 cents(width),
                 cents(height),
@@ -79,6 +80,9 @@ pub fn bind(material: &crate::Material<'_>) {
                 cents(scale),
             ];
             kept(asked, || {
+                if part == 2 {
+                    return well(width, height, radius, scale, dark);
+                }
                 key(&Key {
                     width,
                     height,

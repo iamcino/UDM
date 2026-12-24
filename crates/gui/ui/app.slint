@@ -482,9 +482,9 @@ export component AppWindow inherits Window {
                     width: parent.width - 24px;
                     spacing: 2px;
                     alignment: start;
-                    // The heading starts where the row icons do.
+                    // The heading starts where the drawings of the icons do, not their boxes.
                     HorizontalLayout {
-                        padding-left: 12px;
+                        padding-left: 14.5px;
                         Text {
                             height: 40px;
                             text: I18n.tr("Settings");
@@ -509,7 +509,7 @@ export component AppWindow inherits Window {
                         clicked => { root.view = 3; }
                     }
                     HorizontalLayout {
-                        padding-left: 12px;
+                        padding-left: 14.5px;
                         Text {
                             height: 44px;
                             text: I18n.tr("Changes save right away on this computer.");

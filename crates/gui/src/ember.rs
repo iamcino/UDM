@@ -571,6 +571,51 @@ pub fn key(k: &Key) -> Option<Pixmap> {
     Some(out)
 }
 
+/// A tray keys lie in: a hollow pressed into the ash. The light comes from
+/// above, so its upper edge is in shadow and its lower lip catches light.
+pub fn well(w: f32, h: f32, radius: f32, scale: f32, dark: bool) -> Option<Pixmap> {
+    let pixels = |v: f32| ((v + 2.0 * PAD) * scale).round() as u32;
+    let mut out = Pixmap::new(pixels(w), pixels(h))?;
+    let crust = crust(scale);
+    let (floor, shade, lip) = if dark {
+        (hex(0x15110f), hex(0x070505), hex(0x4a423c))
+    } else {
+        (hex(0xe6e0d7), hex(0xb9b0a4), hex(0xffffff))
+    };
+    let r = radius.min(w / 2.0).min(h / 2.0);
+    let edge_at = |x: f32, y: f32| {
+        let (qx, qy) = (
+            (x - w / 2.0).abs() - w / 2.0 + r,
+            (y - h / 2.0).abs() - h / 2.0 + r,
+        );
+        qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - r
+    };
+    let width = out.width() as usize;
+    for (j, row) in out.data_mut().chunks_exact_mut(width * 4).enumerate() {
+        let y = (j as f32 + 0.5) / scale - PAD;
+        for (i, pixel) in row.chunks_exact_mut(4).enumerate() {
+            let x = (i as f32 + 0.5) / scale - PAD;
+            let edge = edge_at(x, y);
+            let inside = (0.5 - edge * scale).clamp(0.0, 1.0);
+            if inside <= 0.0 {
+                continue;
+            }
+            let (_, face) = crust.at(i, j);
+            let grain = mix(floor, shade, 0.10 * face);
+            // Shadow falls in from the upper left, light rests on the far lip.
+            let under = (edge_at(x - 0.6, y - 1.6) + 1.2).max(0.0);
+            let deep = mix(grain, shade, (under / 2.4).min(1.0) * 0.75);
+            let low = (y / h).clamp(0.0, 1.0).powi(3);
+            let lit = mix(deep, lip, (-(edge + 0.6).abs() / 0.5).exp() * low * 0.6);
+            for c in 0..3 {
+                pixel[c] = (lit[c].clamp(0.0, 1.0) * inside * 255.0) as u8;
+            }
+            pixel[3] = (inside * 255.0).ceil() as u8;
+        }
+    }
+    Some(out)
+}
+
 /// What the window stands on: raked ash by day, soot by night.
 pub fn ground(width: u32, height: u32, scale: f32, dark: bool) -> Option<Pixmap> {
     let mut out = Pixmap::new(width, height)?;
