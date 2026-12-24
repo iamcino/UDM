@@ -264,8 +264,9 @@ fn live_disable_drains_and_bypasses() {
     let origin = Origin::start();
     let dir = tempfile::tempdir().unwrap();
     let e = plain_engine(dir.path());
+    let rate = 16 * 1024u64;
     e.budget().set_policies(SpeedPolicies {
-        app: Cap::capped(16 * 1024).unwrap(),
+        app: Cap::capped(rate).unwrap(),
         ..SpeedPolicies::default()
     });
     let id = e
@@ -281,9 +282,12 @@ fn live_disable_drains_and_bypasses() {
     assert!(!e.budget().is_active());
     finish(&e, id);
     let drain = disabled_at.elapsed();
+    // Against the time the limit would have taken, not a fixed one: a slow
+    // disk on a build machine is no sign of a limit.
+    let throttled = Duration::from_secs((SIZE as u64 - charged) / rate);
     assert!(
-        drain < Duration::from_secs(3),
-        "disable did not bypass the service: {drain:?}"
+        drain < throttled / 2,
+        "disable did not bypass the service: {drain:?} of {throttled:?}"
     );
     // Already committed delivery stays charged; the rest is unthrottled.
     assert_eq!(e.budget().committed_bytes(Scope::App), charged);
