@@ -26,7 +26,7 @@ import { Theme, Lang, Icon, IconData, Switch, WindowFrame } from "@cino-ui";
 import { TextField } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton, Chip, ChromeOverlay, GlyphTextField, Pill, SectionTitle } from "widgets.slint";
+import { ActionButton, Chip, ChromeOverlay, GlyphTextField, Pill, SectionTitle, WindowGround } from "widgets.slint";
 import { ScrollView } from "std-widgets.slint";
 
 
@@ -81,7 +81,7 @@ component NameTextField inherits Rectangle {
     public function focus-input() { input.focus(); }
     height: 32px;
     border-radius: Theme.r-control;
-    background: input.has-focus || hover.has-hover ? Theme.group-alt : transparent;
+    background: input.has-focus || hover.has-hover ? UdmState.well : transparent;
     border-width: 1px;
     border-color: input.has-focus ? Theme.accent : hover.has-hover ? Theme.separator : transparent;
     hover := TouchArea { mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
@@ -115,7 +115,7 @@ component NameTextField inherits Rectangle {
 export component IntegrationWindow inherits Window {
     title: I18n.tr("Browser download");
     no-frame: true;
-    background: Theme.window-bg;
+    background: UdmState.ground;
     default-font-family: Theme.font;
     default-font-size: 13px * UdmState.text-scale;
     preferred-width: 560px;
@@ -128,7 +128,6 @@ export component IntegrationWindow inherits Window {
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
     in-out property <int> theme-family: 0;
-    in-out property <bool> theme-frosted: false;
     in-out property <int> accent-index: 0;
     in-out property <bool> window-maximized: false;
     // W4 kit frame state, written by bind_frame's changed callback.
@@ -193,10 +192,7 @@ export component IntegrationWindow inherits Window {
     callback chrome-resize(int);
 
     public function apply-appearance() {
-        Theme.dark = root.theme-index == 0;
-        Theme.family = root.theme-family;
-        Theme.frosted = root.theme-frosted;
-        Theme.accent = UdmState.accents[min(max(root.accent-index, 0), 4)];
+        UdmState.wear(root.theme-family, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 4)]);
         Lang.english = root.language-index == 0;
     }
 
@@ -233,11 +229,12 @@ export component IntegrationWindow inherits Window {
     property <string> selected-id: root.category-index >= 0 && root.category-index < root.category-ids.length
         ? root.category-ids[root.category-index] : "";
 
+    WindowGround { x: 0px; y: 0px; width: 100%; height: 100%; }
     Rectangle {
         width: 100%;
         y: 32px;
         height: root.height - 32px;
-        background: Theme.window-bg;
+        background: UdmState.body;
 
         fs := FocusScope {
             width: 100%;
@@ -299,7 +296,7 @@ export component IntegrationWindow inherits Window {
                         // state shows: 0 probing, 1 browser reported,
                         // 2 verified, 3 differs, 4 unknown, 5 probe failed.
                         Rectangle {
-                            background: Theme.group;
+                            background: UdmState.card;
                             border-radius: 12px;
                             HorizontalLayout {
                                 padding-left: 14px;
@@ -540,7 +537,7 @@ export component IntegrationWindow inherits Window {
                         }
 
                         Rectangle {
-                            background: Theme.group;
+                            background: UdmState.card;
                             border-radius: 12px;
                             min-height: 46px;
                             HorizontalLayout {

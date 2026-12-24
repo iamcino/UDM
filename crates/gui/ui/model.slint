@@ -28,40 +28,11 @@ export struct TaskRow {
     can-remove: bool,
     can-dismiss: bool,    // expired-integration notice only; not an engine task action
     hash-text: string,
-    glyph: string,        // category emoji, derived from the file extension
-}
-
-export struct TaskDetail {
-    id: float,
-    key: string,          // u64 task id as a decimal string; the focused task key
-    name: string,
-    state: string,
-    state-label: string,
-    percent: float,       // 0.0 .. 1.0, -1 when unknown
-    progress-text: string,
-    size-text: string,
-    speed-text: string,
-    eta-text: string,
-    transport-label: string,
-    segments-text: string,
-    url: string,
-    dest-dir: string,
-    final-path: string,
-    created-text: string,
-    started-text: string,
-    finished-text: string,
-    attempts-text: string,
-    error-text: string,
-    expected-hash-text: string,   // digest preview only, never a full checksum
-    computed-hash-text: string,   // digest preview only, never a full checksum
-    checksum-status: string,
-    checksum-verified: bool,
-    can-open-file: bool,
-    can-open-folder: bool,
-    // HTTP range support. ranges-observed false means Unknown (the stored
-    // bool still defaults to false). Rendering is a later stage.
-    accept-ranges: bool,
-    ranges-observed: bool,
+    glyph: string,        // kind of file, derived from the file extension
+    host: string,         // the site it comes from
+    section: string,      // heading above this row ("Done today", a date), or empty
+    band: int,            // 1 and up: it has a band in the speed landscape
+    band-color: color,
 }
 
 // A1 menu-bar enablement. Every field is projected by the same Rust action

@@ -16,11 +16,8 @@ fn kit_frame_specs_match_the_painted_strips() {
     let main = crate::kit_frame::FrameSpec::main_window();
     assert_eq!(main.caption_height, cino_ui::layout::CAPTION_STRIP_HEIGHT);
     assert!(main.minimize && main.maximize && main.resizable);
-    assert_eq!(
-        main.exclusions,
-        vec![[12, 4, 132, 40]],
-        "only the brand row (logo + UDM) is clickable inside the strip"
-    );
+    // caption.rs answers for the tabs and buttons in the strip.
+    assert!(main.exclusions.is_empty());
     let dialog = crate::kit_frame::FrameSpec::dialog();
     assert_eq!(dialog.caption_height, 32);
     assert!(dialog.minimize && dialog.maximize && dialog.resizable);

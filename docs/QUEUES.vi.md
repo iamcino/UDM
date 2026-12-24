@@ -8,7 +8,7 @@ Hàng đợi giữ các tệp bạn chưa cần ngay. Các tệp trong đó ch�
 
 ## Tải vào ban đêm
 
-1. Mở **Hàng đợi** ở thanh bên, bấm **Tạo hàng đợi**.
+1. Mở **Hàng đợi** ở phía trên cửa sổ, bấm **Tạo hàng đợi**.
 2. Trong danh sách tải, bấm chuột phải vào một tệp và chọn **Thêm vào hàng đợi**. Khi thêm lượt tải mới, bạn cũng có thể chọn **Khi hàng đợi chạy**.
 3. Trở lại trang Hàng đợi, bật **Tự chạy theo giờ**, đặt giờ chạy và giờ dừng.
 4. Để UDM mở, thu vào khay cũng được, và đừng để máy ngủ trước giờ chạy. Trong lúc tải, UDM tự giữ máy không ngủ.

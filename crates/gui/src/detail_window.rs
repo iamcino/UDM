@@ -133,6 +133,7 @@ pub fn open_from_integration_download(
                 text
             }
         });
+    crate::land::wire_pictures(&created.global());
     let weak = Rc::downgrade(g);
     let close_key = key.clone();
     created.window().on_close_requested(move || {
@@ -570,7 +571,6 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
     let theme = g.ui.upgrade().map(|ui| ui.get_theme_index()).unwrap_or(0);
     let accent = g.ui.upgrade().map(|ui| ui.get_accent_index()).unwrap_or(0);
     let family = g.ui.upgrade().map(|ui| ui.get_theme_family()).unwrap_or(0);
-    let frosted = g.ui.upgrade().map(|ui| ui.get_theme_frosted()).unwrap_or(false);
     let vietnamese = lang == 1;
     let rules = g.engine.settings().category_rules();
     let jobs: Vec<PaintJob> = {
@@ -603,9 +603,11 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
                 let differs = live.window.get_language_index() != lang
                     || live.window.get_theme_index() != theme
                     || live.window.get_accent_index() != accent
-                    || live.window.get_theme_family() != family
-                    || live.window.get_theme_frosted() != frosted;
+                    || live.window.get_theme_family() != family;
                 Some(PaintJob {
+                    parts: snapshot
+                        .map(|s| crate::land::parts_text(&g.engine.parts(s.id)))
+                        .unwrap_or_default(),
                     key: live.key.clone(),
                     window: Rc::clone(&live.window),
                     model,
@@ -614,7 +616,6 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
                     theme,
                     accent,
                     family,
-                    frosted,
                 })
             })
             .collect()
@@ -626,12 +627,10 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
             job.window.set_theme_index(job.theme);
             job.window.set_accent_index(job.accent);
             job.window.set_theme_family(job.family);
-            job.window.set_theme_frosted(job.frosted);
             job.window.invoke_apply_appearance();
             crate::kit_frame::apply_window_backdrop(
                 job.window.window(),
                 job.family,
-                job.frosted,
                 job.theme == 0,
             );
         }
@@ -640,8 +639,10 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
                 &ui.global::<crate::Theme>(),
                 &job.window.global::<crate::Theme>(),
             );
+            crate::glyphs::dress(&job.window.global(), &job.window.global(), &job.window.global(), &job.window.global());
         }
         apply_model(&job.window, &job.model);
+        job.window.set_parts(job.parts.as_str().into());
     }
     if jobs.iter().any(|job| job.apply_appearance) {
         let mut session = g.detail.borrow_mut();
@@ -672,6 +673,7 @@ fn sample_repaint_pulses(g: &Gui) {
 }
 
 struct PaintJob {
+    parts: String,
     key: AssocKey,
     window: Rc<crate::DetailWindow>,
     model: DetailModel,
@@ -680,7 +682,6 @@ struct PaintJob {
     theme: i32,
     accent: i32,
     family: i32,
-    frosted: bool,
 }
 
 pub(crate) fn apply_model(window: &crate::DetailWindow, model: &DetailModel) {
@@ -716,6 +717,8 @@ pub(crate) fn apply_model(window: &crate::DetailWindow, model: &DetailModel) {
     window.set_transport_text(SharedString::from(model.transport_text.as_str()));
     window.set_started_text(SharedString::from(model.started_text.as_str()));
     window.set_average_text(SharedString::from(model.average_text.as_str()));
+    window.set_connections_help(SharedString::from(model.connections_help.as_str()));
+    window.set_checksum_text(SharedString::from(model.checksum_text.as_str()));
 }
 
 #[cfg(test)]

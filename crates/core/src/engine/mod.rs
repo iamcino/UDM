@@ -1945,6 +1945,22 @@ impl Engine {
         self.state.cell(id).map(|c| c.snapshot())
     }
 
+    /// The parts a file of known size is fetched in, in the order of the
+    /// file: length of each and how much of it is there. Empty when there is
+    /// no such plan.
+    pub fn parts(&self, id: u64) -> Vec<(u64, u64)> {
+        let Some(cell) = self.state.cell(id) else {
+            return Vec::new();
+        };
+        let mut segments = cell.segments.read().clone();
+        segments.sort_by_key(|s| s.start);
+        segments
+            .iter()
+            .map(|s| Some((s.len()?, s.done)))
+            .collect::<Option<_>>()
+            .unwrap_or_default()
+    }
+
     /// The task created for a browser-integration transaction, if any
     /// (G5). Reads the durable store, not an in-memory cache: this is
     /// the integration coordinator's crash-recovery evidence. Removed-integration

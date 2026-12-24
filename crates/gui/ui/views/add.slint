@@ -122,7 +122,7 @@ export component AddView inherits Rectangle {
         // Links card: title, count badge, Paste and Batch, then the list.
         Rectangle {
             vertical-stretch: 1;
-            background: Theme.group;
+            background: UdmState.card;
             border-radius: 12px;
             VerticalLayout {
                 padding-left: 14px;
@@ -178,7 +178,7 @@ export component AddView inherits Rectangle {
                 Rectangle {
                     vertical-stretch: 1;
                     min-height: 72px;
-                    background: Theme.group-alt;
+                    background: UdmState.well;
                     border-radius: Theme.r-control;
                     border-width: 1px;
                     border-color: urls-field.has-focus ? Theme.accent : Theme.separator;
@@ -205,7 +205,7 @@ export component AddView inherits Rectangle {
         // Options card: flat rows with hairlines.
         Rectangle {
             vertical-stretch: 0;
-            background: Theme.group;
+            background: UdmState.card;
             border-radius: 12px;
             clip: true;
             VerticalLayout {
@@ -270,7 +270,7 @@ export component AddView inherits Rectangle {
                         Rectangle {
                             width: 260px;
                             height: 38px;
-                            background: Theme.group-alt;
+                            background: UdmState.well;
                             border-radius: Theme.r-control;
                             border-width: 1px;
                             border-color: Theme.separator;

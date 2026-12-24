@@ -164,7 +164,7 @@ is installed. It is not invoked by the current CI workflow.
 
 The README, the user pages and the product page use the same files,
 `docs/screenshots/{main,settings,dialog,queues,details}-{light,dark}-{vi,en}.png`,
-drawn at 200% from sample data. Draw them again when the interface changes, and
+drawn at 200% from sample data, and `theme-<name>-{light,dark}-{vi,en}.png`. Draw them again when the interface changes, and
 keep the names:
 
 ```sh

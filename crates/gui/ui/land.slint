@@ -1,0 +1,253 @@
+// Top of the Downloading page: how fast it goes, a place for the next link,
+// and the last minute of every file as a landscape. With nothing to show the
+// whole part folds down to the link field.
+import { Theme, Motion } from "@cino-ui";
+import { UdmState } from "state.slint";
+import { I18n } from "i18n.slint";
+import { LandPage } from "land_state.slint";
+import { AfterDonePage } from "after_done.slint";
+import { MenuState } from "model.slint";
+import { Glyphs } from "glyphs.slint";
+import { ToolbarField, LabeledIconButton, SquircleButton, ContextMenuItem } from "widgets.slint";
+
+export component LandHero inherits Rectangle {
+    in-out property <string> add-urls;
+    in property <MenuState> menu-state;
+    in property <string> free-text;
+    in property <bool> disk-low;
+    in property <length> tall: 264px;
+    callback add-submitted();
+    callback quick-add-requested();
+    callback batch-requested();
+    callback clear-finished();
+    callback menu-command(string);
+
+    property <length> field-height: 40px + Theme.line-grow;
+    property <length> folded: root.field-height + 28px + 20px * UdmState.text-scale;
+    height: LandPage.open ? root.tall : root.folded;
+    animate height { duration: Motion.slow; easing: ease-out; }
+    clip: true;
+
+    function measure() {
+        LandPage.sized(root.width / 1px, root.tall / 1px, 1px / 1phx);
+    }
+    init => { LandPage.calm = Motion.reduced; root.measure(); }
+    changed width => { root.measure(); }
+    changed tall => { root.measure(); }
+
+    if LandPage.open: Image {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.tall;
+        image-fit: ImageFit.fill;
+        source: LandPage.picture;
+        accessible-role: image;
+        accessible-label: I18n.tr("Speed of each file over the last minute");
+        touch := TouchArea {
+            mouse-cursor: LandPage.tip-title == "" ? MouseCursor.default : MouseCursor.crosshair;
+            changed has-hover => { if (!self.has-hover) { LandPage.left(); } }
+            moved => { LandPage.pointed(self.mouse-x / 1px, self.mouse-y / 1px); }
+            changed mouse-x => { if (self.has-hover) { LandPage.pointed(self.mouse-x / 1px, self.mouse-y / 1px); } }
+            changed mouse-y => { if (self.has-hover) { LandPage.pointed(self.mouse-x / 1px, self.mouse-y / 1px); } }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                    LandPage.pressed(self.mouse-x / 1px, self.mouse-y / 1px);
+                }
+            }
+        }
+        if touch.has-hover && LandPage.tip-title != "": Rectangle {
+            x: clamp(touch.mouse-x + 14px, 8px, max(8px, root.width - self.width - 8px));
+            y: clamp(touch.mouse-y - self.height - 12px, 4px, root.tall - self.height - 4px);
+            width: min(320px, max(tip-title.preferred-width, tip-text.preferred-width) + 24px);
+            height: 46px * UdmState.text-scale;
+            background: UdmState.pop;
+            border-width: 1px;
+            border-color: UdmState.border-strong;
+            border-radius: UdmState.radius-control;
+            drop-shadow-blur: 10px;
+            drop-shadow-offset-y: 2px;
+            drop-shadow-color: Theme.shadow;
+            VerticalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                alignment: center;
+                spacing: 1px;
+                tip-title := Text {
+                    text: LandPage.tip-title;
+                    color: Theme.label;
+                    font-size: 12px * UdmState.text-scale;
+                    font-weight: 500;
+                    overflow: elide;
+                }
+                tip-text := Text {
+                    text: LandPage.tip-text;
+                    color: Theme.label2;
+                    font-size: 12px * UdmState.text-scale;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+
+    if LandPage.open: VerticalLayout {
+        x: 28px;
+        y: 14px;
+        width: max(0px, controls.x - 40px);
+        alignment: start;
+        spacing: 4px;
+        accessible-role: text;
+        accessible-label: LandPage.speed + LandPage.tenths + " " + LandPage.unit + ", " + LandPage.summary;
+        HorizontalLayout {
+            alignment: start;
+            figure := Text {
+                text: LandPage.speed;
+                color: Theme.label;
+                font-size: 56px * min(UdmState.text-scale, 1.3);
+                font-weight: 500;
+                letter-spacing: -1.6px;
+            }
+            Text {
+                text: LandPage.tenths;
+                color: Theme.label;
+                font-size: figure.font-size;
+                font-weight: 500;
+                letter-spacing: -1.6px;
+            }
+            VerticalLayout {
+                alignment: end;
+                padding-left: 8px;
+                padding-bottom: 11px;
+                Text {
+                    text: LandPage.unit;
+                    color: Theme.label2;
+                    font-size: 18px * UdmState.text-scale;
+                }
+            }
+        }
+        Text {
+            text: LandPage.summary;
+            color: Theme.label2;
+            font-size: 13px * UdmState.text-scale;
+            overflow: elide;
+        }
+    }
+
+    controls := VerticalLayout {
+        width: LandPage.open ? clamp(root.width * 0.42, 380px, 520px) : root.width - 48px;
+        x: root.width - self.width - 24px;
+        y: 12px;
+        spacing: 6px;
+        alignment: start;
+        HorizontalLayout {
+            height: root.field-height;
+            spacing: 8px;
+            ToolbarField {
+                horizontal-stretch: 1;
+                text <=> root.add-urls;
+                placeholder: I18n.tr("Paste a link to download");
+                has-lead: true;
+                lead: Glyphs.link;
+                hint: "Ctrl V";
+                font-px: 13px * UdmState.text-scale;
+                background: UdmState.card;
+                submit => { root.add-submitted(); }
+            }
+            // The one Add. With a URL it starts the download; with the
+            // field empty it opens the full Add Download dialog.
+            LabeledIconButton {
+                primary: true;
+                icon: Glyphs.plus;
+                label: I18n.tr("Add");
+                clicked => {
+                    if (root.add-urls == "") { root.quick-add-requested(); }
+                    else { root.add-submitted(); }
+                }
+            }
+            // Everything that is about the whole list. What is about the
+            // chosen files is in the bar that comes up with them.
+            SquircleButton {
+                extent: root.field-height;
+                icon: Glyphs.more;
+                hue: Theme.label2;
+                tip: I18n.tr("More actions");
+                clicked => { menu.show(); }
+                menu := PopupWindow {
+                    x: parent.width - self.width;
+                    y: parent.height + 4px;
+                    width: 240px;
+                    Rectangle {
+                        background: UdmState.pop;
+                        border-width: 1px;
+                        border-color: UdmState.border-strong;
+                        border-radius: UdmState.radius-control;
+                        drop-shadow-blur: 10px;
+                        drop-shadow-color: Theme.shadow;
+                        clip: true;
+                        VerticalLayout {
+                            padding: 4px;
+                            spacing: 2px;
+                            ContextMenuItem {
+                                label: I18n.tr("Pause all");
+                                is-enabled: root.menu-state.pause-all;
+                                clicked => { root.menu-command("pause-all"); }
+                            }
+                            ContextMenuItem {
+                                label: I18n.tr("Resume all");
+                                is-enabled: root.menu-state.resume-all;
+                                clicked => { root.menu-command("resume-all"); }
+                            }
+                            ContextMenuItem {
+                                label: I18n.tr("Clear finished");
+                                clicked => { root.clear-finished(); }
+                            }
+                            Rectangle { height: 1px; background: Theme.separator; }
+                            ContextMenuItem {
+                                label: I18n.tr("Batch");
+                                clicked => { root.batch-requested(); }
+                            }
+                            ContextMenuItem {
+                                label: I18n.tr("Import");
+                                is-enabled: root.menu-state.import;
+                                clicked => { root.menu-command("import"); }
+                            }
+                            Rectangle { height: 1px; background: Theme.separator; }
+                            ContextMenuItem {
+                                label: I18n.tr("Speed limit");
+                                is-enabled: root.menu-state.speed-limit;
+                                clicked => { root.menu-command("speed-limit"); }
+                            }
+                            ContextMenuItem {
+                                label: I18n.tr("Queues and schedule");
+                                is-enabled: root.menu-state.scheduler;
+                                clicked => { root.menu-command("scheduler"); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-left: 2px;
+            padding-right: 2px;
+            spacing: 16px;
+            // The computer will act by itself: never a surprise.
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                horizontal-alignment: LandPage.open ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+                text: AfterDonePage.choice == 0 ? "" : AfterDonePage.choice == 1 ? I18n.tr("Sleeps when done") : I18n.tr("Shuts down when done");
+                color: UdmState.warn;
+                font-size: 12px * UdmState.text-scale;
+                font-weight: 600;
+                overflow: elide;
+            }
+            if root.free-text != "": Text {
+                horizontal-stretch: 0;
+                text: I18n.tr("Free space") + ": " + root.free-text;
+                color: root.disk-low ? UdmState.warn : Theme.label2;
+                font-size: 12px * UdmState.text-scale;
+            }
+        }
+    }
+}

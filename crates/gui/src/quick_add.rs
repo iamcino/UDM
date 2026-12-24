@@ -958,10 +958,6 @@ fn paint(g: &Rc<Gui>) {
     let theme = g.ui.upgrade().map(|ui| ui.get_theme_index()).unwrap_or(0);
     let accent = g.ui.upgrade().map(|ui| ui.get_accent_index()).unwrap_or(0);
     let family = g.ui.upgrade().map(|ui| ui.get_theme_family()).unwrap_or(0);
-    let frosted =
-        g.ui.upgrade()
-            .map(|ui| ui.get_theme_frosted())
-            .unwrap_or(false);
     let vietnamese = lang == 1;
     let settings = g.engine.settings();
     let rules = settings.category_rules();
@@ -1035,8 +1031,7 @@ fn paint(g: &Rc<Gui>) {
         let differs = window.get_language_index() != lang
             || window.get_theme_index() != theme
             || window.get_accent_index() != accent
-            || window.get_theme_family() != family
-            || window.get_theme_frosted() != frosted;
+            || window.get_theme_family() != family;
         (
             session.draft.clone(),
             review_rows,
@@ -1060,11 +1055,11 @@ fn paint(g: &Rc<Gui>) {
         window.set_theme_index(theme);
         window.set_accent_index(accent);
         window.set_theme_family(family);
-        window.set_theme_frosted(frosted);
         window.invoke_apply_appearance();
     }
     if let Some(main) = g.ui.upgrade() {
         crate::kit_frame::follow_main_theme(&main, &window.global::<crate::Theme>());
+        crate::glyphs::dress(&window.global(), &window.global(), &window.global(), &window.global());
     }
     window.set_url_text(SharedString::from(draft.url.clone()));
     window.set_filename_text(SharedString::from(draft.filename.clone()));
@@ -1117,7 +1112,7 @@ fn paint(g: &Rc<Gui>) {
 
 /// Host of a link for the file card ("releases.ubuntu.com"): scheme,
 /// user info, port and path dropped. Empty when the text has no host.
-fn host_of(url: &str) -> String {
+pub(crate) fn host_of(url: &str) -> String {
     let rest = url.trim();
     let rest = rest.split_once("://").map(|(_, tail)| tail).unwrap_or("");
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");

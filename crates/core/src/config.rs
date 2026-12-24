@@ -91,9 +91,30 @@ impl ConflictPolicy {
 }
 
 /// Theme families the desktop app knows, in picker order (the GUI's
-/// `UdmState.theme-families` lists the same names). Saved by name so a new
+/// `ThemeTiles` lists the same themes). Saved by name so a new
 /// theme can be inserted anywhere without changing anyone's choice.
-pub const THEME_NAMES: &[&str] = &["cinder", "liquid-glass"];
+pub const THEME_NAMES: &[&str] = &[
+    "cinder",
+    "porcelain",
+    "glass",
+    "paper",
+    "ink",
+    "christmas",
+];
+
+/// What the extension shows for a theme it does not know: the plain theme in
+/// the accent nearest to the colour of the material.
+fn for_extension<'a>(theme_name: &'a str, accent: &'a str) -> (&'a str, &'a str) {
+    match theme_name {
+        "porcelain" => ("cinder", "blue"),
+        // The extension has a glass look of its own.
+        "glass" => ("liquid-glass", "blue"),
+        "paper" => ("cinder", "orange"),
+        "ink" => ("cinder", "purple"),
+        "christmas" => ("cinder", "pink"),
+        _ => (theme_name, accent),
+    }
+}
 
 /// Appearance snapshot for the browser extension (wire v2 `hello`, field
 /// `appearance`). Read by key from the serialized Settings so whatever theme
@@ -103,7 +124,9 @@ pub fn appearance_snapshot(settings: &Settings) -> serde_json::Value {
     appearance_from_value(&serde_json::to_value(settings).unwrap_or(serde_json::Value::Null))
 }
 
-/// Pure half of [`appearance_snapshot`]: exactly {theme, theme_name, frosted, accent}.
+/// Pure half of [`appearance_snapshot`]: exactly {theme, theme_name, frosted,
+/// accent}, and `material` when the theme is one. Extensions up to 0.11 do not
+/// read that and take the nearest look they have.
 pub fn appearance_from_value(v: &serde_json::Value) -> serde_json::Value {
     let theme = v
         .get("theme")
@@ -121,7 +144,13 @@ pub fn appearance_from_value(v: &serde_json::Value) -> serde_json::Value {
         .get("accent")
         .and_then(serde_json::Value::as_str)
         .unwrap_or("blue");
-    serde_json::json!({"theme": theme, "theme_name": theme_name, "frosted": frosted, "accent": accent})
+    let material = THEME_NAMES[1..].contains(&theme_name).then_some(theme_name);
+    let (theme_name, accent) = for_extension(theme_name, accent);
+    let mut out = serde_json::json!({"theme": theme, "theme_name": theme_name, "frosted": frosted, "accent": accent});
+    if let Some(material) = material {
+        out["material"] = material.into();
+    }
+    out
 }
 
 /// A second total speed limit that replaces the usual one between two times
@@ -239,7 +268,8 @@ pub struct Settings {
     /// Theme family by name, lowercase: one of [`THEME_NAMES`]. "cinder" is
     /// the cino-ui palette and the only one so far.
     pub theme_name: String,
-    /// Liquid Glass frosted option, persisted.
+    /// An option of the glass theme up to 0.13. Unused, but settings files
+    /// have it, and an unknown key would make them unreadable.
     pub frosted: bool,
     /// Desktop language: "auto" (the one Windows uses), "en" or "vi". Protocol/error diagnostics stay verbatim.
     pub language: String,
@@ -431,6 +461,10 @@ impl Settings {
         }
         if !matches!(self.theme.as_str(), "dark" | "light" | "auto") {
             self.theme = "dark".to_string();
+        }
+        // Up to 0.13 glass was the "liquid-glass" theme of the kit.
+        if self.theme_name == "liquid-glass" {
+            self.theme_name = "glass".to_string();
         }
         if !THEME_NAMES.contains(&self.theme_name.as_str()) {
             self.theme_name = THEME_NAMES[0].to_string();
@@ -651,6 +685,22 @@ mod tests {
             settings.theme = theme.to_string();
             assert_eq!(appearance_snapshot(&settings)["theme"], theme);
         }
+    }
+
+    #[test]
+    fn the_old_glass_theme_becomes_the_new_one() {
+        let mut settings = Settings {
+            theme_name: "liquid-glass".into(),
+            ..Settings::default()
+        };
+        settings.sanitize();
+        assert_eq!(settings.theme_name, "glass");
+        // The extension keeps showing its glass.
+        let shown = appearance_snapshot(&settings);
+        assert_eq!(shown["theme_name"], "liquid-glass");
+        assert_eq!(shown["material"], "glass");
+        let plain = appearance_snapshot(&Settings::default());
+        assert!(plain.get("material").is_none());
     }
 
     #[test]

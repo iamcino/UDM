@@ -1897,29 +1897,23 @@ fn paint(g: &Gui) {
                 .upgrade()
                 .map(|main| main.get_theme_family())
                 .unwrap_or(0),
-            theme_frosted: g
-                .ui
-                .upgrade()
-                .map(|main| main.get_theme_frosted())
-                .unwrap_or(false),
         }
     };
     let differs = window.get_language_index() != snap.lang
         || window.get_theme_index() != snap.theme
         || window.get_accent_index() != snap.accent
-        || window.get_theme_family() != snap.theme_family
-        || window.get_theme_frosted() != snap.theme_frosted;
+        || window.get_theme_family() != snap.theme_family;
     if appearance_pending(g.integration_ui.borrow().appearance_applied, differs) {
         window.set_language_index(snap.lang);
         window.set_theme_index(snap.theme);
         window.set_accent_index(snap.accent);
         window.set_theme_family(snap.theme_family);
-        window.set_theme_frosted(snap.theme_frosted);
         window.invoke_apply_appearance();
         g.integration_ui.borrow_mut().appearance_applied = true;
     }
     if let Some(main) = g.ui.upgrade() {
         crate::kit_frame::follow_main_theme(&main, &window.global::<crate::Theme>());
+        crate::glyphs::dress(&window.global(), &window.global(), &window.global(), &window.global());
     }
     window.set_url_text(SharedString::from(snap.url.as_str()));
     window.set_host_text(SharedString::from(url_host(&snap.url).as_str()));
@@ -2001,7 +1995,6 @@ struct Paint {
     theme: i32,
     accent: i32,
     theme_family: i32,
-    theme_frosted: bool,
 }
 
 /// Host of a download URL for the file card's meta line ("" when the

@@ -34,11 +34,29 @@
 <table>
 <tr>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/queues-dark-vi.png"><img src="docs/screenshots/queues-light-vi.png" alt="Trang Hàng đợi"></picture><br><b>Hàng đợi</b>: xếp thứ tự, đặt giờ chạy và giờ dừng</td>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-dark-vi.png"><img src="docs/screenshots/settings-light-vi.png" alt="Trang Cài đặt"></picture><br><b>Cài đặt</b>: sáng, tối, màu nhấn, ngôn ngữ</td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-dark-vi.png"><img src="docs/screenshots/settings-light-vi.png" alt="Trang Cài đặt"></picture><br><b>Cài đặt</b>: chủ đề, sáng tối, ngôn ngữ</td>
 </tr>
 <tr>
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dialog-dark-vi.png"><img src="docs/screenshots/dialog-light-vi.png" alt="Cửa sổ Thêm lượt tải"></picture><br><b>Thêm lượt tải</b>: xem dung lượng trước khi tải</td>
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/details-dark-vi.png"><img src="docs/screenshots/details-light-vi.png" alt="Cửa sổ Chi tiết lượt tải"></picture><br><b>Chi tiết</b>: tốc độ, thời gian còn lại, nơi lưu</td>
+</tr>
+</table>
+
+## Giao diện theo chất liệu
+
+Mỗi tệp đang tải là một dải trong phong cảnh, dày theo tốc độ thật. Chủ đề quyết định dải đó làm bằng gì và phản ứng ra sao khi bạn chạm vào.
+
+<table>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-porcelain-dark-vi.png"><img src="docs/screenshots/theme-porcelain-light-vi.png" alt="Sứ"></picture><br><b>Sứ</b></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-glass-dark-vi.png"><img src="docs/screenshots/theme-glass-light-vi.png" alt="Kính"></picture><br><b>Kính</b></td>
+</tr>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-paper-dark-vi.png"><img src="docs/screenshots/theme-paper-light-vi.png" alt="Giấy"></picture><br><b>Giấy</b></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-ink-dark-vi.png"><img src="docs/screenshots/theme-ink-light-vi.png" alt="Mực"></picture><br><b>Mực</b></td>
+</tr>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-christmas-dark-vi.png"><img src="docs/screenshots/theme-christmas-light-vi.png" alt="Noel"></picture><br><b>Noel</b></td>
 </tr>
 </table>
 

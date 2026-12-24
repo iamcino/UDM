@@ -275,21 +275,19 @@ fn paint(g: &Rc<Gui>) {
      let theme = ui.get_theme_index();
      let accent = ui.get_accent_index();
      let family = ui.get_theme_family();
-     let frosted = ui.get_theme_frosted();
      if window.get_language_index() != lang
          || window.get_theme_index() != theme
          || window.get_accent_index() != accent
          || window.get_theme_family() != family
-         || window.get_theme_frosted() != frosted
      {
          window.set_language_index(lang);
          window.set_theme_index(theme);
          window.set_accent_index(accent);
          window.set_theme_family(family);
-         window.set_theme_frosted(frosted);
          window.invoke_apply_appearance();
      }
      crate::kit_frame::follow_main_theme(&ui, &window.global::<crate::Theme>());
+     crate::glyphs::dress(&window.global(), &window.global(), &window.global(), &window.global());
 }
 
 /// Top-right of the captured work area, clamped inside it. The tray popup

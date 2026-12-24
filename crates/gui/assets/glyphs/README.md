@@ -1,4 +1,18 @@
-# UDM UI 2027 glyph assets
+# UDM icons
+
+`set.tsv` holds UDM's own icons, one per row on a 20 unit grid: the name, the
+main line, the piece that completes it as a line, the piece as a shape, and a
+tone (`red`, `amber`, `green`, or the dye of a kind of file; empty follows the
+accent). `src/glyphs.rs` draws
+them for the theme. The files in `svg/` are the default look, written from the
+same table:
+
+    UDM_WRITE_GLYPHS=1 cargo test -p udm-gui --bin UDM glyphs::
+
+Add a row, then a line with the same place in `ui/glyphs.slint`; a test checks
+that the two agree.
+
+## Older PNG set
 
 Standard Fluent System Icons geometry from Microsoft, pinned by revision and
 per-file SHA-256 in sources/manifest.json. The original SVGs and complete MIT

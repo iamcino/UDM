@@ -115,7 +115,7 @@ fn detail_error_is_visible_at_the_default_size() {
 }
 
 #[test]
-fn detail_error_source_precedes_url_and_the_panel_error_wraps() {
+fn detail_error_source_precedes_url() {
     let detail = include_str!("../ui/detail.slint");
     let error = detail.find("if root.error-text !=").unwrap();
     let url = detail.find("CardRow {").unwrap();
@@ -124,15 +124,6 @@ fn detail_error_source_precedes_url_and_the_panel_error_wraps() {
         "detail error must sit directly under the stat tiles, above the info card"
     );
 
-    let app = include_str!("../ui/app.slint");
-    let error = app
-        .find("if root.detail.error-text != \"\": HorizontalLayout")
-        .unwrap();
-    let wrap = app[error..error + 1400].find("wrap: word-wrap");
-    assert!(
-        wrap.is_some(),
-        "bottom detail panel error must wrap instead of eliding"
-    );
 }
 
 #[test]
@@ -191,20 +182,16 @@ fn drop_target_caption_pointer_down_requests_drag() {
 #[test]
 fn confirm_bar_replaces_the_toolbar_and_row_delete_is_icon_only() {
     let source = include_str!("../ui/views/downloads.slint");
-    // The armed bar stands in for the whole toolbar row, Clear finished
-    // included, so the two can never be on screen together.
-    let normal = source
-        .find("if !root.bulk-remove-armed: HorizontalLayout {")
-        .unwrap();
-    let armed = source
-        .find("if root.bulk-remove-armed: Rectangle {")
-        .unwrap();
-    assert!(normal < armed);
-    assert!(source[normal..armed].contains("root.clear-finished();"));
-    assert!(!source[armed..].contains("root.clear-finished();"));
+    // While it asks, the bar shows the question and its two answers alone.
+    let bar = &source[source.find("text: !root.bulk-remove-armed ?").unwrap()..];
+    let bar = &bar[..bar.find("chooser := PopupWindow").unwrap()];
+    assert_eq!(bar.matches("if root.bulk-remove-armed: ").count(), 2);
+    for part in bar.split("if ").skip(1).filter(|p| p.contains("clicked =>")) {
+        assert!(part.contains("bulk-remove-armed: "), "always on screen: {part}");
+    }
     assert!(
-        source[armed..].contains("clicked => { root.bulk-remove-armed = false; }"),
-        "the confirm bar must wire Cancel"
+        bar.contains("clicked => { root.bulk-remove-armed = false; }"),
+        "the question must wire Cancel"
     );
     // One delete per row: the bin, icon-only, with its name as the tooltip.
     let delete = source.find("delete-b := SquircleButton {").unwrap();

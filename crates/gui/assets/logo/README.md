@@ -3,8 +3,8 @@
 The colour Usagi rabbit (cream body, pink ears, cloud tail, indigo outline #4a569c
 at large sizes)
 keeps its colours everywhere. Only the tile behind it follows the theme:
-in the app it is drawn live by Cino-UI's `AccentLogo` (graphite in Cinder
-dark, light in Cinder light, the glass icon tile in Liquid Glass, the system
+in the app it is drawn live by Cino-UI's `AccentLogo` (graphite in the
+dark, light otherwise, the system
 window colour in a Windows contrast theme); in the tray `cino_ui::tray`
 swaps the graphite tile for a light one on a light taskbar and lights its rim
 in the accent while downloads run.

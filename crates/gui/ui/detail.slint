@@ -15,7 +15,8 @@ import { UdmMark } from "brand.slint";
 import { Theme, Lang, Icon, Cino, IconData, WindowFrame, Badge, ProgressBar, ProgressState, StatTile } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton, ChromeOverlay } from "widgets.slint";
+import { LandPage } from "land_state.slint";
+import { ActionButton, ChromeOverlay, WindowGround } from "widgets.slint";
 
 // DLG1 Unit 4: Open UDM logo button, same pattern as the popup header
 // button (Unit 2) sized to the detail action row height.
@@ -29,7 +30,7 @@ component OpenUdmButton inherits Rectangle {
     height: UdmState.control-height;
     border-radius: Theme.r-control;
     background: !root.is-enabled ? transparent
-        : hit.has-hover ? Theme.group-alt : transparent;
+        : hit.has-hover ? UdmState.well : transparent;
     opacity: root.is-enabled ? 1 : 0.35;
     accessible-role: button;
     accessible-label: root.description;
@@ -147,7 +148,7 @@ export component DetailWindow inherits Window {
     // report 2026-12-22). Every state fits it: a message takes the place of
     // the stat tiles, so the window never changes size under the pointer.
     // Ten lines of text stack up in it, so it grows with Windows text size.
-    out property <length> fit-height: 476px + 10 * Theme.line-grow;
+    out property <length> fit-height: 494px + 10 * Theme.line-grow;
     preferred-width: 560px;
     preferred-height: root.fit-height;
     min-width: 560px;
@@ -158,7 +159,6 @@ export component DetailWindow inherits Window {
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
     in-out property <int> theme-family: 0;
-    in-out property <bool> theme-frosted: false;
     in-out property <int> accent-index: 0;
     in-out property <bool> repaint-pulse: false;
     in-out property <bool> window-maximized: false;
@@ -193,6 +193,10 @@ export component DetailWindow inherits Window {
     in property <string> transport-text;
     in property <string> started-text;
     in property <string> average-text;
+    // The file as its parts, see LandPage.parts; empty when there is no plan.
+    in property <string> parts;
+    in property <string> checksum-text;
+    in property <string> connections-help;
     in property <bool> waiting: false;
     in property <bool> failed: false;
     in property <bool> done: false;
@@ -220,10 +224,7 @@ export component DetailWindow inherits Window {
     callback chrome-resize(int);
 
     public function apply-appearance() {
-        Theme.dark = root.theme-index == 0;
-        Theme.family = root.theme-family;
-        Theme.frosted = root.theme-frosted;
-        Theme.accent = UdmState.accents[min(max(root.accent-index, 0), 4)];
+        UdmState.wear(root.theme-family, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 4)]);
         Lang.english = root.language-index == 0;
     }
 
@@ -252,12 +253,13 @@ export component DetailWindow inherits Window {
         : root.tone == 4 ? Glyphs.paused
         : Glyphs.info;
 
+    WindowGround { x: 0px; y: 0px; width: 100%; height: 100%; }
     Rectangle {
         x: 0px;
         y: 0px;
         width: 100%;
         height: 100%;
-        background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
+        background: root.repaint-pulse ? UdmState.repaint-pulse-bg : UdmState.body;
     }
 
     Rectangle {
@@ -322,6 +324,12 @@ export component DetailWindow inherits Window {
                                     color: UdmState.ok;
                                     Tooltip { text: @markdown("\{root.resume-help}"); }
                                 }
+                                if root.checksum-text != "": Badge {
+                                    icon: Glyphs.key;
+                                    text: "Checksum";
+                                    color: Theme.label2;
+                                    Tooltip { text: @markdown("\{root.checksum-text}"); }
+                                }
                             }
                         }
                     }
@@ -354,7 +362,21 @@ export component DetailWindow inherits Window {
                                 horizontal-alignment: right;
                             }
                         }
-                        ProgressBar {
+                        // Each part fills from its own start.
+                        if root.parts != "": Image {
+                            width: root.width - 40px;
+                            height: 24px;
+                            image-fit: ImageFit.fill;
+                            source: LandPage.parts(root.parts, (root.width - 40px) / 1px, 24, 1px / 1phx,
+                                UdmState.material ? UdmState.theme-family : 0, Theme.dark,
+                                root.failed ? UdmState.err : root.tone == 4 ? UdmState.warn : Theme.accent-text);
+                            accessible-role: progress-indicator;
+                            accessible-label: root.filename-text;
+                            accessible-value-minimum: 0;
+                            accessible-value-maximum: 1;
+                            accessible-value: max(0, root.percent-value);
+                        }
+                        if root.parts == "": VerticalLayout { padding-top: 9px; padding-bottom: 9px; ProgressBar {
                             value: max(0, root.percent-value);
                             state: root.failed ? ProgressState.error
                                 : root.done ? ProgressState.success
@@ -363,7 +385,7 @@ export component DetailWindow inherits Window {
                                 : ProgressState.normal;
                             bar-height: 6px;
                             glass-droplet: false;
-                        }
+                        } }
                     }
 
                     // Three stat tiles, or what went wrong: a stopped download
@@ -372,6 +394,7 @@ export component DetailWindow inherits Window {
                         vertical-stretch: 0;
                         spacing: 10px;
                         StatTile {
+                            fill: UdmState.card;
                             dense: true;
                             horizontal-stretch: 1;
                             preferred-width: 0px;
@@ -382,6 +405,7 @@ export component DetailWindow inherits Window {
                             note: !root.has-size ? "" : I18n.tr("of") + " " + root.size-text;
                         }
                         StatTile {
+                            fill: UdmState.card;
                             dense: true;
                             horizontal-stretch: 1;
                             preferred-width: 0px;
@@ -393,13 +417,14 @@ export component DetailWindow inherits Window {
                             note: root.average-text == "" ? "" : I18n.tr("average") + " " + root.average-text;
                         }
                         StatTile {
+                            fill: UdmState.card;
                             dense: true;
                             horizontal-stretch: 1;
                             preferred-width: 0px;
                             icon: Glyphs.connections;
                             label: I18n.tr("Connections");
                             value: root.connections-text;
-                            Tooltip { text: @markdown("\{root.connections-text}"); }
+                            Tooltip { text: @markdown("\{root.connections-help}"); }
                             note: root.transport-text;
                         }
                     }
@@ -432,7 +457,7 @@ export component DetailWindow inherits Window {
                     // One card: category, link, folder, start time.
                     Rectangle {
                         vertical-stretch: 0;
-                        background: Theme.group;
+                        background: UdmState.card;
                         border-radius: Theme.r-group;
                         clip: true;
                         VerticalLayout {

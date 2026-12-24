@@ -13,7 +13,7 @@ import { Glyphs } from "glyphs.slint";
 import { Theme, Lang, Icon, WindowFrame } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
-import { ActionButton, ChromeOverlay } from "widgets.slint";
+import { ActionButton, ChromeOverlay, WindowGround } from "widgets.slint";
 import { Palette, TextEdit } from "std-widgets.slint";
 
 export component DropTargetWindow inherits Window {
@@ -21,7 +21,7 @@ export component DropTargetWindow inherits Window {
     title: root.title-text;
     no-frame: true;
     always-on-top: true;
-    background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
+    background: UdmState.ground;
     default-font-family: Theme.font;
     default-font-size: 13px * UdmState.text-scale;
     // Fixed size, same form-dialog class as QuickAddWindow: min = max =
@@ -36,7 +36,6 @@ export component DropTargetWindow inherits Window {
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
     in-out property <int> theme-family: 0;
-    in-out property <bool> theme-frosted: false;
     in-out property <int> accent-index: 0;
     in-out property <bool> repaint-pulse: false;
     in-out property <bool> window-maximized: false;
@@ -58,10 +57,7 @@ export component DropTargetWindow inherits Window {
     callback chrome-resize(int);
 
     public function apply-appearance() {
-        Theme.dark = root.theme-index == 0;
-        Theme.family = root.theme-family;
-        Theme.frosted = root.theme-frosted;
-        Theme.accent = UdmState.accents[min(max(root.accent-index, 0), 4)];
+        UdmState.wear(root.theme-family, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 4)]);
         Lang.english = root.language-index == 0;
         Palette.color-scheme = root.theme-index == 1 ? ColorScheme.light : ColorScheme.dark;
     }
@@ -79,11 +75,12 @@ export component DropTargetWindow inherits Window {
     property <length> dash: 6px;
     property <length> gap: 4px;
 
+    WindowGround { x: 0px; y: 0px; width: 100%; height: 100%; }
     Rectangle {
         width: 100%;
         y: 32px;
         height: root.height - 32px;
-        background: root.repaint-pulse ? UdmState.repaint-pulse-bg : Theme.window-bg;
+        background: root.repaint-pulse ? UdmState.repaint-pulse-bg : UdmState.body;
 
         fs := FocusScope {
             width: 100%;

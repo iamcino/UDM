@@ -42,7 +42,7 @@ adjustments: blue, green, orange, pink and purple.
 
 | Element | Design role |
 |---|---|
-| Window, sidebar and grouped surfaces | Separate navigation, content and controls through surface tone. |
+| Window, rail and grouped surfaces | Separate navigation, content and controls through surface tone. |
 | Accent | Primary actions, selection and active progress. |
 | Semantic colours | Success, warning and failure, reinforced by text labels. |
 | Thin linear progress | Communicate transfer progress without a large gauge. |
@@ -57,14 +57,45 @@ Windows menu theme.
 
 ## Main window
 
-The sidebar leads with Library (with the active-downloads popup entry)
-and Categories. Settings and About & Privacy sit at the bottom, above the
-storage card for the download volume. The control card has two rows: the
-URL field with the one **Add** button, then the task actions, the filter
-and **Clear finished**. With the URL field empty, Add opens the Add
-Download dialog. The task table carries file identity, size, status and
-added time; percent and speed show inside Status while bytes move. In a
-narrow window Added, then Size, move to the line under the file name.
+The strip at the top holds the three pages (**Downloading**, **Completed**
+and **Queues**), search and **Settings**; it is also the title bar. There is
+no sidebar. Settings and About have a rail of their own pages.
+
+Downloading opens with the speed of the last minute as a landscape
+(`src/land.rs`): one band for each running file, as thick as the file is
+fast, up to four files and one band for the rest. The band, the mark in front
+of the file and its progress bar share a colour. The pointer names the file
+and the second under it. With nothing running, the landscape folds away.
+Beside the total speed is the link field with the one **Add** button; with
+the field empty, Add opens the Add Download dialog. **More actions** has what
+concerns the whole list. Files finished today close the list.
+
+Completed groups files by day, with the categories as chips above. Commands
+for chosen files float at the lower edge, only while files are chosen, and
+nothing else moves. In a narrow window the time, then Size, move to the line
+under the file name.
+
+The details window draws the file as the parts it is fetched in, each filling
+from its own start.
+
+### Themes made of a material
+
+Porcelain, Glass, Paper, Ink and Christmas take their ground and keys from
+the kit's `Material`; `src/land_paint.rs` draws the landscape and the progress
+bars, `src/glyphs.rs` the icons. A material shows in how it is made and how
+it answers, not in its colour alone:
+
+| Theme | Landscape | Under the pointer or a press |
+|---|---|---|
+| Porcelain | Cobalt waves under the glaze | A ring runs through the glaze |
+| Glass | Clear sheets, colour only at the cut edge | Lights up from the touch |
+| Paper | Folded facets that cast shadows | The fold lifts, then settles |
+| Ink | Brushed ridges with a wash below | Ink spreads and dries |
+| Christmas | Rows of stitches, a pattern in the first file | The wool gives and springs back |
+
+The picture is computed once a second, and at up to 30 frames a second only
+while something moves. Reduced motion shows the last state at once, and
+Windows contrast themes turn the materials off.
 
 Header and rows read one column struct and one alignment table, so they
 cannot drift. Icon-only controls always carry a tooltip. A row has one
@@ -91,17 +122,17 @@ labels and narrow columns need truncation or wrapping that preserves actions.
 
 | To… | Use… |
 |---|---|
-| Start a direct file download | Paste its URL in the toolbar and press Enter. |
+| Start a direct file download | Paste its URL at the top and press Enter. |
 | Add several links or supply a checksum | Add with the URL field empty; one URL per line. |
 | Choose a destination | The Add form's folder control. |
-| Find or narrow the list | Text filter and All/Active/Completed/Failed library views. |
+| Find or narrow the list | Search in the top strip, and the category chips on Completed. |
 | Pause, resume, cancel or retry | Eligible row, context-menu or bulk actions. |
-| Delete a finished file | Move to Recycle Bin in its row, or in the toolbar for a selection. |
-| Drop a task but keep its file | Remove from List in the row or toolbar More menu. |
+| Delete a finished file | Move to Recycle Bin in its row, or in the bar for chosen files. |
+| Drop a task but keep its file | Remove from List in the row menu or the bar for chosen files. |
 | Inspect one task | Its detail view. |
 | Open a finished file or its folder | The task's available file/folder actions. |
 | Change appearance or background behaviour | Settings. |
-| Glance at ongoing work | Right-click the tray icon, or use the active-downloads control in the main window. |
+| Glance at ongoing work | Right-click the tray icon. |
 
 State labels accompany colour: active work uses the accent, paused/recovery
 uses warning, completed uses success and failed uses danger. Unknown-size
@@ -119,7 +150,7 @@ open-folder when that action is valid), plus an "and N more" line when
 more than five match, then **Open UDM** and **Quit**. When an update is offered, the
 line reads "Update available". Escape, the close control,
 or losing focus hides it. It does not open by itself when a download starts.
-The main window can open the same popover. There is no native tray menu, so
+There is no native tray menu, so
 pause-all is not a tray command.
 
 | Setting | Default | Meaning |
@@ -138,7 +169,7 @@ entry on a later launch.
 ## Categories and browser recovery
 
 Category routing is a destination policy, not a separate category library
-in the sidebar. It is off by default. When enabled, eligible new tasks use
+of its own. It is off by default. When enabled, eligible new tasks use
 filename suffixes to select a subfolder. The preview and engine share the
 classification code; already-locked tasks are not moved when settings change.
 
@@ -170,7 +201,7 @@ Compilation alone cannot establish that the layout is readable.
 ## Scope beyond this interface
 
 The Queues page creates, renames, orders and schedules download queues; its
-sidebar row counts the files that wait. The computer is not woken for a
+tab counts the files that wait. The computer is not woken for a
 schedule. Batch download, clipboard
 review, the category editor, column settings and the detail window are
 shipped, and so are streams (HLS, DASH): a link to a playlist shows its
