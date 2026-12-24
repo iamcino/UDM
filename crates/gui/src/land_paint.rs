@@ -13,7 +13,7 @@ use tiny_skia::{
     Transform,
 };
 
-use crate::{ember, glyphs::Look};
+use crate::{ember, glyphs::Look, noel, props};
 
 type Rgb = [u8; 3];
 
@@ -27,6 +27,8 @@ pub struct Scene<'a> {
     pub accent: Rgb,
     /// Upper edge of each band for each pixel column, the lowest band first.
     pub tops: &'a [Vec<f32>],
+    /// Christmas things that stand on the knitting.
+    pub props: Vec<props::Stands>,
     /// Colour number of each band.
     pub slots: Vec<usize>,
     /// How much the pointer picks a band out, 0 to 1.
@@ -1028,7 +1030,7 @@ fn s_lamp(scene: &Scene) -> (f32, f32, f32) {
     (x / scene.scale, y / scene.scale, on)
 }
 
-const STITCH: (f32, f32) = (10.0, 9.0);
+const STITCH: (f32, f32) = (8.0, 7.2);
 
 /// The shaded side of a yarn.
 fn under(yarn: Rgb) -> Rgb {
@@ -1068,17 +1070,35 @@ fn wool(s: &mut Sheet) {
     let margin = (3.0, 2.0);
     let half = s.w * 0.8;
 
-    for column in 0..(s.w / cw).ceil() as usize {
-        let x0 = column as f32 * cw + cw / 2.0;
-        let ends: Vec<i32> = (0..bands)
-            .map(|b| ((s.h - s.top(b, x0.min(s.w))) / ch).round() as i32)
-            .collect();
+    let middle = |column: usize| column as f32 * cw + cw / 2.0;
+    let end = |s: &Sheet, band: usize, column: usize| {
+        ((s.h - s.top(band, middle(column).min(s.w))) / ch).round() as i32
+    };
+    let columns = (s.w / cw).ceil() as usize;
+    let crests: Vec<i32> = match bands {
+        0 => return,
+        _ => (0..columns).map(|c| end(s, bands - 1, c)).collect(),
+    };
+    for thing in &scene.props {
+        // On the lowest snow under it, and a little into it: the stitches in
+        // front are drawn later.
+        let half = props::width(thing.prop) * thing.size * 0.4;
+        let from = ((thing.x - half) / cw).max(0.0) as usize;
+        let to = (((thing.x + half) / cw).max(0.0) as usize + 1).min(columns);
+        let ground = crests.get(from..to).and_then(|c| c.iter().min());
+        let foot = s.h - ground.map_or(0.0, |rows| *rows as f32 * ch) + 4.0;
+        let at = |v: f32| v * scene.scale;
+        props::draw(s.pixmap, thing.prop, at(thing.x), at(foot), at(thing.size));
+    }
+    for column in 0..columns {
+        let x0 = middle(column);
+        let ends: Vec<i32> = (0..bands).map(|b| end(s, b, column)).collect();
         let Some(&crest) = ends.last() else { return };
         for row in 0..crest {
             let band = ends.iter().position(|end| row < *end).unwrap_or(bands - 1);
             let mut yarn = yarns[scene.slots[band].min(4)];
-            if band == 0 {
-                yarn = pattern(column, ends[0] - row).unwrap_or(yarn);
+            if noel::pattern(column, row, &crests) {
+                yarn = hex(0xfbf6ea);
             }
             let snow = if column % 4 == 1 { 2 } else { 1 };
             if crest > 1 && crest - row <= snow {
@@ -1138,18 +1158,6 @@ fn wool(s: &mut Sheet) {
             }
         }
     }
-}
-
-/// The band of diamonds under the edge of the first file.
-fn pattern(column: usize, below: i32) -> Option<Rgb> {
-    let at = column % 10;
-    let on = match below {
-        5 | 6 => [2, 3, 7, 8].contains(&at),
-        7 => [1, 4, 6, 9].contains(&at),
-        8 => at % 5 == 0,
-        _ => false,
-    };
-    on.then_some(hex(0xfbf6ea))
 }
 
 /// The colour of a band where it stands alone in the list, as a swatch or a
@@ -1394,6 +1402,7 @@ mod tests {
             dark,
             accent: [0xae, 0x4c, 0],
             tops,
+            props: Vec::new(),
             slots: (0..tops.len()).collect(),
             hot: vec![0.0; tops.len()],
             finished: vec![1.0; tops.len()],
@@ -1420,8 +1429,13 @@ mod tests {
             for dark in [false, true] {
                 let p = draw(&scene(look, dark, &tops)).unwrap();
                 assert_eq!(at(&p, 120, 4)[3], 0, "{look:?} paints the sky");
-                assert!(at(&p, 120, 75)[3] > 60, "{look:?} upper band");
-                assert!(at(&p, 120, 110)[3] > 60, "{look:?} lower band");
+                // Over a whole stitch: knitting has holes between its yarns.
+                let cover = |y: u32| -> u32 {
+                    let cell = (116..124).flat_map(|x| (y..y + 7).map(move |y| (x, y)));
+                    cell.map(|(x, y)| u32::from(at(&p, x, y)[3])).sum::<u32>() / 56
+                };
+                assert!(cover(72) > 60, "{look:?} upper band");
+                assert!(cover(106) > 60, "{look:?} lower band");
             }
         }
     }

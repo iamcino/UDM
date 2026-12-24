@@ -79,6 +79,8 @@ mod logo;
 #[cfg(test)]
 mod mainwin_redesign_tests;
 mod net_page;
+mod noel;
+mod props;
 mod notify;
 mod num;
 mod os_drop;

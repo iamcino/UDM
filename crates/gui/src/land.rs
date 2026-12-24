@@ -17,6 +17,7 @@ use usagi::store::records::TaskState;
 use crate::glyphs::Look;
 use crate::land_paint::{self, Scene};
 use crate::state::Gui;
+use crate::{noel, props};
 
 /// Points across the picture, one a second.
 const POINTS: usize = 61;
@@ -96,6 +97,10 @@ pub struct Land {
     row: Option<u64>,
     hits: Vec<Hit>,
     painted: Option<Style>,
+    /// Finished files, which are presents at Christmas.
+    gifts: usize,
+    /// Only the landscape, for the small picture of a theme.
+    bare: bool,
     /// How much the pointer is stirring the picture, 0 to 1, and a clock that
     /// only runs while it does.
     stir: f32,
@@ -116,6 +121,8 @@ impl Default for Land {
             row: None,
             hits: Vec::new(),
             painted: None,
+            gifts: 0,
+            bare: false,
             stir: 0.0,
             time: 0.0,
             moved: Instant::now(),
@@ -334,6 +341,10 @@ pub fn publish(g: &Rc<Gui>, ui: &crate::AppWindow, tasks: &[TaskSnapshot]) {
         .collect();
     let (stepped, open) = {
         let mut land = g.land.borrow_mut();
+        land.gifts = tasks
+            .iter()
+            .filter(|t| t.state == TaskState::Completed)
+            .count();
         let stepped = land.sample(Instant::now(), &files, |id| {
             tasks
                 .iter()
@@ -342,6 +353,8 @@ pub fn publish(g: &Rc<Gui>, ui: &crate::AppWindow, tasks: &[TaskSnapshot]) {
         (stepped, !files.is_empty() || !land.empty())
     };
     page.set_open(open);
+    page.set_share(share(tasks));
+    page.set_gifts(g.land.borrow().gifts.min(9) as i32);
     if !open {
         return;
     }
@@ -355,6 +368,22 @@ pub fn publish(g: &Rc<Gui>, ui: &crate::AppWindow, tasks: &[TaskSnapshot]) {
     if stepped {
         paint(g, ui);
     }
+}
+
+/// How far the running files are together, in steps of a fiftieth so the
+/// lights are not drawn again for nothing. One when nothing runs.
+fn share(tasks: &[TaskSnapshot]) -> f32 {
+    let (done, all) = tasks
+        .iter()
+        .filter(|t| t.state == TaskState::Downloading)
+        .filter_map(|t| Some((t.received, t.total_size?)))
+        .fold((0.0, 0.0), |sum, (done, all)| {
+            (sum.0 + done as f64, sum.1 + all as f64)
+        });
+    if all <= 0.0 {
+        return 1.0;
+    }
+    ((done / all * 50.0).floor() / 50.0).clamp(0.0, 1.0) as f32
 }
 
 /// "55,23 MiB/s" as "55", ",2" and "MiB/s".
@@ -463,6 +492,15 @@ fn picture(
         dark: style.dark,
         accent: style.accent,
         tops,
+        props: match style.look {
+            Look::Wool if land.bare => props::in_a_small_picture(land.size.0 as f32 / land.scale),
+            Look::Wool => props::on_the_landscape(
+                land.size.0 as f32 / land.scale,
+                land.size.1 as f32 / land.scale,
+                land.gifts,
+            ),
+            _ => Vec::new(),
+        },
         slots: land.bands.iter().map(|b| b.slot).collect(),
         hot: land.bands.iter().map(|b| b.hot).collect(),
         finished: land
@@ -493,6 +531,7 @@ pub fn show_sample(
     let mut land = Land {
         size,
         scale,
+        gifts: 2,
         ..Default::default()
     };
     for (i, (name, speed)) in files.iter().enumerate() {
@@ -511,6 +550,7 @@ pub fn show_sample(
         page.set_picture(image(picture));
     }
     page.set_open(true);
+    page.set_share(0.61);
     page.set_speed(figures[0].into());
     page.set_tenths(figures[1].into());
     page.set_unit(figures[2].into());
@@ -583,6 +623,7 @@ fn sample(theme: i32, size: (f32, f32), scale: f32, dark: bool, accent: [u8; 3])
     let mut land = Land {
         size: (pixels(size.0), pixels(size.1)),
         scale: scale * 0.6,
+        bare: true,
         ..Default::default()
     };
     let speeds: [(f32, fn(f32) -> f32); 3] = [
@@ -623,6 +664,31 @@ fn sample(theme: i32, size: (f32, f32), scale: f32, dark: bool, accent: [u8; 3])
         None,
     );
     image(out)
+}
+
+/// A knitted winter evening, for a page with nothing on it.
+fn evening(size: (f32, f32), scale: f32, dark: bool, gifts: usize) -> Option<slint::Image> {
+    let pixels = |v: f32| (v * scale).round().max(1.0) as u32;
+    let (width, height) = (pixels(size.0), pixels(size.1));
+    let tops = noel::hills(width, height, scale);
+    let scene = land_paint::Scene {
+        width,
+        height,
+        scale,
+        look: Look::Wool,
+        dark,
+        accent: [0; 3],
+        tops: &tops,
+        props: props::on_the_empty_page(size.0, gifts),
+        slots: vec![0, 1],
+        hot: vec![0.0; 2],
+        finished: vec![1.0; 2],
+        lamp: (0.0, 0.0, 0.0),
+        stir: 0.0,
+        time: 0.0,
+        hits: Vec::new(),
+    };
+    land_paint::draw(&scene).map(image)
 }
 
 /// Steps in the width of a file; finer ones cannot be seen.
@@ -696,6 +762,16 @@ pub fn wire_pictures(page: &crate::LandPage<'_>) {
     page.on_sample(|theme, width, height, scale, dark, accent| {
         sample(theme, (width, height), scale, dark, rgb(accent))
     });
+    page.on_lights(|width, scale, dark, share| {
+        noel::lights(width, scale, dark, share)
+            .map(image)
+            .unwrap_or_default()
+    });
+    page.on_evening(|width, height, scale, dark, gifts| {
+        let gifts = usize::try_from(gifts).unwrap_or(0);
+        evening((width, height), scale, dark, gifts).unwrap_or_default()
+    });
+    page.on_hat(|side, scale| props::hat_alone(side, scale).map(image).unwrap_or_default());
 }
 
 pub fn wire(ui: &crate::AppWindow, gui: &Rc<Gui>) {
