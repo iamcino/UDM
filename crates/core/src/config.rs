@@ -338,6 +338,9 @@ pub struct Settings {
     /// Open a task's file with the desktop shell when it completes fresh.
     /// Off by default; never retroactive.
     pub open_file_on_complete: bool,
+    /// Unpack a finished archive into a folder beside it. The archive stays.
+    /// Off by default; never retroactive.
+    pub extract_on_complete: bool,
     /// Show a Windows notification when a download finishes or fails.
     /// Several finishing in the same moment share one notification.
     /// Absent from 0.7.x settings JSON, which loads it on.
@@ -408,6 +411,7 @@ impl Default for Settings {
             start_minimized: false,
             start_with_windows: false,
             open_file_on_complete: false,
+            extract_on_complete: false,
             notify_on_finish: true,
             sounds: SOUND_CHOICES[1].to_string(),
             auto_retry: true,
@@ -599,6 +603,7 @@ impl Settings {
             | "start_with_windows"
             | "notify_on_finish"
             | "auto_retry"
+            | "extract_on_complete"
             | "keep_awake" => {
                 let b = parse_bool(value)
                     .ok_or_else(|| Error::Other(format!("`{value}` is not true/false")))?;
@@ -615,6 +620,7 @@ impl Settings {
                     "auto_categorize" => self.auto_categorize = b,
                     "notify_on_finish" => self.notify_on_finish = b,
                     "auto_retry" => self.auto_retry = b,
+                    "extract_on_complete" => self.extract_on_complete = b,
                     "keep_awake" => self.keep_awake = b,
                     _ => unreachable!(),
                 }

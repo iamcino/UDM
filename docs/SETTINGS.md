@@ -19,10 +19,20 @@ Settings save as soon as you change them; there is no Save button. They stay on 
 | Minimizing also goes to the tray | Off | |
 | Show a Windows notification | On | When a download finishes or fails for good. Click it to open the file or its folder. |
 | Open the file | Off | When a download finishes. |
+| Extract archives | Off | ZIP, 7z, RAR and TAR, into a folder next to the archive, which stays. See below. |
 | When everything is done | Do nothing | Sleep or shut down. You get 60 seconds to cancel. This time only: UDM forgets the choice when it closes. |
 | Keep the computer awake while downloading | On | The screen can still turn off. |
 
 In the tray: left-click opens the window, right-click shows the running downloads and Quit.
+
+### Extracting archives
+
+UDM reads archives with the library that comes with Windows, so it depends on your Windows what opens: ZIP and TAR work everywhere, the others need a recent Windows 11 and may not open on Windows 10.
+
+- Files that are already there are never replaced. The folder gets a number when its name is taken.
+- Archives with a password, archives split into parts, and archives that try to write outside their folder stay packed, and UDM says why.
+- Windows still treats the files as downloaded from the Internet, just like the archive.
+- With **Open the file** on, the new folder opens instead of the archive. **When everything is done** waits until extracting ends.
 
 ## Downloads
 

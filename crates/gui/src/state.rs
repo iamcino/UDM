@@ -188,6 +188,7 @@ pub struct Gui {
     /// command time; the next poll re-issues the focus token once it does.
     pub(crate) queue_page: RefCell<crate::queue_page::Shown>,
     pub(crate) after_done: RefCell<crate::after_done::AfterDone>,
+    pub(crate) unpacker: RefCell<crate::unpack::Unpacker>,
     pub(crate) taskbar: RefCell<crate::taskbar::Button>,
     pub(crate) land: RefCell<crate::land::Land>,
     /// Clicks on notifications, from the COM thread.
@@ -406,6 +407,7 @@ pub fn setup(
         quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
         queue_page: RefCell::default(),
         after_done: RefCell::default(),
+        unpacker: RefCell::default(),
         taskbar: RefCell::default(),
         land: RefCell::default(),
         toast_clicks: crate::toast::listen(),
@@ -911,6 +913,7 @@ pub fn setup(
             poll_browser_rows(&poll_gui);
             poll_browser_toggle(&poll_gui);
             poll_toast_clicks(&poll_gui);
+            crate::unpack::poll(&poll_gui);
             crate::after_done::tick(&poll_gui);
             refresh(&poll_gui);
         },
@@ -2179,7 +2182,7 @@ pub(crate) fn toast(g: &Rc<Gui>, message: String, is_error: bool) {
 }
 
 /// A toast without a sound.
-fn tell(g: &Rc<Gui>, message: String, is_error: bool) {
+pub(crate) fn tell(g: &Rc<Gui>, message: String, is_error: bool) {
     let Some(ui) = g.ui.upgrade() else { return };
     ui.set_toast(ui.invoke_translate(message.into()));
     ui.set_toast_error(is_error);
@@ -2758,12 +2761,14 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
     let mut finished: Vec<(u64, String)> = Vec::new();
     let mut failed: Vec<String> = Vec::new();
     for event in g.engine.drain_events(32) {
-        if let Some(id) = completion_open_id(
-            &event,
-            g.engine.settings().open_file_on_complete,
-            &mut g.auto_open_seen.borrow_mut(),
-        ) {
-            open_task_file(g, id, false);
+        let fresh = completion_open_id(&event, true, &mut g.auto_open_seen.borrow_mut());
+        if let Some(id) = fresh {
+            let settings = g.engine.settings();
+            // An archive that is unpacked opens as its folder, once it is there.
+            let unpacking = settings.extract_on_complete && crate::unpack::offer(g, id);
+            if settings.open_file_on_complete && !unpacking {
+                open_task_file(g, id, false);
+            }
         }
         match event {
             Event::TaskCompleted { id, .. } => {
@@ -3673,7 +3678,7 @@ pub(crate) fn glyph_for(name: &str) -> &'static str {
 /// (free bytes, total bytes) of the volume that holds `path`; (0, 0) if the
 /// OS call fails, which the UI renders as "measuring…".
 #[cfg(windows)]
-fn disk_stats(path: &std::path::Path) -> (u64, u64) {
+pub(crate) fn disk_stats(path: &std::path::Path) -> (u64, u64) {
     use std::os::windows::ffi::OsStrExt;
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
     let (mut free_to_caller, mut total, mut total_free) = (0u64, 0u64, 0u64);
@@ -3693,7 +3698,7 @@ fn disk_stats(path: &std::path::Path) -> (u64, u64) {
 }
 
 #[cfg(unix)]
-fn disk_stats(path: &std::path::Path) -> (u64, u64) {
+pub(crate) fn disk_stats(path: &std::path::Path) -> (u64, u64) {
     use std::os::unix::ffi::OsStrExt;
     let Ok(c) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
         return (0, 0);
@@ -3709,7 +3714,7 @@ fn disk_stats(path: &std::path::Path) -> (u64, u64) {
 }
 
 #[cfg(not(any(windows, unix)))]
-fn disk_stats(_path: &std::path::Path) -> (u64, u64) {
+pub(crate) fn disk_stats(_path: &std::path::Path) -> (u64, u64) {
     (0, 0)
 }
 
@@ -3921,6 +3926,7 @@ fn save_settings_with(g: &Rc<Gui>, quiet: bool) {
     s.sounds = usagi::config::SOUND_CHOICES[ui.get_set_sounds().clamp(0, 2) as usize].into();
     crate::sound::choose(&s.sounds, ui.get_theme_family());
     ui.global::<crate::Material>().set_touch_sounds(crate::sound::touches());
+    s.extract_on_complete = ui.get_set_extract_on_complete();
     s.keep_awake = ui.get_set_keep_awake();
     s.user_agent = ui.get_set_user_agent().to_string();
     s.chrome_extension_id = ui.get_set_chrome_extension_id().to_string();
@@ -5166,6 +5172,7 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
     ui.set_set_notify_on_finish(s.notify_on_finish);
     let choice = usagi::config::SOUND_CHOICES.iter().position(|c| *c == s.sounds);
     ui.set_set_sounds(choice.unwrap_or(1) as i32);
+    ui.set_set_extract_on_complete(s.extract_on_complete);
     ui.set_set_keep_awake(s.keep_awake);
     ui.set_set_auto_retry(s.auto_retry);
     ui.set_set_startup_location_warn(crate::startup::exe_in_temp_or_downloads());
@@ -5673,6 +5680,7 @@ pub(crate) fn gui_for_test_with_ui(
         quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
         queue_page: RefCell::default(),
         after_done: RefCell::default(),
+        unpacker: RefCell::default(),
         taskbar: RefCell::default(),
         land: RefCell::default(),
         toast_clicks: std::sync::mpsc::channel().1,

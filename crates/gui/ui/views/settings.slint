@@ -578,6 +578,7 @@ export component SettingsView inherits Rectangle {
     in-out property <bool> open-file-on-complete;
     in-out property <bool> notify-on-finish;
     in-out property <int> sounds;
+    in-out property <bool> extract-on-complete;
     in-out property <bool> keep-awake;
     in-out property <bool> auto-retry;
     // Total speed limit: "Off", the presets, and a stored custom value
@@ -697,6 +698,7 @@ export component SettingsView inherits Rectangle {
     changed open-file-on-complete => { root.queue-save(); }
     changed notify-on-finish => { root.queue-save(); }
     changed sounds => { root.queue-save(); }
+    changed extract-on-complete => { root.queue-save(); }
     changed keep-awake => { root.queue-save(); }
     changed auto-retry => { root.queue-save(); }
     changed speed-limit-index => { root.queue-save(); }
@@ -903,6 +905,12 @@ export component SettingsView inherits Rectangle {
                                 title: I18n.tr("Open the file");
                                 note: I18n.tr("Opens it with its default app.");
                                 Switch { checked <=> root.open-file-on-complete; }
+                            }
+                            SetRow {
+                                glyph: Glyphs.archives;
+                                title: I18n.tr("Extract archives");
+                                note: I18n.tr("Into a folder next to the archive, which stays.");
+                                Switch { checked <=> root.extract-on-complete; }
                             }
                             AfterDoneRow { }
                             SetRow {

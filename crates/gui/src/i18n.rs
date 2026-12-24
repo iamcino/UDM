@@ -510,6 +510,8 @@ pub fn vi(key: &str) -> &str {
         "Minimizing also goes to the tray" => "Thu nhỏ cũng vào khay",
         "When a download finishes" => "Khi tải xong",
         "Open the file" => "Tự mở tệp",
+        "Extract archives" => "Tự giải nén",
+        "Into a folder next to the archive, which stays." => "Vào thư mục cạnh tệp nén. Tệp nén vẫn còn.",
         "Opens it with its default app." => "Mở bằng ứng dụng mặc định.",
         "Where files go, how many run at once and what happens on an error." => "Nơi lưu tệp, số lượt tải cùng lúc và cách xử lý khi có lỗi.",
         "Another limit for part of the day" => "Giới hạn khác theo giờ",

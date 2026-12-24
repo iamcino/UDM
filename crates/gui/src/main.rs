@@ -117,6 +117,7 @@ mod ui2027_tests;
 #[cfg(test)]
 mod unit1_rigs;
 mod win32_theme;
+mod unpack;
 mod window_ops;
 
 use std::sync::Arc;
@@ -370,6 +371,7 @@ fn main() {
     // From here a second start must wait for this process to end, not ask
     // it to show its window.
     gui.tray.borrow_mut().take();
+    gui.unpacker.borrow_mut().close();
     // Graceful: stop the supervisor, flush redb, close QUIC connections.
     engine.shutdown();
     tracing::info!("udm stopped");

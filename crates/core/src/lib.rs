@@ -73,6 +73,7 @@ pub mod config;
 pub(crate) mod durability;
 pub mod engine;
 pub mod error;
+pub mod extract;
 pub(crate) mod finalize;
 pub mod hash;
 pub mod integration;
