@@ -495,7 +495,7 @@ pub fn setup(
                 // when the window hides, so end it explicitly; vetoing
                 // the close (the old KeepWindowShown) left the button
                 // dead.
-                let _ = slint::quit_event_loop();
+                crate::life::quit("the window was closed");
                 slint::CloseRequestResponse::HideWindow
             }
         });
@@ -1055,7 +1055,7 @@ fn close_main_window(g: &Rc<Gui>) {
             tray.set_visible(false);
         }
     } else {
-        let _ = slint::quit_event_loop();
+        crate::life::quit("the window was closed");
     }
 }
 
@@ -1468,7 +1468,7 @@ fn tray_poll(g: &Rc<Gui>) {
                 start_update_check(g);
             }
             TrayAction::Exit => {
-                let _ = slint::quit_event_loop();
+                crate::life::quit("Exit in the tray menu");
             }
         }
     }
@@ -1695,7 +1695,7 @@ fn open_popup(g: &Rc<Gui>) {
             }
         });
         pop.on_quit(|| {
-            let _ = slint::quit_event_loop();
+            crate::life::quit("Quit in the tray panel");
         });
         // The native focus event is authoritative; FocusScope describes
         // keyboard focus within Slint and can change between child controls.
@@ -3971,6 +3971,7 @@ fn save_settings_with(g: &Rc<Gui>, quiet: bool) {
     s.sanitize();
     match g.engine.update_settings(s.clone()) {
         Ok(()) => {
+            crate::life::follow_level(&s.log_level);
             // G3 C2: the Run entry follows the saved toggle immediately.
             match crate::startup::sync(s.start_with_windows, s.start_minimized) {
                 Ok(()) => {
@@ -4942,7 +4943,7 @@ fn apply_update(g: &Rc<Gui>) {
                     // has shut down, so both databases are released
                     // first.
                     relaunch.store(true, Ordering::SeqCst);
-                    let _ = slint::quit_event_loop();
+                    crate::life::quit("an update was installed");
                 }
                 Err(f) => {
                     ui.set_update_result(ui.invoke_translate(SharedString::from(f.message())));

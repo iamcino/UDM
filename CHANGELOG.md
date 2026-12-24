@@ -14,6 +14,7 @@ All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGE
 - The taskbar button shows the overall progress, and a notification can open the finished file or its folder.
 - A second speed limit for the hours you choose, your own HTTP or SOCKS5 proxy, and a folder, connections and login for each site.
 - UDM can unpack finished ZIP, 7z, RAR and TAR files into a folder next to the archive. Off until you turn it on in Settings.
+- **Log level** in Settings now takes effect, and the log says why UDM closed each time.
 - With browser extension 0.12.0, you can choose many links on a page and send them to UDM together.
 
 ## 0.13.0

@@ -147,7 +147,7 @@ is what removes these files.
 | Task database | `udm.redb`: URLs, file paths/names, task history/state, settings, the clipboard-monitoring opt-in, segment coverage, remote validators, hashes, local recovery metadata and optional browser transaction markers. |
 | Alt-Svc cache | In the database: learned HTTP/3 services, expiry and failure state, keyed by origin. It supports transport selection and is not uploaded. |
 | Download files | Completed files and `<filename>.udm.part` partials in your selected download destination. |
-| Desktop log | `logs\udm.log`: local tracing output, errors and GUI panic diagnostics/backtraces. |
+| Desktop log | `logs\udm.log`: local tracing output, errors, the reason each time UDM closes, and GUI panic diagnostics/backtraces. `logs\running` exists only while UDM runs and holds its process number and start time. |
 | Browser handoff files | `handoff\records.json`, `callers.json`, `pairing.key`, host manifests and `host.log` under the application data root. |
 | Browser capture (0.7.0) | `integration\endpoint.json` (WebSocket port, no token), `integration\capture-host.json` (app path and auto-start switch for the native host). Captured request context lives in the task database, DPAPI-sealed, until the task completes. |
 | Host identity sidecar | `udm-host.caller` beside the registered host executable. It is the bare-launch identity only; browser launches are checked against each browser's own host manifest, so Chrome and Firefox beside one executable are independent. |
