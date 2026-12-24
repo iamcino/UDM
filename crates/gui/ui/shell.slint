@@ -1,12 +1,12 @@
 // The caption row of the main window: logo, the three pages, search and
 // settings. It sits in the strip that also drags the window; src/caption.rs
 // tells Windows which parts of the strip take clicks.
-import { Theme, Icon, IconData, Motion, KeyFace, Material } from "@cino-ui";
+import { Theme, Icon, IconData, Motion, Material } from "@cino-ui";
 import { UdmState } from "state.slint";
 import { UdmMark } from "brand.slint";
 import { I18n } from "i18n.slint";
 import { Glyphs } from "glyphs.slint";
-import { ToolbarField, SquircleButton } from "widgets.slint";
+import { ToolbarField, SquircleButton, ThemeKey } from "widgets.slint";
 
 export component PageTab inherits Rectangle {
     in property <IconData> icon;
@@ -21,10 +21,10 @@ export component PageTab inherits Rectangle {
     accessible-label: root.count == "" ? root.label : root.label + ", " + root.count;
     accessible-item-selected: root.current;
     accessible-action-default => { root.clicked(); }
-    if UdmState.material && (root.current || touch.has-hover): KeyFace {
+    if UdmState.material && (root.current || touch.has-hover): ThemeKey {
         width: 100%;
         height: 100%;
-        latches: false;
+        hover: touch.has-hover;
         down: touch.pressed;
         radius: Material.r-small;
         touch-x: touch.pressed-x;

@@ -10,8 +10,9 @@ Settings save as soon as you change them; there is no Save button. They stay on 
 
 | Setting | Default | Notes |
 |---|---|---|
-| Theme | Cinder | Porcelain, Glass, Paper, Ink and Christmas are drawn as that material and bring their own colour. |
-| Color mode, Accent color, Language | | **Auto** uses what Windows uses. |
+| Theme | Cinder | Each theme is drawn as its material. Cinder burns in your accent color, the others bring their own. |
+| Color mode, Accent color, Language | | **Auto** uses what Windows uses. A new install starts with orange as the accent. |
+| Sounds | Notices | The sound of the theme while a UDM window is in front; otherwise Windows plays its own. **Presses too** adds a quiet one for buttons. |
 | Start with Windows | Off | Needs no administrator. Keep UDM in a permanent folder. |
 | Open hidden in the tray | Off | |
 | When you close the window | Keep in tray | UDM keeps downloading. Choose Quit if you prefer. |

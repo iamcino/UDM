@@ -183,12 +183,15 @@ pub struct TrayLook {
     pub accent: Option<[u8; 3]>,
     pub badge: bool,
     pub light: bool,
+    /// The Christmas rabbit instead of the paper one.
+    pub christmas: bool,
 }
 
 /// The rabbit on the graphite tile at every tray size, with Cino-UI's rim
 /// and logo masks (`cino_ui::tray::TrayArt`). Written by
 /// tools/make_icons.py.
 pub static TRAY_BIN: &[u8] = include_bytes!("../assets/icons/tray.bin");
+pub static TRAY_CHRISTMAS_BIN: &[u8] = include_bytes!("../assets/icons/tray-christmas.bin");
 
 /// RGBA for `look` at the frame for `target_px`. The rabbit keeps its
 /// colours (`Recolor::None`): only the tile follows the taskbar and the rim
@@ -197,7 +200,12 @@ pub static TRAY_BIN: &[u8] = include_bytes!("../assets/icons/tray.bin");
 #[cfg(any(windows, test))]
 pub fn build_tray_rgba(target_px: u32, look: TrayLook) -> Option<(Vec<u8>, u32, u32)> {
     use cino_ui::tray::{Badge, Look, Recolor, Taskbar, TrayArt, DOT_BLUE};
-    let art = TrayArt::parse(TRAY_BIN).ok()?;
+    let art = if look.christmas {
+        TRAY_CHRISTMAS_BIN
+    } else {
+        TRAY_BIN
+    };
+    let art = TrayArt::parse(art).ok()?;
     let frame = art.pick(target_px as usize);
     let mut rgba = frame.render_badged(
         &Look {
@@ -539,6 +547,7 @@ mod imp {
     impl Tray {
         pub fn new(vi: bool) -> Option<Tray> {
             let want = super::TrayLook {
+                christmas: crate::season::christmas(),
                 light: cino_ui::windows::taskbar_prefers_light(),
                 ..Default::default()
             };
@@ -771,6 +780,7 @@ mod imp {
             let setting_changed = DPI_OR_SETTING_FLAG.swap(false, Ordering::Relaxed);
             if setting_changed || self.taskbar_read.elapsed() >= std::time::Duration::from_secs(2) {
                 self.want.light = cino_ui::windows::taskbar_prefers_light();
+                self.want.christmas = crate::season::christmas();
                 self.taskbar_read = std::time::Instant::now();
             }
             if setting_changed {
@@ -1383,6 +1393,8 @@ mod tray_art_tests {
     fn tray_bin_parses_with_all_sizes() {
         let sizes: Vec<u32> = art().sizes().map(|s| s as u32).collect();
         assert_eq!(sizes, super::TRAY_SIZES.to_vec());
+        let christmas = TrayArt::parse(super::TRAY_CHRISTMAS_BIN).expect("it parses");
+        assert!(christmas.sizes().eq(art().sizes()));
         for size in super::TRAY_SIZES {
             let (rgba, w, h) = build_tray_rgba(size, TrayLook::default()).unwrap();
             assert_eq!((w, h), (size, size));

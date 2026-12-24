@@ -1,8 +1,6 @@
-//! UDM logo on Cino-UI's theme-aware tile (cino-ui 0.11): the sidebar brand
-//! row renders `UdmMark` in Cinder dark, Cinder light and Glass. The tile is
-//! graphite in the dark and light otherwise; the rabbit keeps its colours in
-//! all three. PNG evidence lands under UDM_BRAND_RENDER_DIR when
-//! that env var is set.
+//! UDM's logo in the sidebar brand row: the rabbit made of the material of
+//! the theme, with no tile, standing on the window itself. PNG evidence
+//! lands under UDM_BRAND_RENDER_DIR when that env var is set.
 use crate::AppWindow;
 use slint::ComponentHandle;
 
@@ -41,21 +39,13 @@ fn render(dark: bool, family: i32) -> Vec<slint::Rgb8Pixel> {
     }
     ui.set_theme_family(family);
     ui.invoke_apply_native_theme();
+    crate::glyphs::dress(&ui.global(), &ui.global(), &ui.global(), &ui.global());
     ui.show().unwrap();
     let window = crate::state::test_platform::latest_window();
     ui.window()
         .set_size(slint::LogicalSize::new(W as f32, H as f32));
     slint::platform::update_timers_and_animations();
     render_frame(&window)
-}
-
-fn at(pixels: &[slint::Rgb8Pixel], dx: u32, dy: u32) -> (i32, i32, i32) {
-    let p = pixels[((MARK.1 + dy) * W + MARK.0 + dx) as usize];
-    (p.r as i32, p.g as i32, p.b as i32)
-}
-
-fn luma((r, g, b): (i32, i32, i32)) -> f32 {
-    0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32
 }
 
 fn save(name: &str, pixels: &[slint::Rgb8Pixel]) {
@@ -82,36 +72,33 @@ fn save(name: &str, pixels: &[slint::Rgb8Pixel]) {
     .unwrap();
 }
 
-#[test]
-fn brand_row_tile_follows_theme_and_rabbit_keeps_its_colours() {
-    let dark = render(true, 0);
-    let light = render(false, 0);
-    let glass = render(true, 2);
-    save("brand-cinder-dark.png", &dark);
-    save("brand-cinder-light.png", &light);
-    save("brand-glass-dark.png", &glass);
+/// The colour at a place in the logo, on its canvas of 28.
+fn at(pixels: &[slint::Rgb8Pixel], dx: u32, dy: u32) -> [i32; 3] {
+    let p = pixels[((MARK.1 + dy) * W + MARK.0 + dx) as usize];
+    [i32::from(p.r), i32::from(p.g), i32::from(p.b)]
+}
 
-    // Tile: near the left edge below the rabbit's arm, clear of the 1px
-    // border.
-    let tile = |p: &[slint::Rgb8Pixel]| at(p, 3, 20);
-    assert!(
-        luma(tile(&dark)) < 50.0,
-        "Cinder dark tile is graphite: {:?}",
-        tile(&dark)
-    );
-    assert!(
-        luma(tile(&light)) > 200.0,
-        "Cinder light tile is light: {:?}",
-        tile(&light)
-    );
-    // Rabbit: the cream body above the tail, the same warm colour on every
-    // tile.
-    for (name, p) in [("dark", &dark), ("light", &light), ("glass", &glass)] {
-        let (r, g, b) = at(p, 16, 13);
-        assert!(
-            r > 200 && r - b > 60,
-            "rabbit body on {name} keeps its cream: {:?}",
-            (r, g, b)
-        );
+#[test]
+fn the_brand_row_shows_the_rabbit_of_the_theme() {
+    let mut seen = Vec::new();
+    for (family, name) in usagi::config::THEME_NAMES.iter().enumerate().take(6) {
+        for dark in [false, true] {
+            let picture = render(dark, family as i32);
+            let side = if dark { "dark" } else { "light" };
+            save(&format!("brand-{name}-{side}.png"), &picture);
+            // No tile: the corner is the window. The body and its tail, down
+            // the middle, are not.
+            let corner = at(&picture, 0, 0);
+            let apart = (12..24)
+                .map(|y| {
+                    let p = at(&picture, 14, y);
+                    (0..3).map(|c| (p[c] - corner[c]).abs()).sum::<i32>()
+                })
+                .max();
+            assert!(apart > Some(100), "{name} {side}: no rabbit ({apart:?})");
+            let logo: Vec<_> = (0..28 * 28).map(|k| at(&picture, k % 28, k / 28)).collect();
+            assert!(!seen.contains(&logo), "{name} {side} looks like another");
+            seen.push(logo);
+        }
     }
 }

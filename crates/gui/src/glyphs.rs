@@ -13,16 +13,7 @@ use slint::{Image, ModelRc, VecModel};
 
 const TABLE: &str = include_str!("../assets/glyphs/set.tsv");
 
-/// What the icons are made of.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Look {
-    Plain,
-    Porcelain,
-    Glass,
-    Paper,
-    Ink,
-    Wool,
-}
+pub use crate::logo::Look;
 
 /// One row of the table, on a 20 unit grid.
 struct Drawing<'a> {
@@ -144,6 +135,34 @@ fn svg(drawing: &Drawing, seed: usize, look: Look, dark: bool, accent: Rgb) -> S
             pen.line(body, pick("#1b1a19", "#f4f1ee"), 1.5, "");
             pen.line(piece, colour, 1.7, "");
             pen.fill(shape, colour, "");
+        }
+        // A burnt stick, chipped at its ends, and the piece is what still
+        // burns: brightest in its core.
+        Look::Ember => {
+            let hot = |heat: f32| {
+                let [r, g, b] = crate::ember::flame(accent, heat);
+                format!("#{r:02x}{g:02x}{b:02x}")
+            };
+            let (rim, core) = if dark { (0.42, 0.95) } else { (0.22, 0.55) };
+            let (rim, core) = match own {
+                Some(own) => (own.to_string(), own.to_string()),
+                None => (hot(rim), hot(core)),
+            };
+            let _ = write!(
+                pen.svg,
+                r##"<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="10" y1="18" x2="10" y2="2"><stop offset="0" stop-color="{core}"/><stop offset="1" stop-color="{rim}"/></linearGradient></defs>"##
+            );
+            pen.line(body, pick("#2a2523", "#e6dfd7"), 1.7, "");
+            pen.line(
+                body,
+                pick("#8d837a", "#8b8078"),
+                0.4,
+                r#"stroke-dasharray="2.3 3.1" opacity="0.8""#,
+            );
+            pen.line(piece, &rim, 3.4, r#"opacity="0.28""#);
+            pen.line(piece, "url(#g)", 2.2, "");
+            pen.line(shape, &rim, 1.4, r#"opacity="0.28""#);
+            pen.fill(shape, "url(#g)", "");
         }
         // Cobalt under the glaze, and on the piece the small sharp light that
         // only a hard glaze gives back.
@@ -313,10 +332,41 @@ fn images(key: Key) -> ModelRc<Image> {
     })
 }
 
+type MarkKey = (Look, bool, Rgb, u32);
+
+/// The pictures drawn so far. A window asks for a handful of sizes and the
+/// themes are few, so nothing is ever thrown away.
+static DRAWN: std::sync::Mutex<Vec<(MarkKey, Vec<u8>)>> = std::sync::Mutex::new(Vec::new());
+
+/// The rabbit for a window, drawn once for each size and theme.
+fn mark(look: Look, dark: bool, accent: Rgb, size: i32) -> Image {
+    let size = size.clamp(0, 512) as u32;
+    if size == 0 || look == Look::Plain {
+        return Image::default();
+    }
+    // Only the coal takes the accent.
+    let accent = if look == Look::Ember { accent } else { [0; 3] };
+    let key = (look, dark, accent, size);
+    let mut drawn = DRAWN.lock().unwrap_or_else(|e| e.into_inner());
+    if !drawn.iter().any(|(own, _)| *own == key) {
+        let Some(picture) = crate::logo::draw(look, dark, accent, size) else {
+            return Image::default();
+        };
+        drawn.push((key, picture.take()));
+    }
+    let bytes = drawn.iter().find(|(own, _)| *own == key);
+    bytes.map_or_else(Image::default, |(_, bytes)| {
+        Image::from_rgba8_premultiplied(slint::SharedPixelBuffer::clone_from_slice(
+            bytes, size, size,
+        ))
+    })
+}
+
 impl Look {
     /// By the place of a theme in `usagi::config::THEME_NAMES`.
     pub fn of_theme(theme: i32) -> Self {
         match theme {
+            0 => Self::Ember,
             1 => Self::Porcelain,
             2 => Self::Glass,
             3 => Self::Paper,
@@ -345,8 +395,17 @@ pub fn dress(
     material: &crate::Material<'_>,
 ) {
     if state.get_material() && !material.get_bound() {
-        cino_ui::bind_materials!(material);
+        crate::ember_kit::bind(material);
     }
+    glyphs.on_mark(|size, theme, dark, accent| {
+        mark(
+            Look::of_theme(theme),
+            dark,
+            [accent.red(), accent.green(), accent.blue()],
+            size,
+        )
+    });
+    material.set_touch_sounds(crate::sound::touches());
     let look = Look::of(state);
     state.set_see_through(look == Look::Glass && crate::kit_frame::backdrop_is_active_glass());
     let accent = theme.get_accent_text();
@@ -364,8 +423,9 @@ pub fn dress(
 mod tests {
     use super::*;
 
-    const LOOKS: [Look; 6] = [
+    const LOOKS: [Look; 7] = [
         Look::Plain,
+        Look::Ember,
         Look::Porcelain,
         Look::Glass,
         Look::Paper,

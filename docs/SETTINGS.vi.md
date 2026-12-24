@@ -10,8 +10,9 @@ Cài đặt tự lưu ngay khi bạn thay đổi, không có nút Lưu. Tất c�
 
 | Cài đặt | Mặc định | Ghi chú |
 |---|---|---|
-| Chủ đề | Than | Sứ, Kính, Giấy, Mực và Noel được vẽ bằng đúng chất liệu đó và có màu riêng. |
-| Chế độ màu, Màu nhấn, Ngôn ngữ | | Chọn **Tự động** thì theo Windows. |
+| Chủ đề | Than | Mỗi chủ đề được vẽ bằng đúng chất liệu của nó. Than cháy theo màu nhấn của bạn, các chủ đề khác có màu riêng. |
+| Chế độ màu, Màu nhấn, Ngôn ngữ | | Chọn **Tự động** thì theo Windows. Bản cài mới dùng màu nhấn cam. |
+| Âm thanh | Thông báo | Tiếng của chủ đề khi cửa sổ UDM đang ở phía trước; nếu không, Windows phát tiếng của nó. **Cả khi bấm** thêm tiếng nhẹ cho nút. |
 | Khởi động cùng Windows | Tắt | Không cần quyền quản trị. Nên để UDM ở thư mục cố định. |
 | Mở ẩn trong khay hệ thống | Tắt | |
 | Khi đóng cửa sổ | Thu vào khay | UDM vẫn tải tiếp. Chọn thoát hẳn nếu muốn. |

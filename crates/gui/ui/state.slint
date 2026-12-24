@@ -9,10 +9,13 @@ export global UdmState {
     in-out property <int> mode: 0;
     in-out property <int> accent-index: 0;
     // The theme, in the order of THEME_NAMES in crates/core/src/config.rs:
-    // the plain one, the kit's four materials, and the one of the season.
+    // charcoal, the kit's four materials, and the one of the season.
     in-out property <int> theme-family: 0;
     // Surfaces are drawn as a material.
-    out property <bool> material: root.theme-family >= 1 && !Theme.high-contrast;
+    out property <bool> material: !Theme.high-contrast;
+    // The first theme: charcoal with a fire in it, painted by src/ember.rs.
+    // It burns in the accent of the person.
+    out property <bool> ember: root.material && root.theme-family == 0;
     private property <[color]> material-light: [#1650b8, #0a58d8, #b23a22, #15161a, #b3221a];
     private property <[color]> material-night: [#2f62c4, #55adff, #f09a55, #eeeff2, #b8281f];
     // The accent of the person, also while a material is worn.
@@ -22,13 +25,16 @@ export global UdmState {
     public function wear(family: int, dark: bool, accent: color) {
         root.theme-family = family;
         root.tile-accent = accent;
-        Material.kind = clamp(family - 1, 0, 4);
+        // The kit has five kinds; 9 is ours, see ember_kit::KIND.
+        Material.kind = family == 0 ? 9 : clamp(family - 1, 0, 4);
+        Material.theme-accent = family == 0;
         Theme.dark = dark;
         Theme.accent = family == 0 ? accent
-            : dark ? root.material-night[Material.kind] : root.material-light[Material.kind];
+            : dark ? root.material-night[clamp(family - 1, 0, 4)] : root.material-light[clamp(family - 1, 0, 4)];
     }
     // A list, a card or a field that lies on the window.
     out property <color> card: !root.material ? Theme.group
+        : root.ember ? (Theme.dark ? #25201d : #fffdfa)
         : Material.kind == 0 ? (Theme.dark ? #1d2431 : #fdfeff)
         : Material.kind == 1 ? (Theme.dark ? #ffffff14 : #ffffff99)
         : Material.kind == 2 ? (Theme.dark ? #35281b : #fffaf0)
@@ -39,7 +45,8 @@ export global UdmState {
     // What can be written in.
     out property <color> field: root.material ? root.card : Theme.group-alt;
     // A menu or a bar that floats above everything.
-    out property <color> pop: root.material
+    out property <color> pop: root.ember ? (Theme.dark ? #2d2723 : #fffdfa)
+        : root.material
             ? (Material.kind == 0 ? (Theme.dark ? #232b3a : #ffffff)
             : Material.kind == 1 ? (Theme.dark ? #1d2434 : #f6f9fe)
             : Material.kind == 2 ? (Theme.dark ? #3d2f20 : #fffaf0)
@@ -54,7 +61,7 @@ export global UdmState {
     // different brush, so flipping it dirties the whole surface (full software
     // repaint) with no visible color change; never use brighter()/darker()
     // for the pulse.
-    out property <brush> repaint-pulse-bg: root.material ? #00000001 : @linear-gradient(180deg, Theme.window-bg 0%, Theme.window-bg 100%);
+    out property <brush> repaint-pulse-bg: root.material ? #ffffff01 : @linear-gradient(180deg, Theme.window-bg 0%, Theme.window-bg 100%);
     // The window is glass over the desktop. Set from Rust, which knows
     // whether Windows gave it.
     in property <bool> see-through;
@@ -118,7 +125,7 @@ export global UdmState {
     // picking another accent moves all of them in one step; no surface may
     // carry its own accent literal.
     // accent-fg: text and glyphs on a solid accent fill, by its lightness.
-    out property <color> accent-fg: Theme.high-contrast ? Theme.on-accent
+    out property <color> accent-fg: Theme.high-contrast || root.ember ? Theme.on-accent
         : Theme.accent.to-oklch().lightness > 0.68 ? #111114 : #ffffff;
     // Hover moves away from accent-fg. Lightening instead drops white text on
     // blue to 4.22:1 and on orange to 4.40:1.

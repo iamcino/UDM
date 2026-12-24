@@ -22,6 +22,8 @@ pub struct Note {
     pub task: Option<u64>,
     /// The language of the buttons on it.
     pub vi: bool,
+    /// UDM made a sound for it already.
+    pub quiet: bool,
 }
 
 /// File names listed in the body before "and N more".
@@ -41,6 +43,7 @@ pub fn notes(done: &[(u64, String)], failed: &[String], vi: bool) -> Vec<Note> {
             body: listing(done.iter().map(|(_, name)| name), vi),
             warning: false,
             vi,
+            quiet: false,
             task: match done {
                 [(id, _)] => Some(*id),
                 _ => None,
@@ -58,6 +61,7 @@ pub fn notes(done: &[(u64, String)], failed: &[String], vi: bool) -> Vec<Note> {
             body: listing(failed.iter(), vi),
             warning: true,
             vi,
+            quiet: false,
             task: None,
         });
     }
@@ -105,6 +109,7 @@ mod tests {
                 warning: false,
                 task: Some(1),
                 vi: true,
+                quiet: false,
             }]
         );
         assert_eq!(notes(&done(1), &[], false)[0].title, "Download finished");

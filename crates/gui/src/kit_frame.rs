@@ -213,9 +213,15 @@ where
     let _ = ui;
 }
 
-/// The `ICON` resource id in packaging/windows/udm.rc.
+/// The `ICON` resource id in packaging/windows/udm.rc, for the season.
 #[cfg(windows)]
-const ICON_RESOURCE: u16 = 2;
+fn icon_resource() -> u16 {
+    if crate::season::christmas() {
+        env!("UDM_CHRISTMAS_ICON").parse().unwrap_or(4)
+    } else {
+        3
+    }
+}
 /// Icon sizes at 100%: the title bar and Alt+Tab, and the taskbar button.
 #[cfg(any(windows, test))]
 const TITLE_ICON_DIP: u32 = 16;
@@ -236,7 +242,7 @@ fn exe_icon(dip: u32) -> Option<slint::winit_030::winit::window::Icon> {
         dpi::PhysicalSize, platform::windows::IconExtWindows, window::Icon,
     };
     let px = icon_px(dip, crate::tray::taskbar_dpi());
-    Icon::from_resource(ICON_RESOURCE, Some(PhysicalSize::new(px, px))).ok()
+    Icon::from_resource(icon_resource(), Some(PhysicalSize::new(px, px))).ok()
 }
 
 /// Select the winit backend with the round corner preference at HWND
@@ -380,11 +386,7 @@ pub fn follow_main_theme(main: &crate::AppWindow, dst: &crate::Theme<'_>) {
 /// The main window's DWM backdrop on a secondary window, once it is shown
 /// (an unrealised window has no HWND to set it on).
 pub fn backdrop_like_main(main: &crate::AppWindow, window: &slint::Window) {
-    apply_window_backdrop(
-        window,
-        main.get_theme_family(),
-        main.get_theme_index() == 0,
-    );
+    apply_window_backdrop(window, main.get_theme_family(), main.get_theme_index() == 0);
 }
 
 /// Puts the Windows contrast theme and text size (`OsSettings`) on `theme`.

@@ -1,33 +1,44 @@
 # UDM logo
 
-The colour Usagi rabbit (cream body, pink ears, cloud tail, indigo outline #4a569c
-at large sizes)
-keeps its colours everywhere. Only the tile behind it follows the theme:
-in the app it is drawn live by Cino-UI's `AccentLogo` (graphite in the
-dark, light otherwise, the system
-window colour in a Windows contrast theme); in the tray `cino_ui::tray`
-swaps the graphite tile for a light one on a light taskbar and lights its rim
-in the accent while downloads run.
+One rabbit, seen from behind, with one ear folded and a cloud for a tail. It is
+made of the material of the theme, so what changes is how it is built, not only
+its colour:
+
+| Theme | The rabbit |
+|---|---|
+| Cinder | A lump of charcoal that burns from the tail; the fire has the accent |
+| Porcelain | White clay, cobalt lines under the glaze, a window reflected in it |
+| Glass | A tinted drop, light gathered in its edge |
+| Paper | One folded sheet, straight edges only |
+| Ink | A few brush strokes; the tail is a seal |
+| Christmas | A knitted jumper and a pompom |
+
+`src/logo.rs` draws it from the outline in `parts.tsv`, at the exact pixel size
+and once for each theme. Up to 48 px the drawing is a bolder one. `UdmMark`
+(`ui/brand.slint`) shows it in the windows, without a tile.
+
+## The fixed icon
+
+Windows shows one icon for the program: the paper rabbit, and the Christmas one
+in December (`src/season.rs`). It stands on a tile.
 
 | File | Use |
 |---|---|
-| `../icon-source.png` | The approved icon (04/12/2026) the vectors were traced from. |
-| `udm-mark.svg` | The rabbit with its outline and highlight, for 49 px and up. |
-| `udm-mark-small.svg` | The same rabbit as one bold shape, for 48 px and below. A thin outline is under a pixel wide there and turns into grey steps. |
-| `../icon.ico` | Exe, title bar, taskbar and installer icon, one frame per display scale. |
-| `../icon-256.png` | Notifications and the README. |
-| `../icons/tray.bin` | Tray art for `cino_ui::tray::TrayArt`: 16 to 64 px with rim and logo masks. |
+| `../icon.ico`, `../icon-christmas.ico` | Exe, title bar, taskbar and installer icon, one frame per display scale. |
+| `../icon-256.png`, `../icon-christmas-256.png` | Notifications; the first also the README. |
+| `../icons/tray.bin`, `../icons/tray-christmas.bin` | Tray art for `cino_ui::tray::TrayArt`: 16 to 64 px with rim and logo masks. |
+| `../icon-source.png`, `udm-mark.svg` | The first colour rabbit and its vector tracing; nothing is rendered from them. |
 | `legacy/*.svg` | The older brown-tile Usagi vector set, kept for reference; nothing is rendered from it. |
 
-`UdmMark` (`ui/brand.slint`) draws the two SVGs directly. Windows get their
-title bar and taskbar icon from `icon.ico` at the exact size
-(`kit_frame::exe_icon`); do not set `icon:` on a Slint window, because Windows
-would then shrink one large picture itself.
+The taskbar, tray and notices change with the date. The icon inside the exe and
+the setup can't, so a build made in December carries the Christmas one there.
+Windows get theirs at the exact size (`kit_frame::exe_icon`); do not set `icon:`
+on a Slint window, because Windows would then shrink one large picture itself.
 
-After changing an SVG (Pillow, numpy and rsvg-convert):
+After changing the drawing (Pillow, numpy, rsvg-convert and cargo):
 
 ```
-python3 tools/make_icons.py                       # icon.ico, icon-256.png, tray.bin
+python3 tools/make_icons.py                       # icons, pictures, tray art
 python3 packaging/windows/make-installer-art.py   # installer BMPs
 ```
 

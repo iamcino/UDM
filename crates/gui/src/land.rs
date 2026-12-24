@@ -570,6 +570,7 @@ fn bar(width: f32, height: f32, scale: f32, done: f32, slot: i32, style: Style) 
         dark: style.dark,
         colour: land_paint::mark(slot, style.look, style.dark, style.accent),
         done,
+        rests: slot < 0,
     })
     .map(image)
     .unwrap_or_default()
@@ -601,13 +602,12 @@ fn sample(theme: i32, size: (f32, f32), scale: f32, dark: bool, accent: [u8; 3])
         return slint::Image::default();
     };
     let ground: [u32; 2] = match theme {
-        1 => [0xdfe9f8, 0x1b2740],
-        2 => [0xeef2f7, 0x161b25],
-        3 => [0xe6eefc, 0x141a2a],
-        4 => [0xf3e9d6, 0x261c12],
-        5 => [0xf5f2ea, 0x18181b],
-        6 => [0xf6efe4, 0x10261f],
-        _ => [0xf7f7f8, 0x1c1c1e],
+        1 => [0xeef2f7, 0x161b25],
+        2 => [0xe6eefc, 0x141a2a],
+        3 => [0xf3e9d6, 0x261c12],
+        4 => [0xf5f2ea, 0x18181b],
+        5 => [0xf6efe4, 0x10261f],
+        _ => [0xf5f2ed, 0x191614],
     };
     let [_, r, g, b] = ground[usize::from(dark)].to_be_bytes();
     let Some(mut out) = tiny_skia::Pixmap::new(picture.width(), picture.height()) else {
@@ -660,10 +660,9 @@ fn read_parts(text: &str) -> Vec<(u32, u32)> {
 
 /// Pictures that only depend on what they are asked for.
 pub fn wire_pictures(page: &crate::LandPage<'_>) {
-    page.on_bar(|width, height, scale, done, slot, theme, dark| {
-        // Only materials are drawn this way, and they have colours of their own.
+    page.on_bar(|width, height, scale, done, slot, theme, dark, ink| {
         let look = Look::of_theme(theme);
-        let accent = [0; 3];
+        let accent = rgb(ink);
         bar(
             width,
             height,
@@ -673,11 +672,11 @@ pub fn wire_pictures(page: &crate::LandPage<'_>) {
             Style { look, dark, accent },
         )
     });
-    page.on_parts(|spec, width, height, scale, theme, dark, ink| {
+    page.on_parts(|spec, width, height, scale, theme, dark, ink, accent| {
         let look = Look::of_theme(theme);
         let colour = match look {
             Look::Plain => rgb(ink),
-            _ => land_paint::colour(0, look, dark, [0; 3]),
+            _ => land_paint::colour(0, look, dark, rgb(accent)),
         };
         let pixels = |v: f32| (v * scale).round().max(1.0) as u32;
         let bar = land_paint::Bar {
@@ -688,6 +687,7 @@ pub fn wire_pictures(page: &crate::LandPage<'_>) {
             dark,
             colour,
             done: 0.0,
+            rests: false,
         };
         land_paint::parts(&bar, &read_parts(&spec))
             .map(image)

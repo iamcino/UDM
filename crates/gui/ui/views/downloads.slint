@@ -571,7 +571,7 @@ component RowCard inherits Rectangle {
                 width: 100%;
                 height: 8px;
                 image-fit: ImageFit.fill;
-                source: LandPage.bar(self.width / 1px, 8, 1px / 1phx, root.data.percent, root.moving ? max(0, root.data.band - 1) : -1, UdmState.theme-family, Theme.dark);
+                source: LandPage.bar(self.width / 1px, 8, 1px / 1phx, root.data.percent, root.moving ? max(0, root.data.band - 1) : -1, UdmState.theme-family, Theme.dark, Theme.accent-text);
                 accessible-role: progress-indicator;
                 accessible-label: root.data.name;
                 accessible-value-minimum: 0;

@@ -13,7 +13,7 @@ use tiny_skia::{
     Transform,
 };
 
-use crate::glyphs::Look;
+use crate::{ember, glyphs::Look};
 
 type Rgb = [u8; 3];
 
@@ -47,6 +47,7 @@ pub struct Scene<'a> {
 pub fn hit_life(look: Look) -> f32 {
     match look {
         Look::Plain => 1.0,
+        Look::Ember => 1.6,
         Look::Porcelain => 1.6,
         Look::Glass | Look::Paper => 0.6,
         Look::Ink => 2.4,
@@ -76,7 +77,7 @@ fn shades(look: Look, dark: bool) -> [Rgb; 5] {
         (Look::Paper, true) => [0xc46832, 0x8c4826, 0x582f1e, 0xa8582c, 0x42261a],
         (Look::Wool, false) => [0xc92a24, 0x2f7d5c, 0xe0b252, 0x7c9cab, 0xd8cdb8],
         (Look::Wool, true) => [0xc8322b, 0x3c8a68, 0xd9ab4f, 0x5f8494, 0xcfc6b2],
-        (Look::Plain | Look::Ink, _) => [0; 5],
+        (Look::Plain | Look::Ember | Look::Ink, _) => [0; 5],
     };
     set.map(hex)
 }
@@ -113,6 +114,7 @@ pub fn colour(slot: usize, look: Look, dark: bool, accent: Rgb) -> Rgb {
             };
             mix(accent, paper, steps[slot])
         }
+        Look::Ember => ember::colour(slot, dark, accent),
         Look::Ink => {
             let (ink, paper) = ink(dark);
             mix(paper, ink, wash(slot, dark))
@@ -328,6 +330,7 @@ pub fn draw(scene: &Scene) -> Option<Pixmap> {
         // How far the other bands step back.
         let back = any * (1.0 - scene.hot[band]);
         match scene.look {
+            Look::Ember => coals(&mut sheet, band, back),
             Look::Porcelain => porcelain(&mut sheet, band),
             Look::Glass => glass(&mut sheet, band, back),
             Look::Paper => paper(&mut sheet, band),
@@ -364,6 +367,47 @@ fn plain(s: &mut Sheet, band: usize, back: f32) {
         let light = Rect::from_xywh(0.0, 0.0, reach, s.h).map(PathBuilder::from_rect);
         let paint = plain_paint(rgba(WHITE, 0.55 * (1.0 - finished)));
         s.fill(light, &paint, inside.as_ref());
+    }
+}
+
+/// Coals under a breath: they glow up around the pointer, and a press breaks
+/// the crust and throws sparks.
+fn coals(s: &mut Sheet, band: usize, back: f32) {
+    let scene = s.scene;
+    if s.thin(band) && s.hits_on(band).is_empty() {
+        return;
+    }
+    let life = hit_life(Look::Ember);
+    let hits: Vec<_> = (scene.hits.iter())
+        .filter(|hit| hit.2 == band)
+        .map(|hit| (hit.0, hit.1, (hit.3 / life).min(1.0)))
+        .collect();
+    ember::band(
+        s.pixmap,
+        &ember::Band {
+            top: &scene.tops[band],
+            front: band.checked_sub(1).map(|front| &scene.tops[front][..]),
+            scale: scene.scale,
+            dark: scene.dark,
+            accent: scene.accent,
+            slot: scene.slots[band],
+            hot: scene.hot[band],
+            back,
+            finished: scene.finished[band],
+            lamp: scene.lamp,
+            flicker: scene.time * scene.stir,
+            hits,
+        },
+    );
+    // Sparks fly in front of everything.
+    if band == 0 {
+        for (x, y, _, age) in s.hits.clone() {
+            for spark in ember::sparks(x, y, age) {
+                let shade = ember::flame(scene.accent, spark.heat);
+                let dot = PathBuilder::from_circle(spark.x, spark.y, spark.size);
+                s.fill(dot, &plain_paint(rgba(shade, spark.strength)), None);
+            }
+        }
     }
 }
 
@@ -1132,10 +1176,16 @@ pub struct Bar {
     pub dark: bool,
     pub colour: Rgb,
     pub done: f32,
+    /// The file rests: paused, or waiting.
+    pub rests: bool,
 }
 
 pub fn bar(b: &Bar) -> Option<Pixmap> {
     let mut pixmap = Pixmap::new(b.width, b.height)?;
+    if b.look == Look::Ember {
+        ember::stick(&mut pixmap, b.scale, b.dark, b.colour, b.done, b.rests);
+        return Some(pixmap);
+    }
     let (w, h) = (b.width as f32 / b.scale, b.height as f32 / b.scale);
     let view = Transform::from_scale(b.scale, b.scale);
     let done = b.done.clamp(0.0, 1.0);
@@ -1271,7 +1321,7 @@ pub fn bar(b: &Bar) -> Option<Pixmap> {
                 }
             }
         }
-        Look::Plain => {
+        Look::Plain | Look::Ember => {
             fill(pill(0.0, 0.0, w, h), quiet(0.12));
             if reach > 0.5 {
                 fill(
@@ -1325,8 +1375,9 @@ pub fn parts(b: &Bar, parts: &[(u32, u32)]) -> Option<Pixmap> {
 mod tests {
     use super::*;
 
-    const LOOKS: [Look; 6] = [
+    const LOOKS: [Look; 7] = [
         Look::Plain,
+        Look::Ember,
         Look::Porcelain,
         Look::Glass,
         Look::Paper,
@@ -1428,6 +1479,7 @@ mod tests {
                     dark: false,
                     colour: colour(0, look, false, [0xae, 0x4c, 0]),
                     done,
+                    rests: false,
                 })
                 .unwrap()
             };
@@ -1449,7 +1501,10 @@ mod tests {
         for look in LOOKS {
             for slot in -1..5 {
                 let c = mark(slot, look, true, [0x7c, 0xc0, 0xff]);
-                assert!(c.iter().map(|v| u32::from(*v)).sum::<u32>() > 240, "{look:?} {slot}: {c:?}");
+                assert!(
+                    c.iter().map(|v| u32::from(*v)).sum::<u32>() > 240,
+                    "{look:?} {slot}: {c:?}"
+                );
             }
         }
     }
@@ -1486,11 +1541,15 @@ mod tests {
                 dark: false,
                 colour: colour(0, look, false, [0xae, 0x4c, 0]),
                 done: 0.0,
+                rests: false,
             };
             let p = parts(&b, &[(100, 100), (100, 0), (100, 100), (100, 0)]).unwrap();
             assert!(at(&p, 50, 12) != at(&p, 150, 12), "{look:?}");
             assert!(at(&p, 250, 12) != at(&p, 350, 12), "{look:?}");
-            assert!((99..=101).any(|x| at(&p, x, 12)[3] == 0), "{look:?}: no gap");
+            assert!(
+                (99..=101).any(|x| at(&p, x, 12)[3] == 0),
+                "{look:?}: no gap"
+            );
         }
     }
 }

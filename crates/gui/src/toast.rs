@@ -35,6 +35,7 @@ pub const REG_PARENT: &str = r"Software\Classes\AppUserModelId";
 /// The toast icon, written into the data directory for `IconUri`.
 pub const ICON_FILE: &str = "notify-icon.png";
 const ICON_PNG: &[u8] = include_bytes!("../assets/icon-256.png");
+const CHRISTMAS_PNG: &[u8] = include_bytes!("../assets/icon-christmas-256.png");
 
 /// The toast XML for one notification: the ToastGeneric template with the
 /// title and body lines. No `scenario` (default toasts go to Action
@@ -65,9 +66,14 @@ pub fn toast_xml(note: &Note) -> String {
         ),
         None => (Click::Show.args(), String::new()),
     };
+    let audio = if note.quiet {
+        r#"<audio silent="true"/>"#
+    } else {
+        ""
+    };
     format!(
         "<toast launch=\"{launch}\"><visual><binding template=\"ToastGeneric\">{lines}\
-         </binding></visual>{actions}</toast>"
+         </binding></visual>{audio}{actions}</toast>"
     )
 }
 
@@ -269,9 +275,14 @@ impl SystemToaster {
         let data_dir = &self.data_dir;
         let result = self.registered.get_or_insert_with(|| {
             let icon = data_dir.join(ICON_FILE);
-            if std::fs::read(&icon).ok().as_deref() != Some(ICON_PNG) {
+            let picture = if crate::season::christmas() {
+                CHRISTMAS_PNG
+            } else {
+                ICON_PNG
+            };
+            if std::fs::read(&icon).ok().as_deref() != Some(picture) {
                 std::fs::create_dir_all(data_dir)
-                    .and_then(|()| std::fs::write(&icon, ICON_PNG))
+                    .and_then(|()| std::fs::write(&icon, picture))
                     .map_err(|e| format!("cannot write {}: {e}", icon.display()))?;
             }
             platform::register(
@@ -546,6 +557,7 @@ mod tests {
             warning: false,
             task: None,
             vi: true,
+            quiet: false,
         }
     }
 
@@ -566,6 +578,17 @@ mod tests {
         for banned in ["scenario=", "expir", "duration="] {
             assert!(!xml.contains(banned), "{banned} in {xml}");
         }
+    }
+
+    #[test]
+    fn a_toast_is_silent_when_udm_made_the_sound() {
+        let loud = toast_xml(&note("t", "b"));
+        let quiet = toast_xml(&Note {
+            quiet: true,
+            ..note("t", "b")
+        });
+        assert!(!loud.contains("<audio"), "{loud}");
+        assert!(quiet.contains("<audio silent=\"true\"/>"), "{quiet}");
     }
 
     #[test]

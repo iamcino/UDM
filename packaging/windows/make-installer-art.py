@@ -8,6 +8,7 @@ setup picks from (installer.nsi, UdmArtLoad):
   art/welcome-NNN.bmp  and art/header-NNN.bmp for NNN in SCALES, the same
                        layout drawn natively at NNN% (never upscaled from
                        the 100% file), so the logo and text stay sharp.
+and the same under art/christmas, for a setup built in December.
 
 The installer is DPI aware (ManifestDPIAware), so Windows no longer stretches
 the whole window as a 96-DPI bitmap; setup reads the display DPI and loads the
@@ -15,7 +16,7 @@ smallest variant at least as large as the image control.
 
 Inputs: the app icon, rendered per size by tools/make_icons.py, and
 Inter SemiBold (the app font) from the pinned cino-ui crate (pass --font to
-point elsewhere). Needs Pillow, numpy and rsvg-convert.
+point elsewhere). Needs what tools/make_icons.py needs.
 Run:  python3 packaging/windows/make-installer-art.py [--font path.ttf]
 """
 import argparse
@@ -60,7 +61,7 @@ def font(font_path, size):
     return ImageFont.load_default()
 
 
-def welcome(font_path, scale):
+def welcome(font_path, scale, look):
     w, h = px(164, scale), px(314, scale)
     img = Image.new("RGB", (w, h))
     draw = ImageDraw.Draw(img)
@@ -69,7 +70,7 @@ def welcome(font_path, scale):
         c = tuple(round(a + (b - a) * t) for a, b in zip(TOP, BOTTOM))
         draw.line([(0, y), (w - 1, y)], fill=c)
     size = px(88, scale)
-    mark = render(size)
+    mark = render(size, look)
     img.paste(mark, ((w - size) // 2, px(70, scale)), mark)
     for text, pt, y, color in (
         ("UDM", 26, 172, LABEL),
@@ -81,11 +82,11 @@ def welcome(font_path, scale):
     return img
 
 
-def header(scale):
+def header(scale, look):
     w, h = px(150, scale), px(57, scale)
     img = Image.new("RGB", (w, h), (255, 255, 255))
     size = px(40, scale)
-    mark = render(size)
+    mark = render(size, look)
     img.paste(mark, (w - size - px(10, scale), (h - size) // 2), mark)
     return img
 
@@ -95,12 +96,13 @@ def main():
     parser.add_argument("--font", default=None)
     args = parser.parse_args()
     font_path = args.font or find_font()
-    OUT.mkdir(exist_ok=True)
-    for scale in (100,) + SCALES:
-        suffix = "" if scale == 100 else f"-{scale}"
-        welcome(font_path, scale).save(OUT / f"welcome{suffix}.bmp")
-        header(scale).save(OUT / f"header{suffix}.bmp")
-    print(f"wrote {len(SCALES) + 1} welcome/header pairs to {OUT} (font: {font_path})")
+    for look, out in (("paper", OUT), ("christmas", OUT / "christmas")):
+        out.mkdir(exist_ok=True)
+        for scale in (100,) + SCALES:
+            suffix = "" if scale == 100 else f"-{scale}"
+            welcome(font_path, scale, look).save(out / f"welcome{suffix}.bmp")
+            header(scale, look).save(out / f"header{suffix}.bmp")
+    print(f"wrote {2 * (len(SCALES) + 1)} welcome/header pairs to {OUT} (font: {font_path})")
 
 
 if __name__ == "__main__":

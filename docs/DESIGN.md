@@ -81,12 +81,15 @@ from its own start.
 ### Themes made of a material
 
 Porcelain, Glass, Paper, Ink and Christmas take their ground and keys from
-the kit's `Material`; `src/land_paint.rs` draws the landscape and the progress
-bars, `src/glyphs.rs` the icons. A material shows in how it is made and how
+the kit's `Material`. Cinder is UDM's own: `src/ember.rs` draws it and
+`src/ember_kit.rs` hands it to the kit as one more kind. `src/land_paint.rs`
+draws the landscape and the progress bars, `src/glyphs.rs` the icons and
+`src/logo.rs` the rabbit. A material shows in how it is made and how
 it answers, not in its colour alone:
 
 | Theme | Landscape | Under the pointer or a press |
 |---|---|---|
+| Cinder | Charcoal that burns from the newest speed back | Glows up at once and cools slowly; a press cracks it open |
 | Porcelain | Cobalt waves under the glaze | A ring runs through the glaze |
 | Glass | Clear sheets, colour only at the cut edge | Lights up from the touch |
 | Paper | Folded facets that cast shadows | The fold lifts, then settles |
@@ -96,6 +99,18 @@ it answers, not in its colour alone:
 The picture is computed once a second, and at up to 30 frames a second only
 while something moves. Reduced motion shows the last state at once, and
 Windows contrast themes turn the materials off.
+
+Only Cinder burns in the accent the person chose; the others bring their own
+colour. Orange, the colour of a real fire, is the accent of a new install.
+
+A material also has a sound: the kit's for its five kinds, `src/ember_sound.rs`
+for charcoal. `src/sound.rs` plays them for notices and, if chosen, for presses,
+and only while a UDM window is in front. Otherwise the Windows notification
+makes its own sound, so Do not disturb keeps working.
+
+The icon on the taskbar, in the tray and in notices does not follow the theme:
+it is the paper rabbit, and the knitted one in December. See
+[assets/logo](../crates/gui/assets/logo/README.md).
 
 Header and rows read one column struct and one alignment table, so they
 cannot drift. Icon-only controls always carry a tooltip. A row has one

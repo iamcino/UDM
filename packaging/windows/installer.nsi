@@ -142,16 +142,26 @@ Var CmdLineDir
 Var CmdLineDirArg
 ; The uninstaller's own scope, resolved in un.onInit.
 Var UnScope
-!define MUI_ICON "..\..\crates\gui\assets\icon.ico"
-!define MUI_UNICON "..\..\crates\gui\assets\icon.ico"
+; Setup built in December wears the Christmas jumper, as UDM.exe does
+; (crates/gui/src/season.rs).
+!define /date UDM_MONTH "%m"
+!if "${UDM_MONTH}" == "12"
+  !define UDM_ICON "..\..\crates\gui\assets\icon-christmas.ico"
+  !define UDM_ART "art\christmas"
+!else
+  !define UDM_ICON "..\..\crates\gui\assets\icon.ico"
+  !define UDM_ART "art"
+!endif
+!define MUI_ICON "${UDM_ICON}"
+!define MUI_UNICON "${UDM_ICON}"
 !define MUI_ABORTWARNING
 ; Brand art (light theme only), rendered by make-installer-art.py from the
 ; app icon: welcome/finish side image and the logo in the page header.
-!define MUI_WELCOMEFINISHPAGE_BITMAP "art\welcome.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${UDM_ART}\welcome.bmp"
 !define MUI_HEADERIMAGE
 !define MUI_HEADERIMAGE_RIGHT
-!define MUI_HEADERIMAGE_BITMAP "art\header.bmp"
-!define MUI_HEADERIMAGE_UNBITMAP "art\header.bmp"
+!define MUI_HEADERIMAGE_BITMAP "${UDM_ART}\header.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP "${UDM_ART}\header.bmp"
 ; Swap the 100% art above for the size drawn for this display's DPI.
 !define MUI_CUSTOMFUNCTION_GUIINIT UdmArtGuiInit
 !define MUI_CUSTOMFUNCTION_UNGUIINIT un.UdmArtGuiInit
@@ -301,17 +311,17 @@ FunctionEnd
 ; and reloads the header. Pages load modern-wizard.bmp when they open.
 !macro UdmArtPick OUT BASE
     ${If} $0 > 240
-        File "/oname=$PLUGINSDIR\${OUT}" "art\${BASE}-300.bmp"
+        File "/oname=$PLUGINSDIR\${OUT}" "${UDM_ART}\${BASE}-300.bmp"
     ${ElseIf} $0 > 192
-        File "/oname=$PLUGINSDIR\${OUT}" "art\${BASE}-250.bmp"
+        File "/oname=$PLUGINSDIR\${OUT}" "${UDM_ART}\${BASE}-250.bmp"
     ${ElseIf} $0 > 168
-        File "/oname=$PLUGINSDIR\${OUT}" "art\${BASE}-200.bmp"
+        File "/oname=$PLUGINSDIR\${OUT}" "${UDM_ART}\${BASE}-200.bmp"
     ${ElseIf} $0 > 144
-        File "/oname=$PLUGINSDIR\${OUT}" "art\${BASE}-175.bmp"
+        File "/oname=$PLUGINSDIR\${OUT}" "${UDM_ART}\${BASE}-175.bmp"
     ${ElseIf} $0 > 120
-        File "/oname=$PLUGINSDIR\${OUT}" "art\${BASE}-150.bmp"
+        File "/oname=$PLUGINSDIR\${OUT}" "${UDM_ART}\${BASE}-150.bmp"
     ${ElseIf} $0 > 96
-        File "/oname=$PLUGINSDIR\${OUT}" "art\${BASE}-125.bmp"
+        File "/oname=$PLUGINSDIR\${OUT}" "${UDM_ART}\${BASE}-125.bmp"
     ${EndIf}
 !macroend
 

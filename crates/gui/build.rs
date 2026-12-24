@@ -10,6 +10,9 @@
 //! class cannot recur. Needs a machine with a couple of GB of RAM for
 //! i-slint-compiler.
 
+#[path = "src/season.rs"]
+mod season;
+
 fn main() {
     println!("cargo:rerun-if-changed=ui");
     println!("cargo:rerun-if-changed=assets");
@@ -43,12 +46,14 @@ fn main() {
             }
             _ => println!("cargo:rustc-link-arg=-Wl,--stack,8388608"),
         }
-        embed_windows_resources();
+        // Explorer and shortcuts show the icon with the lowest number.
+        let christmas = if season::christmas() { 2 } else { 4 };
+        println!("cargo:rustc-env=UDM_CHRISTMAS_ICON={christmas}");
+        embed_windows_resources(christmas);
     }
 }
 
-
-fn embed_windows_resources() {
+fn embed_windows_resources(christmas: u16) {
     if std::env::var("UDM_EMBED_RC")
         .map(|v| v == "0")
         .unwrap_or(false)
@@ -86,7 +91,7 @@ fn embed_windows_resources() {
     );
     let out_dir = std::path::PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
     let inc = format!(
-        "#define VER_FILEVERSION          {a},{b},{c},0\n#define VER_FILEVERSION_STR      \"{a}.{b}.{c}.0\"\n#define VER_PRODUCTVERSION       {a},{b},{c},0\n#define VER_PRODUCTVERSION_STR   \"{core}\"\n"
+        "#define VER_FILEVERSION          {a},{b},{c},0\n#define VER_FILEVERSION_STR      \"{a}.{b}.{c}.0\"\n#define VER_PRODUCTVERSION       {a},{b},{c},0\n#define VER_PRODUCTVERSION_STR   \"{core}\"\n#define UDM_CHRISTMAS_ICON       {christmas}\n"
     );
     std::fs::write(out_dir.join("udm-version.inc"), inc).expect("write version include");
 

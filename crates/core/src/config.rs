@@ -90,6 +90,9 @@ impl ConflictPolicy {
     }
 }
 
+/// None, when something finished or failed, or for each press as well.
+pub const SOUND_CHOICES: [&str; 3] = ["off", "notices", "all"];
+
 /// Theme families the desktop app knows, in picker order (the GUI's
 /// `ThemeTiles` lists the same themes). Saved by name so a new
 /// theme can be inserted anywhere without changing anyone's choice.
@@ -339,6 +342,8 @@ pub struct Settings {
     /// Several finishing in the same moment share one notification.
     /// Absent from 0.7.x settings JSON, which loads it on.
     pub notify_on_finish: bool,
+    /// Sounds of the theme while UDM is in front, one of [`SOUND_CHOICES`].
+    pub sounds: String,
     /// Try a download again by itself after a network failure: at most
     /// [`crate::engine::auto_retry::MAX_AUTO_RETRIES`] times, waiting
     /// [`crate::engine::auto_retry::AUTO_RETRY_DELAY`] each time. Server
@@ -390,7 +395,7 @@ impl Default for Settings {
             theme_name: THEME_NAMES[0].to_string(),
             frosted: false,
             language: "en".to_string(),
-            accent: "blue".to_string(),
+            accent: "orange".to_string(),
             log_level: "info".to_string(),
             integration_lease_secs: Some(60),
             recent_download_dirs: Vec::new(),
@@ -404,6 +409,7 @@ impl Default for Settings {
             start_with_windows: false,
             open_file_on_complete: false,
             notify_on_finish: true,
+            sounds: SOUND_CHOICES[1].to_string(),
             auto_retry: true,
             keep_awake: true,
             sidebar_library_collapsed: false,
@@ -438,7 +444,10 @@ impl Settings {
             self.accent.as_str(),
             "auto" | "blue" | "green" | "orange" | "pink" | "purple"
         ) {
-            self.accent = "blue".into();
+            self.accent = "orange".into();
+        }
+        if !SOUND_CHOICES.contains(&self.sounds.as_str()) {
+            self.sounds = SOUND_CHOICES[1].into();
         }
         self.max_concurrent_tasks = self.max_concurrent_tasks.clamp(1, 32);
         self.segments_per_task = self.segments_per_task.clamp(1, 64);
@@ -636,6 +645,7 @@ impl Settings {
             "theme_name" => self.theme_name = value.to_string(),
             "language" => self.language = value.to_string(),
             "accent" => self.accent = value.to_string(),
+            "sounds" => self.sounds = value.to_string(),
             "log_level" => self.log_level = value.to_string(),
             other => {
                 return Err(Error::Other(format!(
@@ -674,7 +684,7 @@ mod tests {
     fn appearance_defaults_match_the_extension_contract() {
         assert_eq!(
             appearance_snapshot(&Settings::default()),
-            serde_json::json!({"theme":"dark","theme_name":"cinder","frosted":false,"accent":"blue"})
+            serde_json::json!({"theme":"dark","theme_name":"cinder","frosted":false,"accent":"orange"})
         );
     }
 
@@ -801,7 +811,7 @@ mod tests {
         let settings = Settings::from_json(br#"{"theme":"light","segments_per_task":12}"#).unwrap();
         assert_eq!(settings.theme, "light");
         assert_eq!(settings.language, "en");
-        assert_eq!(settings.accent, "blue");
+        assert_eq!(settings.accent, "orange");
         assert_eq!(settings.segments_per_task, 12);
     }
 
@@ -833,7 +843,7 @@ mod tests {
         settings.sanitize();
         assert_eq!(
             (settings.language.as_str(), settings.accent.as_str()),
-            ("en", "blue")
+            ("en", "orange")
         );
     }
 
