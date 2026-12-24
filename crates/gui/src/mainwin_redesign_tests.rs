@@ -1524,6 +1524,7 @@ fn landing_pictures() {
                     })
                     .collect::<Vec<_>>(),
             )));
+            use slint::Model as _;
             crate::land::wire_pictures(&r.ui.global());
             r.ui.set_library(5);
             let running = |r: &Rig, size: (u32, u32), scale: f32| {

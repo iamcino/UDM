@@ -10,6 +10,7 @@ Cài đặt tự lưu ngay khi bạn thay đổi, không có nút Lưu. Tất c�
 
 | Cài đặt | Mặc định | Ghi chú |
 |---|---|---|
+| Chủ đề | Cinder | Sứ, Pha lê, Giấy, Mực và Len đan được vẽ bằng đúng chất liệu đó và có màu riêng. |
 | Chế độ màu, Màu nhấn, Ngôn ngữ | | Chọn **Tự động** thì theo Windows. |
 | Khởi động cùng Windows | Tắt | Không cần quyền quản trị. Nên để UDM ở thư mục cố định. |
 | Mở ẩn trong khay hệ thống | Tắt | |

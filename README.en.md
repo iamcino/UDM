@@ -34,11 +34,29 @@
 <table>
 <tr>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/queues-dark-en.png"><img src="docs/screenshots/queues-light-en.png" alt="The Queues page"></picture><br><b>Queues</b>: set the order, the start and the stop time</td>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-dark-en.png"><img src="docs/screenshots/settings-light-en.png" alt="The Settings page"></picture><br><b>Settings</b>: light, dark, accent colour, language</td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-dark-en.png"><img src="docs/screenshots/settings-light-en.png" alt="The Settings page"></picture><br><b>Settings</b>: theme, light and dark, language</td>
 </tr>
 <tr>
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dialog-dark-en.png"><img src="docs/screenshots/dialog-light-en.png" alt="The Add download window"></picture><br><b>Add download</b>: see the size before you start</td>
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/details-dark-en.png"><img src="docs/screenshots/details-light-en.png" alt="The Download details window"></picture><br><b>Details</b>: speed, time left, where it is saved</td>
+</tr>
+</table>
+
+## Themes made of a material
+
+Every running file is a band in the landscape, as thick as the file is fast. The theme decides what the band is made of, and how it answers your touch.
+
+<table>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-porcelain-dark-en.png"><img src="docs/screenshots/theme-porcelain-light-en.png" alt="Porcelain"></picture><br><b>Porcelain</b></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-crystal-dark-en.png"><img src="docs/screenshots/theme-crystal-light-en.png" alt="Crystal"></picture><br><b>Crystal</b></td>
+</tr>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-paper-dark-en.png"><img src="docs/screenshots/theme-paper-light-en.png" alt="Paper"></picture><br><b>Paper</b></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-ink-dark-en.png"><img src="docs/screenshots/theme-ink-light-en.png" alt="Ink"></picture><br><b>Ink</b></td>
+</tr>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-knitted-dark-en.png"><img src="docs/screenshots/theme-knitted-light-en.png" alt="Knitted"></picture><br><b>Knitted</b></td>
 </tr>
 </table>
 
