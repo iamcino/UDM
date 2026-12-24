@@ -14,7 +14,7 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
 - Nút trên thanh tác vụ hiện tiến độ chung, và thông báo mở được file vừa tải xong hoặc thư mục chứa nó.
 - Thêm giới hạn tốc độ thứ hai cho khung giờ bạn chọn, proxy HTTP hoặc SOCKS5 riêng, và thư mục, số kết nối, đăng nhập cho từng trang web.
 - UDM giải nén được file ZIP, 7z, RAR và TAR đã tải xong vào một thư mục bên cạnh. Tính năng này tắt sẵn, bạn bật trong Cài đặt.
-- Mục **Mức log** trong Cài đặt nay có tác dụng, và log ghi lý do mỗi lần UDM đóng.
+- Mục **Mức ghi nhật ký** trong Cài đặt nay có tác dụng, và nhật ký ghi lý do mỗi lần UDM đóng.
 - Với tiện ích trình duyệt 0.12.0, bạn chọn được nhiều liên kết trên một trang và gửi sang UDM cùng lúc.
 
 ## 0.13.0
