@@ -17,7 +17,7 @@ export global Glyphs {
     in property <[image]> set;
     // The rabbit in the material of a theme, at exactly this many physical
     // pixels (src/logo.rs). Empty for a theme without a material.
-    pure callback mark(size: int, theme: int, dark: bool, accent: color) -> image;
+    pure callback mark(size: int, theme: int, dark: bool) -> image;
     property <bool> dressed: root.set.length > 0;
     out property <IconData> all-downloads: { asset: root.dressed ? root.set[0] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/all-downloads.svg") : @image-url("../assets/glyphs/svg/all-downloads.svg"), line: @image-url("../assets/glyphs/svg/all-downloads.svg"), uses-asset: true, parts: [{ ink: IconPalette.blue-grad }] };
     out property <IconData> active: { asset: root.dressed ? root.set[1] : Theme.dark ? @image-url("../assets/glyphs/svg/dark/active.svg") : @image-url("../assets/glyphs/svg/active.svg"), line: @image-url("../assets/glyphs/svg/active.svg"), uses-asset: true, parts: [{ ink: IconPalette.blue-grad }] };

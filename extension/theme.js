@@ -3,31 +3,39 @@
 
 const KEY = "udmAppearance";
 const ACCENTS = new Set(["blue", "green", "orange", "pink", "purple"]);
-const DEFAULT = { theme: "auto", theme_name: "cinder", frosted: false, accent: "blue" };
+const MATERIALS = new Set(["porcelain", "glass", "paper", "ink", "christmas"]);
+const DEFAULT = { theme: "auto", theme_name: "cinder", frosted: false, accent: "orange" };
 
 function isPlainObject(value) {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
+/** The material of a theme. Older apps send no `material`. */
+function familyOf(raw) {
+  if (MATERIALS.has(raw.material)) return raw.material;
+  const key = typeof raw.theme_name === "string" ? raw.theme_name.toLowerCase().replace(/[^a-z0-9]/g, "") : "";
+  if (key === "liquidglass") return "glass";
+  return MATERIALS.has(key) ? key : "cinder";
+}
+
 function normalize(raw) {
   if (!isPlainObject(raw)) raw = DEFAULT;
   const theme = raw.theme === "dark" || raw.theme === "light" || raw.theme === "auto" ? raw.theme : "auto";
-  const key = typeof raw.theme_name === "string" ? raw.theme_name.toLowerCase().replace(/[^a-z0-9]/g, "") : "";
-  const family = key === "liquidglass" ? "glass" : "cinder";
   const accentKey = typeof raw.accent === "string" ? raw.accent.trim().toLowerCase() : "";
-  const accent = ACCENTS.has(accentKey) ? accentKey : "blue";
-  return { theme, family, frosted: raw.frosted === true, accent };
+  return { theme, family: familyOf(raw), accent: ACCENTS.has(accentKey) ? accentKey : DEFAULT.accent };
 }
 
 function fromHello(hello) {
   if (!hello || !isPlainObject(hello.appearance)) return null;
   const appearance = hello.appearance;
-  return {
+  const raw = {
     theme: appearance.theme,
     theme_name: appearance.theme_name,
     frosted: appearance.frosted,
     accent: typeof appearance.accent === "string" ? appearance.accent : DEFAULT.accent,
   };
+  if (typeof appearance.material === "string") raw.material = appearance.material;
+  return raw;
 }
 
 function resolveMode(theme, prefersDark) {
@@ -41,7 +49,6 @@ function attrs(raw, prefersDark) {
   return {
     family: normalized.family,
     mode: resolveMode(normalized.theme, prefersDark),
-    frosted: normalized.frosted ? "on" : "off",
     accent: normalized.accent,
   };
 }
@@ -50,9 +57,21 @@ function apply(docEl, raw, prefersDark) {
   const values = attrs(raw, prefersDark);
   docEl.setAttribute("data-family", values.family);
   docEl.setAttribute("data-mode", values.mode);
-  docEl.setAttribute("data-frosted", values.frosted);
   docEl.setAttribute("data-accent", values.accent);
   docEl.removeAttribute("data-theme-pending");
+}
+
+/** Where a key is touched, for the materials that answer from there. */
+function followTouch(doc) {
+  const note = (event) => {
+    const key = event.target && event.target.closest ? event.target.closest(".key") : null;
+    if (!key) return;
+    const box = key.getBoundingClientRect();
+    key.style.setProperty("--x", `${Math.round(event.clientX - box.left)}px`);
+    key.style.setProperty("--y", `${Math.round(event.clientY - box.top)}px`);
+  };
+  // Over, not move: the light starts where the pointer came in.
+  for (const type of ["pointerover", "pointerdown"]) doc.addEventListener(type, note, { passive: true });
 }
 
 function storageGet(local, key) {
@@ -80,6 +99,7 @@ function boot() {
   if (!api || !api.storage || !api.storage.local || !docEl) return;
 
   docEl.setAttribute("data-theme-pending", "");
+  if (typeof globalThis.document.addEventListener === "function") followTouch(globalThis.document);
   let current = DEFAULT;
   let answered = false;
   const media = typeof globalThis.matchMedia === "function" ? globalThis.matchMedia("(prefers-color-scheme: dark)") : null;

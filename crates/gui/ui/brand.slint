@@ -15,7 +15,7 @@ export component UdmMark inherits AccentLogo {
         width: 100%;
         height: 100%;
         // The handler comes with the icons; reading them draws this again.
-        source: Glyphs.set.length == 0 ? @image-url("") : Glyphs.mark(round(root.width / 1phx), UdmState.theme-family, Theme.dark, Theme.accent-text);
+        source: Glyphs.set.length == 0 ? @image-url("") : Glyphs.mark(round(root.width / 1phx), UdmState.theme-family, Theme.dark);
         image-fit: contain;
     }
 }

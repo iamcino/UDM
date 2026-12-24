@@ -6,7 +6,7 @@ its colour:
 
 | Theme | The rabbit |
 |---|---|
-| Cinder | A lump of charcoal that burns from the tail; the fire has the accent |
+| Cinder | The first, drawn rabbit in the colours of a fire: warm at the tail, red at the tips, a charcoal line. It does not follow the accent |
 | Porcelain | White clay, cobalt lines under the glaze, a window reflected in it |
 | Glass | A tinted drop, light gathered in its edge |
 | Paper | One folded sheet, straight edges only |
@@ -27,7 +27,7 @@ in December (`src/season.rs`). It stands on a tile.
 | `../icon.ico`, `../icon-christmas.ico` | Exe, title bar, taskbar and installer icon, one frame per display scale. |
 | `../icon-256.png`, `../icon-christmas-256.png` | Notifications; the first also the README. |
 | `../icons/tray.bin`, `../icons/tray-christmas.bin` | Tray art for `cino_ui::tray::TrayArt`: 16 to 64 px with rim and logo masks. |
-| `../icon-source.png`, `udm-mark.svg` | The first colour rabbit and its vector tracing; nothing is rendered from them. |
+| `../icon-source.png`, `udm-mark.svg` | The first colour rabbit and its vector tracing. `parts.tsv` holds the same paths, so nothing is rendered from these files. |
 | `legacy/*.svg` | The older brown-tile Usagi vector set, kept for reference; nothing is rendered from it. |
 
 The taskbar, tray and notices change with the date. The icon inside the exe and

@@ -104,6 +104,8 @@ async function load() {
   ul.textContent = "";
   const none = document.getElementById("none");
   none.hidden = items.length > 0;
+  // Nothing to say takes no room.
+  if (el("attention")) el("attention").hidden = items.length === 0;
   document.getElementById("clearLog").hidden = items.length === 0;
   if (items.length === 0) none.textContent = T.none;
   for (const item of items) {
@@ -166,6 +168,7 @@ function mediaRow(item, tab) {
   if (item.refusal) return li;
   const button = document.createElement("button");
   button.type = "button";
+  button.className = "key primary";
   button.textContent = T.mediaGet;
   button.setAttribute("aria-label", `${T.mediaDownload}: ${item.name}`);
   button.addEventListener("click", async () => {
@@ -201,6 +204,22 @@ async function loadMedia() {
   el("media").hidden = false;
 }
 
+/** The way to the list of this page's links; web pages only. */
+async function offerLinks() {
+  if (!el("linksRow") || !api.tabs || typeof api.tabs.query !== "function") return;
+  const [tab] = await api.tabs.query({ active: true, currentWindow: true });
+  if (!tab || !/^https?:/.test(tab.url || "")) return;
+  el("linksLabel").textContent = T.linksHere;
+  el("linksHint").textContent = T.linksHereHint;
+  el("linksRow").addEventListener("click", async (event) => {
+    event.preventDefault();
+    await api.tabs.create({ url: api.runtime.getURL(`links.html?tab=${tab.id}`), index: tab.index + 1, openerTabId: tab.id });
+    window.close();
+  });
+  el("linksRow").hidden = false;
+}
+
 load();
+offerLinks().catch(() => {});
 showConnection();
 loadMedia().catch(() => {});

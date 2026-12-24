@@ -1,5 +1,5 @@
 import { Glyphs } from "glyphs.slint";
-import { CaptionRow } from "shell.slint";
+import { CaptionParts, CaptionRow } from "shell.slint";
 export { LandPage } from "land_state.slint";
 import { I18n } from "i18n.slint";
 import { Theme, Lang, Icon, Cino, IconData, ResizeFrame, WindowFrame, AppLayout, SidebarItem, AppearanceEvents } from "@cino-ui";
@@ -106,8 +106,8 @@ export component AppWindow inherits Window {
     callback chrome-toggle-maximize();
     callback chrome-drag();
     callback chrome-resize(int);
-    // Parts of the caption strip that take clicks (src/caption.rs).
-    callback caption-placed(float, float, float, float);
+    // Read on every tick, so src/caption.rs never works with an old layout.
+    out property <CaptionParts> caption-parts: caption.parts;
     property <bool> railed: root.view == 2 || root.view == 3;
     // G3 startup option: the toggle mirrors the actual HKCU Run entry;
     // the warning flags a Temp/Downloads executable location.
@@ -803,7 +803,6 @@ export component AppWindow inherits Window {
                 if (library != 2) { root.category = ""; }
                 root.view = view;
             }
-            placed(a, b, c, d) => { root.caption-placed(a / 1px, b / 1px, c / 1px, d / 1px); }
         }
     }
     QueueNameDialog {

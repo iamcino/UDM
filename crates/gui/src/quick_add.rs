@@ -1987,7 +1987,7 @@ mod tests {
         let Some(dir) = std::env::var_os("UDM_MEDIA_RENDER_DIR") else {
             return;
         };
-        window.set_size(slint::PhysicalSize::new(560, 760));
+        window.set_size(slint::PhysicalSize::new(560, 600));
         let shot = window.take_snapshot().unwrap();
         std::fs::create_dir_all(&dir).unwrap();
         image::save_buffer(
@@ -2075,7 +2075,15 @@ mod tests {
                 .on_translate(move |key, _| tr(&key).into());
             handoff.set_language_index(index as i32);
             handoff.set_theme_index(1);
+            // Worn as a new install wears it: charcoal, burning orange.
+            handoff.set_accent_index(2);
             handoff.invoke_apply_appearance();
+            crate::glyphs::dress(
+                &handoff.global(),
+                &handoff.global(),
+                &handoff.global(),
+                &handoff.global(),
+            );
             handoff.set_filename_text("Aurora over the fjord.mp4".into());
             handoff.set_host_text("video.example".into());
             handoff.set_size_text("~512 MiB \u{b7} 12:30".into());

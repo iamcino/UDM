@@ -9,15 +9,16 @@
   <script src="theme.js"></script>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="brush" x="-4%" y="-8%" width="108%" height="116%"><feTurbulence type="fractalNoise" baseFrequency=".09 .14" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="1.8" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
   <main id="page" class="page" data-state="waiting" aria-labelledby="title">
     <span class="state-icon" aria-hidden="true">
       <span class="spinner"></span>
-      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false" class="ok"><defs><linearGradient id="g-finished-1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4ade80"/><stop offset="1" stop-color="#15803d"/></linearGradient></defs> <path d="M12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2ZM15.2197 8.96967L10.75 13.4393L8.78033 11.4697C8.48744 11.1768 8.01256 11.1768 7.71967 11.4697C7.42678 11.7626 7.42678 12.2374 7.71967 12.5303L10.2197 15.0303C10.5126 15.3232 10.9874 15.3232 11.2803 15.0303L16.2803 10.0303C16.5732 9.73744 16.5732 9.26256 16.2803 8.96967C15.9874 8.67678 15.5126 8.67678 15.2197 8.96967Z" fill="url(#g-finished-1)"/> </svg>
-      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false" class="bad"><defs><linearGradient id="g-warning-2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fbbf24"/><stop offset="1" stop-color="#a16207"/></linearGradient></defs> <path d="M9.13841 3.70704C10.3662 1.43109 13.6314 1.43093 14.8591 3.70704L21.6023 16.209C22.7698 18.3741 21.2018 21.0016 18.7419 21.002H5.25462C2.79479 21.0016 1.22676 18.3741 2.39426 16.209L9.13841 3.70704ZM12.0007 15C11.4486 15.0002 11.0008 15.4479 11.0007 16C11.0007 16.5522 11.4486 16.9998 12.0007 17C12.5528 16.9998 13.0007 16.5522 13.0007 16C13.0006 15.4479 12.5528 15.0002 12.0007 15ZM12.0007 7.50001C11.5867 7.50019 11.2508 7.83598 11.2507 8.25001V12.75C11.2507 13.1641 11.5867 13.4998 12.0007 13.5C12.4148 13.4998 12.7507 13.1641 12.7507 12.75V8.25001C12.7506 7.83599 12.4147 7.50021 12.0007 7.50001Z" fill="url(#g-warning-2)"/> </svg>
+      <svg class="g ok" width="44" height="44" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M16.6 7.4A7.25 7.25 0 1 1 13.2 3.5"/><path class="p" d="M7 9.6l2.7 2.7 6.6-7.1"/></svg>
+      <svg class="g bad" width="44" height="44" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M8.7 3.6 2.6 14.7A1.5 1.5 0 0 0 3.9 17h12.2a1.5 1.5 0 0 0 1.3-2.3L11.3 3.6"/><path class="p" d="M10 3.1v7.7"/><path class="f" d="M8.95 13.8a1.05 1.05 0 1 0 2.1 0a1.05 1.05 0 1 0 -2.1 0z"/></svg>
     </span>
     <h1 id="title" tabindex="-1">Sent to UDM</h1>
     <div class="file card">
-      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><defs><linearGradient id="g-documents-3" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#60a5fa"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs> <path d="M12 8V2H6C4.89543 2 4 2.89543 4 4V20C4 21.1046 4.89543 22 6 22H18C19.1046 22 20 21.1046 20 20V10H14C12.8954 10 12 9.10457 12 8ZM8.25 11.5H15.75C16.1642 11.5 16.5 11.8358 16.5 12.25C16.5 12.6642 16.1642 13 15.75 13H8.25C7.83579 13 7.5 12.6642 7.5 12.25C7.5 11.8358 7.83579 11.5 8.25 11.5ZM8.25 14.25H15.75C16.1642 14.25 16.5 14.5858 16.5 15C16.5 15.4142 16.1642 15.75 15.75 15.75H8.25C7.83579 15.75 7.5 15.4142 7.5 15C7.5 14.5858 7.83579 14.25 8.25 14.25ZM8.25 17H15.75C16.1642 17 16.5 17.3358 16.5 17.75C16.5 18.1642 16.1642 18.5 15.75 18.5H8.25C7.83579 18.5 7.5 18.1642 7.5 17.75C7.5 17.3358 7.83579 17 8.25 17ZM13.5 8V2.5L19.5 8.5H14C13.7239 8.5 13.5 8.27614 13.5 8Z" fill="url(#g-documents-3)"/> </svg>
+      <svg class="g" width="30" height="30" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10.6 2.75H6A1.75 1.75 0 0 0 4.25 4.5v11A1.75 1.75 0 0 0 6 17.25h8a1.75 1.75 0 0 0 1.75-1.75V7.9M7.25 10.5h5.5M7.25 13.5h3.5"/><path class="f" d="M12.4 2.6v2.9a1 1 0 0 0 1 1h2.9z"/></svg>
       <span class="text">
         <b id="filename" class="ell">Unnamed download</b>
         <span id="host" class="muted ell">—</span>
@@ -26,8 +27,8 @@
     <div id="status" class="status" role="status" aria-live="polite">Waiting for your choice in UDM</div>
     <p id="error" class="error" role="alert" hidden></p>
     <div class="actions">
-      <button id="returnBrowser" type="button">Let the browser download</button>
-      <button id="show" class="primary" type="button" hidden><img src="icons/icon32.png" width="16" height="16" alt=""><span id="showText">Open UDM</span></button>
+      <button id="returnBrowser" class="key" type="button">Let the browser download</button>
+      <button id="show" class="key primary" type="button" hidden><span id="showText">Open UDM</span></button>
     </div>
   </main>
   <script src="strings.js"></script>

@@ -532,15 +532,8 @@ const captureTransport =
 
 function sameAppearance(a, b) {
   if (!a || !b || typeof b !== "object" || Array.isArray(b)) return false;
-  const keys = Object.keys(b);
-  return (
-    keys.length === 4 &&
-    a.theme === b.theme &&
-    a.theme_name === b.theme_name &&
-    a.frosted === b.frosted &&
-    a.accent === b.accent &&
-    keys.every((key) => key === "theme" || key === "theme_name" || key === "frosted" || key === "accent")
-  );
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].every((key) => a[key] === b[key]);
 }
 
 // Cache the app's appearance snapshot for the pages. An older app carries
@@ -736,6 +729,18 @@ async function noteMediaSupport(hello) {
   if (ready === mediaReady) return;
   mediaReady = ready;
   await api.storage.local.set({ [MEDIA_READY_KEY]: ready });
+  // Pages opened before the app said so get their button now.
+  if (ready) mediaStep(refreshMediaTabs).catch(() => {});
+}
+
+/** Ask the app again what it can do; it may have been updated meanwhile. */
+async function refreshHello() {
+  if (captureTransport.mode() === "none" || typeof captureTransport.refresh !== "function") return;
+  await captureTransport.refresh();
+  const hello = captureTransport.hello();
+  if (hello && hello.rules) captureRules = hello.rules;
+  await persistAppearance(hello);
+  await noteMediaSupport(hello);
 }
 
 function noteMedia(details) {
@@ -885,13 +890,91 @@ async function setMediaSite(host, on) {
 /** Media messages from a page's button or the popup (which names its tab). */
 async function answerMedia(msg, sender) {
   const tab = typeof msg.tabId === "number" ? await invoke(api.tabs.get, api.tabs, [msg.tabId]) : sender.tab;
-  if (msg.type === "udm-media-list") return mediaStep(() => mediaList(tab));
+  if (msg.type === "udm-media-list") {
+    await mediaStep(() => {}); // what is stored is loaded
+    if (!mediaReady && captureTransport) {
+      await captureConnectWithin(800);
+      await refreshHello().catch(() => {});
+    }
+    return mediaStep(() => mediaList(tab));
+  }
   if (msg.type === "udm-media-site") {
     await setMediaSite(MEDIA.hostOf(tab.url || ""), msg.on === true);
     return { ok: true };
   }
   await mediaStep(() => {}); // the list is loaded
   return { say: await sendMedia(tab, msg.id) };
+}
+
+// ---------------------------------------------------------------------
+// All links on a page (links.html). The page is read once, when the person
+// opens the list, and only the links they choose go to the app.
+// ---------------------------------------------------------------------
+
+/** Runs in the page: every link, and every picture that is not decoration. */
+function collectLinks() {
+  const found = [];
+  const add = (url, text, file) => {
+    if (/^https?:/i.test(url)) found.push({ url: url.split("#")[0], text: (text || "").trim().slice(0, 200), file });
+  };
+  for (const a of document.querySelectorAll("a[href], area[href]")) {
+    const inner = a.querySelector && a.querySelector("img[alt]");
+    add(a.href, a.download || a.textContent.replace(/\s+/g, " ") || a.title || (inner && inner.alt), a.hasAttribute("download"));
+  }
+  for (const img of document.images) if (img.naturalWidth >= 200 && img.naturalHeight >= 200) add(img.currentSrc || img.src, img.alt, true);
+  for (const media of document.querySelectorAll("video[src], audio[src], source[src]")) {
+    if (media.closest("video, audio")) add(media.src, "", true);
+  }
+  return found.slice(0, 5000);
+}
+
+async function pageLinks(tabId) {
+  const tab = await invoke(api.tabs.get, api.tabs, [tabId]);
+  const frames = await api.scripting.executeScript({ target: { tabId, allFrames: true }, func: collectLinks });
+  return {
+    title: tab.title || "",
+    page: tab.url || "",
+    links: frames.flatMap((frame) => (Array.isArray(frame.result) ? frame.result : [])),
+  };
+}
+
+/** What a browser names as the referrer of `url` by default. */
+function referrerFor(page, url) {
+  try {
+    const from = new URL(page);
+    const to = new URL(url);
+    if (from.protocol === "https:" && to.protocol === "http:") return null;
+    from.hash = from.username = from.password = "";
+    return from.origin === to.origin ? from.href : `${from.origin}/`;
+  } catch {
+    return null;
+  }
+}
+
+/** Hand the chosen links to the app; answers the text to show. */
+async function sendLinks(page, urls) {
+  if (!captureTransport) return "linksFailed";
+  await captureConnectWithin(CAP.CONNECT_WAIT_MS);
+  await refreshHello().catch(() => {});
+  const cold = captureTransport.mode() === "none";
+  const hello = captureTransport.hello();
+  if (!cold && !(hello && Array.isArray(hello.caps) && hello.caps.includes("links"))) return "linksOld";
+  const links = urls.map((url) => ({ url, referrer: referrerFor(page, url) }));
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(null), cold ? CAP.COLD_VERDICT_BUDGET_MS : CAP.VERDICT_BUDGET_MS);
+  });
+  const reply = await Promise.race([captureTransport.request({ v: 2, op: "links", links }), late]);
+  clearTimeout(timer);
+  return reply && reply.status === "ok" ? "linksSent" : "linksFailed";
+}
+
+/** Only the extension's own list may ask. */
+async function answerLinks(msg, sender) {
+  const own = api.runtime.getURL("links.html");
+  if (!sender || String(sender.url || "").split(/[?#]/)[0] !== own) return null;
+  if (msg.type === "udm-links-read") return pageLinks(msg.tabId);
+  return { say: await sendLinks(String(msg.page || ""), msg.urls) };
 }
 
 if (MEDIA && api.tabs && api.tabs.onRemoved) {
@@ -1063,20 +1146,17 @@ if (api.runtime && api.runtime.onMessage && api.runtime.onMessage.addListener) {
       answerMedia(msg, sender).then(sendResponse, () => sendResponse(null));
       return true;
     }
+    if (msg && ["udm-links-read", "udm-links-send"].includes(msg.type)) {
+      answerLinks(msg, sender).then(sendResponse, () => sendResponse(null));
+      return true;
+    }
     if (msg && msg.type === "udm-appearance-refresh" && typeof msg.tx === "undefined") {
       if (!captureTransport) {
         sendResponse({});
         return undefined;
       }
       captureConnectWithin(800)
-        .then(async () => {
-          if (captureTransport.mode() !== "none" && typeof captureTransport.refresh === "function") {
-            await captureTransport.refresh();
-            const hello = captureTransport.hello();
-            if (hello && hello.rules) captureRules = hello.rules;
-            await persistAppearance(hello);
-          }
-        })
+        .then(refreshHello)
         .then(
           () => sendResponse({ ok: true }),
           () => sendResponse({ ok: true }),

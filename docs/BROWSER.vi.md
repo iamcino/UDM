@@ -38,6 +38,14 @@ Bạn cũng có thể dán thẳng liên kết `.m3u8` hoặc `.mpd` vào UDM. V
 
 Không muốn thấy nút thì bấm dấu × trên nút để tắt cho trang đó, hoặc tắt hẳn **Hiện nút tải trên video** trong Tùy chọn. Danh sách trong cửa sổ tiện ích vẫn dùng được.
 
+## Tải nhiều liên kết cùng lúc
+
+1. Mở cửa sổ tiện ích và chọn **Liên kết trên trang này**, hoặc bấm chuột phải vào trang rồi chọn **Chọn liên kết trên trang này**.
+2. Lọc theo loại tệp hoặc theo tên, chọn các dòng cần tải. Giữ Shift để chọn cả đoạn.
+3. Bấm **Tải bằng UDM**. Các liên kết hiện ở trang Thêm của UDM để bạn chọn thư mục rồi bắt đầu.
+
+Cách này không gửi cookie. Với tệp cần đăng nhập, hãy bấm tải ngay trên trang.
+
 ## Dữ liệu được gửi
 
 Tiện ích chỉ gửi cho UDM trên chính máy bạn: liên kết, trang giới thiệu, tên trình duyệt, tên và dung lượng tệp. Khi **Gửi cookie đăng nhập cho UDM** đang bật (mặc định bật), tiện ích gửi thêm cookie và thông tin đăng nhập của yêu cầu đó, để tải được tệp cần đăng nhập. UDM lưu chúng dưới dạng mã hoá. Tắt đi thì các tệp đó có thể không tải được.

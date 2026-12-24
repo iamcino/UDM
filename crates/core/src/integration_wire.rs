@@ -30,7 +30,7 @@ use serde_json::{json, Value};
 
 use crate::capture_rules::{decide, OfferView, Verdict};
 use crate::integration::{
-    Coordinator, IntegrationIntent, IntegrationReply, IntegrationStatus, UserDecision,
+    Coordinator, IntegrationIntent, IntegrationReply, IntegrationStatus, PageLink, UserDecision,
 };
 
 /// Wire v1 (0.2.0 .. 0.6.x).
@@ -40,7 +40,7 @@ pub const WIRE_V2: u64 = 2;
 
 /// Capabilities a v2 `hello` advertises. The extension uses `offer` only
 /// when the server lists it; otherwise it runs the v1 flow (A2).
-pub const V2_CAPS: &[&str] = &["offer", "release", "return", "show", "media"];
+pub const V2_CAPS: &[&str] = &["offer", "release", "return", "show", "media", "links"];
 
 /// Turn one wire request into one wire reply against the coordinator.
 /// `caller` is the identity the transport established at pairing; a
@@ -242,6 +242,7 @@ fn dispatch_v2(coordinator: &Coordinator, caller: &str, req: &Value) -> Value {
             out
         }
         "offer" => dispatch_offer(coordinator, caller, req),
+        "links" => dispatch_links(coordinator, caller, req),
         // D2 limits: the extension's 20 s keepalive (MV3 worker lifetime
         // is extended by WS traffic it sends, not by protocol pings).
         "ping" => json!({"v": WIRE_V2, "op": "ping", "status": "ok"}),
@@ -499,6 +500,22 @@ fn verdict_reply(tx: &str, verdict: &Verdict, expires_at: Option<i64>) -> Value 
         out["expires_at"] = json!(expires_at);
     }
     out
+}
+
+/// Links chosen on a page: `{"links":[{"url","referrer"}]}`. The answer says
+/// they are on their way to the Add page, not that anything downloads.
+fn dispatch_links(coordinator: &Coordinator, caller: &str, req: &Value) -> Value {
+    if !coordinator.caller_allowed(caller) {
+        return conflict_reply(req, WIRE_V2, "request rejected");
+    }
+    let links = req
+        .get("links")
+        .and_then(|links| Vec::<PageLink>::deserialize(links).ok())
+        .and_then(|links| coordinator.offer_page_links(links));
+    match links {
+        Some(count) => json!({"v": WIRE_V2, "op": "links", "status": "ok", "count": count}),
+        None => conflict_reply(req, WIRE_V2, "invalid links"),
+    }
 }
 
 fn dispatch_offer(coordinator: &Coordinator, caller: &str, req: &Value) -> Value {

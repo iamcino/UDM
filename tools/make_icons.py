@@ -16,8 +16,9 @@ Writes, under crates/gui/assets:
 and the same three for December: icon-christmas-256.png, icon-christmas.ico
 and icons/tray-christmas.bin (crates/gui/src/season.rs).
 
-With --extension it also writes extension/icons. That changes the extension
-package, so use it only when a new package goes to the stores.
+With --extension it also writes extension/icons, with the rabbit of each theme.
+That changes the extension package, so use it only when a new package goes to
+the stores.
 
 Run packaging/windows/make-installer-art.py afterwards. Needs Pillow, numpy,
 rsvg-convert (librsvg2-bin) and what building UDM needs. The outputs are committed; CI does not run
@@ -41,6 +42,9 @@ TRAY_SIZES = [16, 20, 24, 32, 40, 48, 64]
 # 30, 36 and 60 are the taskbar button (24 px) at 125, 150 and 250%.
 ICO_SIZES = [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 128, 256]
 EXTENSION_SIZES = [16, 32, 48, 64, 128]
+# The rabbit in the extension's own pages: 48 px at 200%.
+THEME_SIZE = 96
+THEMES = ["cinder", "porcelain", "glass", "paper", "ink", "christmas"]
 
 # The tile of each rabbit: top, bottom, border.
 TILES = {
@@ -86,16 +90,20 @@ def tile(size, look):
     return big.resize((size, size), Image.BOX).convert("RGBA")
 
 
+def rabbit(size, look, ground="dark"):
+    """The rabbit alone, in the colours for a light or a dark ground."""
+    with tempfile.TemporaryDirectory() as folder:
+        file = Path(folder) / "mark.png"
+        subprocess.run([painter(), look, ground, str(size), str(file)], check=True)
+        return Image.open(file).convert("RGBA")
+
+
 def render(size, look="paper", with_tile=True):
     """The icon (or the rabbit alone) at `size` px, straight alpha."""
     # An even rest puts the rabbit in the middle.
     own = size - 2 * round(size * (1 - SHARE) / 2)
-    with tempfile.TemporaryDirectory() as folder:
-        file = Path(folder) / "mark.png"
-        subprocess.run([painter(), look, str(own), str(file)], check=True)
-        rabbit = Image.open(file).convert("RGBA")
     out = tile(size, look) if with_tile else Image.new("RGBA", (size, size))
-    out.alpha_composite(rabbit, ((size - own) // 2,) * 2)
+    out.alpha_composite(rabbit(own, look), ((size - own) // 2,) * 2)
     return out
 
 
@@ -150,6 +158,11 @@ def main():
     if args.extension:
         for n in EXTENSION_SIZES:
             render(n).save(ROOT / f"extension/icons/icon{n}.png", optimize=True)
+        folder = ROOT / "extension/icons/theme"
+        folder.mkdir(exist_ok=True)
+        for look in THEMES:
+            for ground in ("light", "dark"):
+                rabbit(THEME_SIZE, look, ground).save(folder / f"{look}-{ground}.webp", quality=88, method=6)
 
 
 if __name__ == "__main__":

@@ -30,8 +30,24 @@ supported. The button can be switched off per site or in Options. This needs
 a UDM version whose `hello` lists the `media` capability; without it nothing
 is shown.
 
+**All links on a page.** The popup and the page's context menu open
+`links.html` beside the tab. The worker reads the tab's links once
+(`scripting.executeScript`), the person filters and chooses, and one `links`
+request (wire v2, up to 1,000 addresses with the referrer a browser would
+send) puts them on the app's Add page. Nothing downloads before the person
+adds them there. Cookies are not part of it, so a file that needs a sign-in is
+better clicked on the page. Needs an app whose `hello` lists `links`; an older
+one gets nothing and the page says to update.
+
+**Themes.** `theme.css` holds the app's six materials; `theme.js` picks one
+from the `material` key of the app's appearance and tells a pressed key where
+it was touched. An app without that key gets charcoal or glass.
+
 | File | Role |
 |---|---|
+| `links.html`, `links.js`, `links.css` | The list of a page's links |
+| `page_links.js` | Its rows, groups and filter, without any browser API |
+| `theme.js`, `theme.css` | The app's theme on every page of the extension |
 | `media.js` | Which responses are media, one entry per stream |
 | `media_button.js` | The button, added to a page only after media was seen on it |
 

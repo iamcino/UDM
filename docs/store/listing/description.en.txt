@@ -11,6 +11,9 @@ MEDIA ON A PAGE
 • Choose the quality, audio only or subtitles in UDM. The page keeps playing.
 • For media the website lets you download. Live streams and copy-protected (DRM) media are not downloaded, and YouTube is not supported.
 
+MANY FILES AT ONCE
+• Open the list of a page's links, filter it by type or name, choose, and send them to UDM together.
+
 YOU STAY IN CONTROL
 • Turn sending on or off from the toolbar button.
 • Switch the button on videos off for one site or everywhere.

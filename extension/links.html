@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Links on this page</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="popup.css">
+<link rel="stylesheet" href="links.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="brush" x="-4%" y="-8%" width="108%" height="116%"><feTurbulence type="fractalNoise" baseFrequency=".09 .14" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="1.8" xChannelSelector="R" yChannelSelector="G"/></filter><symbol id="k-link" viewBox="0 0 20 20"><path d="M8.8 6.2l2-2a3.5 3.5 0 0 1 5 5l-2 2M7.9 12.1l1-1"/><path class="p" d="M11.2 13.8l-2 2a3.5 3.5 0 0 1-5-5l2-2M11.1 8.9l1-1"/></symbol><symbol id="k-archives" viewBox="0 0 20 20"><path d="M7.6 3.25H5A1.75 1.75 0 0 0 3.25 5v10A1.75 1.75 0 0 0 5 16.75h10A1.75 1.75 0 0 0 16.75 15V5A1.75 1.75 0 0 0 15 3.25h-2.6"/><path class="p" d="M10 2.9v1.2M10 6.3v1.2"/><path class="f" d="M9.5 9.4h1a1.1 1.1 0 0 1 1.1 1.1v2a1.1 1.1 0 0 1 -1.1 1.1h-1a1.1 1.1 0 0 1 -1.1 -1.1v-2a1.1 1.1 0 0 1 1.1 -1.1z"/></symbol><symbol id="k-documents" viewBox="0 0 20 20"><path d="M10.6 2.75H6A1.75 1.75 0 0 0 4.25 4.5v11A1.75 1.75 0 0 0 6 17.25h8a1.75 1.75 0 0 0 1.75-1.75V7.9M7.25 10.5h5.5M7.25 13.5h3.5"/><path class="f" d="M12.4 2.6v2.9a1 1 0 0 0 1 1h2.9z"/></symbol><symbol id="k-images" viewBox="0 0 20 20"><path d="M4.75 3.75h10.5a2 2 0 0 1 2 2v8.5a2 2 0 0 1 -2 2h-10.5a2 2 0 0 1 -2 -2v-8.5a2 2 0 0 1 2 -2zM3.2 14.2l3.9-3.9a1.2 1.2 0 0 1 1.7 0l5.6 5.6"/><path class="f" d="M11.15 8a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0z"/></symbol><symbol id="k-videos" viewBox="0 0 20 20"><path d="M5.15 3.75h9.7a2.4 2.4 0 0 1 2.4 2.4v7.7a2.4 2.4 0 0 1 -2.4 2.4h-9.7a2.4 2.4 0 0 1 -2.4 -2.4v-7.7a2.4 2.4 0 0 1 2.4 -2.4z"/><path class="f" d="M8.3 7.5v5a.6.6 0 0 0 .92.5l3.9-2.5a.6.6 0 0 0 0-1l-3.9-2.5a.6.6 0 0 0-.92.5z"/></symbol><symbol id="k-music" viewBox="0 0 20 20"><path d="M7.6 14V5.6a1 1 0 0 1 .8-1l6.4-1.3a1 1 0 0 1 1.2 1v7.9"/><path class="f" d="M3.1 14.4a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0zM11.5 12.6a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0z"/></symbol><symbol id="k-programs" viewBox="0 0 20 20"><path d="M4.95 3.25h10.1a2.2 2.2 0 0 1 2.2 2.2v9.1a2.2 2.2 0 0 1 -2.2 2.2h-10.1a2.2 2.2 0 0 1 -2.2 -2.2v-9.1a2.2 2.2 0 0 1 2.2 -2.2zM2.9 7.2h14.2"/><path class="f" d="M6.6 9.8h2.2a1 1 0 0 1 1 1v2.2a1 1 0 0 1 -1 1h-2.2a1 1 0 0 1 -1 -1v-2.2a1 1 0 0 1 1 -1z"/></symbol></svg>
+<main class="page">
+  <header class="page-head">
+    <span class="logo" aria-hidden="true"></span>
+    <div class="text">
+      <h1 id="title">Links on this page</h1>
+      <p id="from" class="secondary-text ell"></p>
+    </div>
+  </header>
+
+  <div id="tools" class="tools" hidden>
+    <input type="text" id="filter" spellcheck="false" autocomplete="off">
+    <div id="kinds" class="kinds" role="group"></div>
+  </div>
+
+  <div id="listCard" class="card list" hidden>
+    <label class="row pick-all" for="all">
+      <input type="checkbox" id="all" class="check">
+      <span id="allLabel"></span>
+    </label>
+    <ul id="links"></ul>
+  </div>
+  <p id="note" class="secondary-text" role="status"></p>
+</main>
+
+<footer id="bar" class="bar" hidden>
+  <div class="bar-in">
+    <span class="text">
+      <span id="chosen" class="primary-text"></span>
+      <span id="said" class="secondary-text" role="status" aria-live="polite"></span>
+    </span>
+    <button id="send" class="key primary" type="button"></button>
+  </div>
+</footer>
+  <script src="strings.js"></script>
+  <script src="page_links.js"></script>
+  <script src="links.js"></script>
+</body>
+</html>

@@ -332,24 +332,22 @@ fn images(key: Key) -> ModelRc<Image> {
     })
 }
 
-type MarkKey = (Look, bool, Rgb, u32);
+type MarkKey = (Look, bool, u32);
 
 /// The pictures drawn so far. A window asks for a handful of sizes and the
 /// themes are few, so nothing is ever thrown away.
 static DRAWN: std::sync::Mutex<Vec<(MarkKey, Vec<u8>)>> = std::sync::Mutex::new(Vec::new());
 
 /// The rabbit for a window, drawn once for each size and theme.
-fn mark(look: Look, dark: bool, accent: Rgb, size: i32) -> Image {
+fn mark(look: Look, dark: bool, size: i32) -> Image {
     let size = size.clamp(0, 512) as u32;
     if size == 0 || look == Look::Plain {
         return Image::default();
     }
-    // Only the coal takes the accent.
-    let accent = if look == Look::Ember { accent } else { [0; 3] };
-    let key = (look, dark, accent, size);
+    let key = (look, dark, size);
     let mut drawn = DRAWN.lock().unwrap_or_else(|e| e.into_inner());
     if !drawn.iter().any(|(own, _)| *own == key) {
-        let Some(picture) = crate::logo::draw(look, dark, accent, size) else {
+        let Some(picture) = crate::logo::draw(look, dark, size) else {
             return Image::default();
         };
         drawn.push((key, picture.take()));
@@ -397,14 +395,7 @@ pub fn dress(
     if state.get_material() && !material.get_bound() {
         crate::ember_kit::bind(material);
     }
-    glyphs.on_mark(|size, theme, dark, accent| {
-        mark(
-            Look::of_theme(theme),
-            dark,
-            [accent.red(), accent.green(), accent.blue()],
-            size,
-        )
-    });
+    glyphs.on_mark(|size, theme, dark| mark(Look::of_theme(theme), dark, size));
     material.set_touch_sounds(crate::sound::touches());
     let look = Look::of(state);
     state.set_see_through(look == Look::Glass && crate::kit_frame::backdrop_is_active_glass());

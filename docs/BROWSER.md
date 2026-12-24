@@ -38,6 +38,14 @@ You can also paste a `.m3u8` or `.mpd` link into UDM. Video is saved as MP4 (a W
 
 To hide the button, press its × to turn it off for that site, or turn off **Show a download button on videos** in Options. The list in the popup still works.
 
+## Download many links at once
+
+1. Open the extension's popup and choose **Links on this page**, or right-click the page and choose **Choose links on this page**.
+2. Filter by type or name and pick the rows you want. Hold Shift to pick a range.
+3. Press **Download with UDM**. The links appear on UDM's Add page, where you choose the folder and start.
+
+This sends no cookies. For a file that needs you signed in, click it on the page.
+
 ## What is sent
 
 The extension sends only to UDM on your own computer: the link, the referring page, the browser's name, and the file's name and size. While **Send sign-in cookies to UDM** is on (the default), it also sends the cookies and sign-in headers of that request, so files that need you signed in can download. UDM stores them encrypted. With it off, those downloads can fail.

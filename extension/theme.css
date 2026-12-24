@@ -1,208 +1,437 @@
-/* Shared appearance tokens for popup, options and sent.html.
- * Cinder stays solid in a browser page: the kit only makes Cinder translucent
- * over Windows Mica (`mica-active`), which a browser page never has. */
+/* The app's six themes for popup, options, links and sent.html.
+ *
+ * Each theme is a material: the colours are the app's own, and .key (buttons,
+ * switches) answers a touch the way that material does. theme.js sets
+ * data-family, data-mode and data-accent, and --x/--y where a key is touched.
+ * One light for everything: from the upper left. */
+@property --reach { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
 :root {
   color-scheme: light;
-  --bg: #f3f3f3;
-  --window: transparent;
-  --card: #ffffff;
-  --card-hover: #f5f5f5;
-  --text: #1b1b1b;
-  --muted: #0000009e;
-  --hair: #00000017;
-  --edge: #0000000d;
-  /* Accent tokens follow Cino-UI 0.11 (Theme.accent-fill / accent-text / on-accent):
-   * UdmState.accents with the Oklch lightness moved into the WCAG AA band,
-   * computed exactly as the kit does. --accent is the fill (buttons, on switch,
-   * focus outline), --accent-text the accent as text (links, text buttons). */
-  --accent: #0053c2;
-  --accent-text: #004cbb;
+  --bg: #f5f2ed;
+  --ground: linear-gradient(160deg, #f8f5f1, #f0ece6);
+  --card: #fffdfa;
+  --card-hover: #faf5ef;
+  --text: #1f1a17;
+  --muted: #5f5751;
+  --hair: #3b2a1c1c;
+  --edge: #3b2a1c12;
+  --accent: #983800;
+  --accent-text: #923200;
   --on-accent: #ffffff;
-  --track: #00000038;
-  --warn: #8d5000;
-  --warn-soft: #ff9f0a1f;
-  --ok: #15803d;
-  --ok-soft: #34c75924;
-  --idle-soft: #0000000f;
-  --button: var(--idle-soft);
+  --track: #3b2a1c4a;
+  --thumb: #ffffff;
+  --warn: #8a4b00;
+  --ok: #166534;
+  --ok-soft: #16a34a1f;
+  --idle-soft: #3b2a1c12;
   --danger: #b42318;
-  --card-blur: none;
-  --card-shadow: 0 0 #0000;
+  --radius: 12px;
+  --key-radius: 8px;
+  /* A plain key, and the one that matters. */
+  --key: linear-gradient(#fbf8f4, #efeae3);
+  --key-shadow: 0 1px 2px #3b2a1c33, 0 0 0 1px #3b2a1c1f;
+  --main: linear-gradient(color-mix(in srgb, var(--accent) 88%, #ffb27a), var(--accent) 60%);
+  --main-shadow: 0 1px 2px #3b2a1c55;
+  --line: var(--text);
+  --mark: var(--accent);
+  --line-width: 1.6;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-mode]) {
-    color-scheme: dark;
-    --bg: #202020;
-    --window: transparent;
-    --card: #2b2b2b;
-    --card-hover: #323232;
-    --text: #ffffff;
-    --muted: #ffffffc5;
-    --hair: #ffffff17;
-    --edge: #ffffff0f;
-    --accent: #5cb0ff;
-    --accent-text: #72c7ff;
-    --on-accent: #000000;
-    --track: #ffffff40;
-    --warn: #ffcc66;
-    --warn-soft: #ffb3401f;
-    --ok: #6ee7a0;
-    --ok-soft: #34c75929;
-    --idle-soft: #ffffff14;
-    --button: var(--idle-soft);
-    --danger: #ff9b93;
-    --card-blur: none;
-    --card-shadow: 0 0 #0000;
-  }
-}
-
-:root[data-mode="light"] { color-scheme: light; }
-:root[data-mode="dark"] { color-scheme: dark; }
-
+/* Charcoal in the dark. */
 :root[data-mode="dark"] {
-  --bg: #202020;
-  --window: transparent;
-  --card: #2b2b2b;
-  --card-hover: #323232;
-  --text: #ffffff;
-  --muted: #ffffffc5;
+  color-scheme: dark;
+  --bg: #191614;
+  --ground: linear-gradient(160deg, #1c1917, #151210);
+  --card: #25201d;
+  --card-hover: #2e2824;
+  --text: #f7f3ef;
+  --muted: #b9aea6;
   --hair: #ffffff17;
   --edge: #ffffff0f;
-  --accent: #5cb0ff;
-  --accent-text: #72c7ff;
-  --on-accent: #000000;
-  --track: #ffffff40;
+  --accent: #fb9259;
+  --accent-text: #ffa86f;
+  --on-accent: #1d0d04;
+  --track: #ffffff4d;
+  --thumb: #ffffff;
   --warn: #ffcc66;
-  --warn-soft: #ffb3401f;
   --ok: #6ee7a0;
   --ok-soft: #34c75929;
   --idle-soft: #ffffff14;
-  --button: var(--idle-soft);
   --danger: #ff9b93;
-  --card-blur: none;
-  --card-shadow: 0 0 #0000;
+  --key: linear-gradient(#36302b, #28231f);
+  --key-shadow: 0 1px 3px #00000080, 0 0 0 1px #ffffff14;
+  --main: linear-gradient(color-mix(in srgb, var(--accent) 86%, #ffffff), var(--accent) 55%);
+  --main-shadow: 0 0 10px color-mix(in srgb, var(--accent) 32%, transparent);
 }
 
-/* Curated UDM accents, derived as in Cino-UI 0.11 from UdmState.accents
- * (light: Oklch lightness <= 0.47 fill / 0.45 text under white; dark: >= 0.76
- * fill / 0.83 text under black). The same values hold in Liquid Glass. */
-:root[data-accent="green"]  { --accent: #086d38; --accent-text: #006732; --on-accent: #ffffff; }
-:root[data-accent="orange"] { --accent: #983800; --accent-text: #923200; --on-accent: #ffffff; }
-:root[data-accent="pink"]   { --accent: #a11856; --accent-text: #9b0d50; --on-accent: #ffffff; }
-:root[data-accent="purple"] { --accent: #6938b2; --accent-text: #6431ab; --on-accent: #ffffff; }
+/* Only charcoal burns in the accent chosen in the app; the lightness is moved
+ * into the WCAG AA band as Cino-UI does. */
+:root[data-accent="blue"]   { --accent: #0053c2; --accent-text: #004cbb; }
+:root[data-accent="green"]  { --accent: #086d38; --accent-text: #006732; }
+:root[data-accent="pink"]   { --accent: #a11856; --accent-text: #9b0d50; }
+:root[data-accent="purple"] { --accent: #6938b2; --accent-text: #6431ab; }
+:root[data-mode="dark"][data-accent="blue"]   { --accent: #5cb0ff; --accent-text: #72c7ff; }
+:root[data-mode="dark"][data-accent="green"]  { --accent: #72c78c; --accent-text: #88dea1; }
+:root[data-mode="dark"][data-accent="pink"]   { --accent: #ff7bab; --accent-text: #ff92c1; }
+:root[data-mode="dark"][data-accent="purple"] { --accent: #bf94ff; --accent-text: #d6aaff; }
 
-:root[data-mode="dark"][data-accent="green"]  { --accent: #72c78c; --accent-text: #88dea1; --on-accent: #000000; }
-:root[data-mode="dark"][data-accent="orange"] { --accent: #fb9259; --accent-text: #ffa86f; --on-accent: #000000; }
-:root[data-mode="dark"][data-accent="pink"]   { --accent: #ff7bab; --accent-text: #ff92c1; --on-accent: #000000; }
-:root[data-mode="dark"][data-accent="purple"] { --accent: #bf94ff; --accent-text: #d6aaff; --on-accent: #000000; }
-
-:root[data-family="glass"][data-mode="light"] {
-  --bg: radial-gradient(120% 90% at 0% 0%, #c9dcff 0%, transparent 60%), radial-gradient(110% 90% at 100% 100%, #f6d3e8 0%, transparent 55%), #eef2f8;
-  --window: rgba(244, 246, 250, .54);
-  --card: rgba(255, 255, 255, .57);
-  --card-hover: rgba(255, 255, 255, .72);
-  --hair: #00000017;
-  --edge: #ffffff99;
-  --card-shadow: 0 1px 0 #ffffffcc inset, 0 0 0 1px #0000001a, 0 4px 16px #00000022;
-  --card-blur: blur(8px) saturate(160%);
-  --track: #00000038;
+/* Porcelain: white body, cobalt under the glaze, a small sharp window of light. */
+:root[data-family="porcelain"][data-mode] {
+  --bg: #ebf1fa;
+  --ground: linear-gradient(175deg, #f7faff 20%, #dfe9f7);
+  --card: #fdfeff;
+  --card-hover: #f1f6fd;
+  --text: #101a2b;
+  --muted: #4c5a70;
+  --hair: #1650b81f;
+  --edge: #1650b817;
+  --accent: #1650b8;
+  --accent-text: #1650b8;
+  --on-accent: #ffffff;
+  --track: #2b4a7a59;
+  --idle-soft: #1650b814;
+  --radius: 14px;
+  --key-radius: 9px;
+  --key: linear-gradient(#ffffff 55%, #dbe6f6);
+  --key-shadow: inset 0 1px 0 #ffffff, inset 0 -2px 3px #7f9ed033, 0 1px 3px #1d3a6e4d, 0 0 0 1px #1d3a6e1f;
+  --main: linear-gradient(#2f6ad6, #1650b8 45%, #0f3f98);
+  --main-shadow: inset 0 1px 0 #ffffff80, inset 0 -2px 3px #0a2a6b99, 0 2px 4px #1d3a6e59;
+}
+:root[data-family="porcelain"][data-mode="dark"] {
+  --bg: #080d1d;
+  --ground: linear-gradient(175deg, #0f162c, #060915);
+  --card: #1b2230;
+  --card-hover: #232c3d;
+  --text: #eff3fa;
+  --muted: #a9b4c6;
+  --hair: #9dbcff21;
+  --edge: #9dbcff17;
+  --accent: #2f62c4;
+  --accent-text: #86b2ff;
+  --track: #9dbcff59;
+  --idle-soft: #9dbcff1a;
+  --key: linear-gradient(#3a4c78, #263456);
+  --key-shadow: inset 0 1px 0 #b9ccff66, inset 0 -2px 3px #0a122a99, 0 1px 3px #000000a6;
+  --main: linear-gradient(#4a7ddd, #2f62c4 50%, #234c9e);
+  --main-shadow: inset 0 1px 0 #cfdfff80, inset 0 -2px 3px #0a1f5299, 0 2px 5px #000000a6;
+  --mark: #86b2ff;
 }
 
-:root[data-family="glass"][data-mode="light"][data-frosted="on"] {
-  --window: rgba(244, 246, 250, .60);
-  --card: rgba(255, 255, 255, .62);
-  --card-hover: rgba(255, 255, 255, .76);
+/* Glass: no colour on the face, the light sits in the cut edge. */
+:root[data-family="glass"][data-mode] {
+  --bg: #f4f4fd;
+  --ground: radial-gradient(120% 90% at 0 0, #e6f1ff, transparent 60%), radial-gradient(110% 90% at 100% 100%, #eedffb, transparent 60%);
+  --card: #ffffffa8;
+  --card-hover: #ffffffd9;
+  --text: #0e1626;
+  --muted: #38435a;
+  --hair: #2a3a6b1f;
+  --edge: #ffffffcc;
+  --accent: #0a58d8;
+  --accent-text: #0a50c4;
+  --on-accent: #ffffff;
+  --track: #2a3a6b59;
+  --idle-soft: #2a3a6b14;
+  --radius: 14px;
+  --key-radius: 10px;
+  --key: linear-gradient(135deg, #ffffffcc, #ffffff66);
+  --key-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #ffffff99, 0 2px 6px #4a4f9a38, 0 0 0 1px #4a4f9a24;
+  --main: linear-gradient(135deg, #2b73ea, #0a58d8 60%);
+  --main-shadow: inset 1px 1px 0 #ffffff99, inset -1px -1px 0 #b7d3ff80, 0 3px 9px #0a58d84d;
 }
-
 :root[data-family="glass"][data-mode="dark"] {
-  --bg: radial-gradient(120% 90% at 0% 0%, #1d3b7a 0%, transparent 60%), radial-gradient(110% 90% at 100% 100%, #4a1d5e 0%, transparent 55%), #0b0f1a;
-  --window: rgba(8, 10, 16, .48);
-  --card: rgba(18, 23, 34, .66);
-  --card-hover: rgba(18, 23, 34, .80);
-  --hair: #ffffff24;
-  --edge: #ffffff2e;
-  --card-shadow: 0 1px 0 #ffffff36 inset, 0 0 0 1px #00000038, 0 4px 16px #00000066;
-  --card-blur: blur(8px) saturate(160%);
-  --track: #ffffff40;
+  --bg: #0a0f30;
+  --ground: radial-gradient(120% 90% at 0 0, #0f1c4a, transparent 60%), radial-gradient(110% 90% at 100% 100%, #1d0f45, transparent 60%);
+  --card: #ffffff17;
+  --card-hover: #ffffff24;
+  --text: #f4f7fd;
+  --muted: #c3cde2;
+  --hair: #ffffff1f;
+  --edge: #ffffff26;
+  --accent: #55adff;
+  --accent-text: #9fd0ff;
+  --on-accent: #04101f;
+  --track: #ffffff59;
+  --idle-soft: #ffffff1a;
+  --key: linear-gradient(135deg, #ffffff2e, #ffffff0d);
+  --key-shadow: inset 1px 1px 0 #ffffff8c, inset -1px -1px 0 #ffffff40, 0 2px 6px #00000073;
+  --main: linear-gradient(135deg, #82c4ff, #55adff 60%);
+  --main-shadow: inset 1px 1px 0 #ffffffcc, inset -1px -1px 0 #d8ecff80, 0 3px 10px #55adff4d;
 }
 
-:root[data-family="glass"][data-mode="dark"][data-frosted="on"] {
-  --window: rgba(8, 10, 16, .58);
-  --card: rgba(18, 23, 34, .70);
-  --card-hover: rgba(18, 23, 34, .82);
+/* Paper: no gloss at all, seen by its shadow and its cut edge. */
+:root[data-family="paper"][data-mode] {
+  --bg: #f6e1c6;
+  --ground: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='220' fill='none' stroke='%238a5a2c' stroke-opacity='.16' stroke-width='.7'%3E%3Cpath d='M14 40q34-22 71 4M152 18q28 26 62 12M40 128q18 30 60 26M180 96q-22 30 8 58M96 200q40-18 74 2M226 176q-10 18-30 22'/%3E%3C/svg%3E"), linear-gradient(170deg, #fbead2, #f1d5b5);
+  --card: #fffaf0;
+  --card-hover: #fff4e2;
+  --text: #2a1c10;
+  --muted: #665039;
+  --hair: #7a4a1f26;
+  --edge: #7a4a1f14;
+  --accent: #b23a22;
+  --accent-text: #a5341d;
+  --on-accent: #fffaf0;
+  --track: #7a4a1f59;
+  --idle-soft: #7a4a1f17;
+  --radius: 5px;
+  --key-radius: 2px;
+  --key: #fffaf0;
+  --key-shadow: 1px 2px 3px #7a4a1f59;
+  --main: #b23a22;
+  --main-shadow: 1px 2px 3px #7a4a1f73;
+}
+:root[data-family="paper"][data-mode="dark"] {
+  --bg: #210f08;
+  --ground: radial-gradient(90% 70% at 50% 100%, #46200f, transparent 75%), linear-gradient(#1b0e09, #29130a);
+  --card: #37291b;
+  --card-hover: #423220;
+  --text: #f6ead6;
+  --muted: #c4b097;
+  --hair: #ffd9a81f;
+  --edge: #ffd9a812;
+  --accent: #f09a55;
+  --accent-text: #ffb878;
+  --on-accent: #2a1003;
+  --track: #ffd9a859;
+  --idle-soft: #ffd9a81a;
+  --key: linear-gradient(#6b3a20, #57301b);
+  --key-shadow: 1px 2px 4px #0000008c;
+  --main: linear-gradient(#f5ac6c, #ea8f49);
+  --main-shadow: 0 0 14px #f09a5573;
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  :root[data-family="glass"][data-mode="light"] {
-    --window: #eef1f6;
-    --card: #ffffff;
-    --card-blur: none;
-  }
-  :root[data-family="glass"][data-mode="dark"] {
-    --window: #181b22;
-    --card: #242a36;
-    --card-blur: none;
-  }
+/* Ink: no cards, only strokes on the sheet. */
+:root[data-family="ink"][data-mode] {
+  --bg: #f7f6f4;
+  --ground: radial-gradient(70% 50% at 80% 0, #e9e8e4, transparent 70%);
+  --card: transparent;
+  --card-hover: #1213170d;
+  --text: #121317;
+  --muted: #53545a;
+  --hair: #1213172e;
+  --edge: transparent;
+  --accent: #15161a;
+  --accent-text: #121317;
+  --on-accent: #ffffff;
+  --track: #12131766;
+  --idle-soft: #12131714;
+  --radius: 4px;
+  --key-radius: 6px;
+  --key: transparent;
+  --key-shadow: inset 0 0 0 1.4px var(--text);
+  --main: #15161a;
+  --main-shadow: none;
+  --line-width: 1.9;
+}
+:root[data-family="ink"][data-mode="dark"] {
+  --bg: #0e0e10;
+  --ground: radial-gradient(90% 60% at 0 0, #22222c, transparent 70%);
+  --card-hover: #ffffff12;
+  --text: #f0f0f2;
+  --muted: #a9a9b0;
+  --hair: #ffffff2e;
+  --accent: #eeeff2;
+  --accent-text: #f0f0f2;
+  --on-accent: #0c0d10;
+  --track: #ffffff66;
+  --thumb: #ffffff;
+  --idle-soft: #ffffff1a;
+  --main: #eeeff2;
 }
 
-body {
-  background: linear-gradient(var(--window), var(--window)), var(--bg);
+/* Christmas: knitted wool. */
+:root[data-family="christmas"][data-mode] {
+  --stitch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='7' fill='none' stroke='%2314302a' stroke-opacity='.10' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M1 1l3 4 3-4'/%3E%3C/svg%3E");
+  --bg: #dfe7e3;
+  --ground: var(--stitch), linear-gradient(#e6eeea, #d5dfda);
+  --card: #fffdf8;
+  --card-hover: #fbf5ea;
+  --text: #14302a;
+  --muted: #45605a;
+  --hair: #14302a1f;
+  --edge: #14302a14;
+  --accent: #b3221a;
+  --accent-text: #a3201a;
+  --on-accent: #ffffff;
+  --track: #14302a59;
+  --idle-soft: #14302a14;
+  --radius: 14px;
+  --key-radius: 11px;
+  --key: var(--stitch), linear-gradient(#ffffff, #f1ebdf);
+  --key-shadow: inset 0 -2px 2px #14302a17, 0 1px 3px #14302a40;
+  --main: var(--stitch), linear-gradient(#c52c22, #a81e17);
+  --main-shadow: inset 0 -2px 2px #4a0a0640, 0 1px 3px #14302a59;
+  --line: #1b6b4a;
+}
+:root[data-family="christmas"][data-mode="dark"] {
+  --stitch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='7' fill='none' stroke='%23ffffff' stroke-opacity='.055' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M1 1l3 4 3-4'/%3E%3C/svg%3E");
+  --bg: #0b1714;
+  --ground: var(--stitch), linear-gradient(#12201c, #0a1512);
+  --card: #17332c;
+  --card-hover: #1e4037;
+  --text: #f6f3ea;
+  --muted: #b7ccc3;
+  --hair: #ffffff1c;
+  --edge: #ffffff12;
+  --accent: #b8281f;
+  --accent-text: #ffa294;
+  --on-accent: #ffffff;
+  --track: #ffffff4d;
+  --idle-soft: #ffffff17;
+  --key: var(--stitch), linear-gradient(#2b5146, #21423a);
+  --key-shadow: inset 0 -2px 2px #0000002e, 0 1px 3px #00000080;
+  --main: var(--stitch), linear-gradient(#c9332a, #ab231b);
+  --main-shadow: inset 0 -2px 2px #0000003d, 0 1px 3px #00000080;
+  --line: #a5e3c5;
+  --mark: #ffa294;
 }
 
-.card {
-  background: var(--card);
-  box-shadow: 0 0 0 1px var(--edge), var(--card-shadow);
-  backdrop-filter: var(--card-blur);
-}
-
+body { background: var(--ground), var(--bg); background-attachment: fixed; color: var(--text); }
 :root[data-theme-pending] body { visibility: hidden; }
+.card { background: var(--card); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--edge); }
+:root[data-family="paper"] .card { box-shadow: 0 1px 3px #7a4a1f33; }
+:root[data-family="glass"] .card { box-shadow: inset 1px 1px 0 var(--edge), 0 2px 10px #4a4f9a1f; }
+:root[data-family="ink"] .card { border-radius: 0; border-block: 1.4px solid var(--hair); box-shadow: none; }
+
+/* Icons: the app's drawings, a line and the piece that completes it. */
+.g { flex: none; fill: none; stroke: var(--line); stroke-width: var(--line-width); stroke-linecap: round; stroke-linejoin: round; }
+.g .p { stroke: var(--mark); }
+.g .f { fill: var(--mark); stroke: none; }
+.key .g, .key .g .p { stroke: currentColor; }
+.key .g .f { fill: currentColor; }
+:root[data-family="paper"] .g { stroke-linecap: butt; stroke-linejoin: miter; }
+:root[data-family="ink"] .g { filter: url(#brush); }
+:root[data-family="christmas"] .g { stroke-dasharray: 2.6 1.5; stroke-width: 2; }
+
+/* Keys. A touch is answered at once and settles in the material's own time. */
+.key {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 32px; padding: 0 14px; border: 0; flex: none; cursor: pointer;
+  font: inherit; font-weight: 600; white-space: nowrap; color: var(--text);
+  background: var(--key); border-radius: var(--key-radius); box-shadow: var(--key-shadow);
+  transition: transform .16s, box-shadow .2s, filter .2s;
+}
+.key.primary { color: var(--on-accent); background: var(--main); box-shadow: var(--main-shadow); }
+.key:disabled { opacity: .5; cursor: default; }
+.key::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+
+/* Charcoal glows up under the pointer and cools slowly. */
+:root[data-family="cinder"] .key::before {
+  background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), color-mix(in srgb, var(--accent) 45%, #ffd9a0), transparent 75%);
+  opacity: 0; transition: opacity 1.1s ease-out;
+}
+:root[data-family="cinder"] .key:not(:disabled):hover::before { opacity: .5; transition-duration: .06s; }
+:root[data-family="cinder"] .key:not(:disabled):active::before { opacity: .85; }
+/* Porcelain is hard: it sinks a little, at once, and rings. */
+:root[data-family="porcelain"] .key { transition: transform .06s; }
+:root[data-family="porcelain"] .key:not(:disabled):active { transform: translateY(1.5px); }
+:root[data-family="porcelain"] .key::before {
+  background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), transparent calc(var(--reach) - 9px), #ffffffb3 calc(var(--reach) - 3px), transparent var(--reach));
+  opacity: 0; transition: --reach .55s ease-out, opacity .55s;
+}
+:root[data-family="porcelain"] .key:not(:disabled):active::before { --reach: 0px; opacity: 1; transition-duration: 0s; }
+:root[data-family="porcelain"] .key:not(:disabled):hover:not(:active)::before { --reach: 240px; }
+/* Glass lights up from the touch. */
+:root[data-family="glass"] .key::before {
+  background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), #ffffff, transparent var(--reach));
+  opacity: 0; transition: --reach .3s ease-out, opacity .3s;
+}
+:root[data-family="glass"] .key:not(:disabled):hover::before { --reach: 70px; opacity: .3; }
+:root[data-family="glass"] .key:not(:disabled):active::before { --reach: 200px; opacity: .45; }
+/* Paper lifts, and lies flat when pressed. */
+:root[data-family="paper"] .key:not(:disabled):hover { transform: translate(-.5px, -1px); box-shadow: 2px 4px 7px #7a4a1f66; }
+:root[data-family="paper"] .key:not(:disabled):active { transform: none; box-shadow: 0 0 1px #7a4a1f80; transition-duration: .05s; }
+/* Ink runs from the touch, fast and then ever slower. Only the stroke is
+ * brushed, never the words on it. */
+:root[data-family="ink"] .key { background: none; box-shadow: none; }
+:root[data-family="ink"] .key::after {
+  content: ""; position: absolute; inset: 0; z-index: -2; border-radius: inherit; pointer-events: none;
+  background: var(--key); box-shadow: var(--key-shadow); filter: url(#brush);
+}
+:root[data-family="ink"] .key.primary::after { background: var(--main); box-shadow: none; }
+:root[data-family="ink"] .key::before {
+  background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), currentColor calc(var(--reach) * .6), transparent var(--reach));
+  opacity: .14; transition: --reach .45s cubic-bezier(.1, .8, .3, 1);
+}
+:root[data-family="ink"] .key:not(:disabled):hover::before { --reach: 260px; }
+:root[data-family="ink"] .key:not(:disabled):active::before { opacity: .3; }
+/* Wool gives and springs back. */
+:root[data-family="christmas"] .key { transition: transform .38s cubic-bezier(.3, 2.2, .5, 1); }
+:root[data-family="christmas"] .key:not(:disabled):active { transform: scale(1.03, .92); transition-duration: .08s; }
+
+/* Switches and check boxes are made of the same. */
+.switch {
+  appearance: none; -webkit-appearance: none; position: relative; margin: 0; flex: none; cursor: pointer;
+  width: 40px; height: 22px; border-radius: 11px; background: var(--track); transition: background .16s, box-shadow .3s;
+}
+.switch::after {
+  content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 8px;
+  background: var(--thumb); box-shadow: 0 1px 2px #00000040; transition: left .16s;
+}
+.switch:checked { background: var(--main); }
+.switch:checked::after { left: 21px; background: var(--on-accent); }
+:root[data-family="cinder"] .switch:checked { box-shadow: 0 0 9px color-mix(in srgb, var(--accent) 45%, transparent); }
+:root[data-family="porcelain"] .switch { box-shadow: inset 0 1px 3px #0a2a6b59; }
+:root[data-family="glass"] .switch { box-shadow: inset 1px 1px 0 #ffffff99; }
+:root[data-family="paper"] .switch, :root[data-family="paper"] .switch::after { border-radius: 3px; }
+:root[data-family="ink"] .switch { filter: url(#brush); }
+:root[data-family="christmas"] .switch::after { transition: left .38s cubic-bezier(.3, 1.8, .5, 1); }
+.check {
+  appearance: none; -webkit-appearance: none; margin: 0; flex: none; cursor: pointer; display: grid; place-items: center;
+  width: 18px; height: 18px; border-radius: min(5px, var(--key-radius)); box-shadow: inset 0 0 0 1.5px var(--track);
+}
+.check::after { content: ""; width: 9px; height: 5px; margin-top: -3px; border: solid var(--on-accent); border-width: 0 0 2px 2px; rotate: -45deg; opacity: 0; }
+.check:checked, .check:indeterminate { background: var(--main); box-shadow: none; }
+.check:checked::after { opacity: 1; }
+.check:indeterminate::after { opacity: 1; height: 0; margin: 0; border-width: 0 0 2px; rotate: 0deg; }
+
+/* The rabbit of the theme. */
+.logo { flex: none; background: center / contain no-repeat url("icons/theme/cinder-light.webp"); }
+:root[data-mode="dark"] .logo { background-image: url("icons/theme/cinder-dark.webp"); }
+:root[data-family="porcelain"][data-mode="light"] .logo { background-image: url("icons/theme/porcelain-light.webp"); }
+:root[data-family="porcelain"][data-mode="dark"] .logo { background-image: url("icons/theme/porcelain-dark.webp"); }
+:root[data-family="glass"][data-mode="light"] .logo { background-image: url("icons/theme/glass-light.webp"); }
+:root[data-family="glass"][data-mode="dark"] .logo { background-image: url("icons/theme/glass-dark.webp"); }
+:root[data-family="paper"][data-mode="light"] .logo { background-image: url("icons/theme/paper-light.webp"); }
+:root[data-family="paper"][data-mode="dark"] .logo { background-image: url("icons/theme/paper-dark.webp"); }
+:root[data-family="ink"][data-mode="light"] .logo { background-image: url("icons/theme/ink-light.webp"); }
+:root[data-family="ink"][data-mode="dark"] .logo { background-image: url("icons/theme/ink-dark.webp"); }
+:root[data-family="christmas"][data-mode="light"] .logo { background-image: url("icons/theme/christmas-light.webp"); }
+:root[data-family="christmas"][data-mode="dark"] .logo { background-image: url("icons/theme/christmas-dark.webp"); }
+
+@media (prefers-reduced-motion: reduce) {
+  .key, .key::before, .switch, .switch::after { transition: none !important; }
+  .key { transform: none !important; }
+}
 
 /* Windows contrast themes (forced-colors): the browser already paints text,
  * backgrounds and borders in the user's palette. Map the tokens to system
- * colours too, so surfaces the tokens draw (switch track, accent fill, badges)
- * follow it, and drop blur, shadows and tints that would hide edges. */
+ * colours too, so what the tokens draw follows it, and drop every material. */
 @media (forced-colors: active) {
-  /* Five :root beat the most specific theme rule above (four parts). */
-  :root:root:root:root:root {
-    --bg: Canvas;
-    --window: Canvas;
-    --card: Canvas;
-    --card-hover: Canvas;
-    --text: CanvasText;
-    --muted: CanvasText;
-    --hair: CanvasText;
-    --edge: CanvasText;
-    --accent: Highlight;
-    --accent-text: LinkText;
-    --on-accent: HighlightText;
-    --track: GrayText;
-    --warn: CanvasText;
-    --warn-soft: Canvas;
-    --ok: CanvasText;
-    --ok-soft: Canvas;
-    --idle-soft: ButtonFace;
-    --button: ButtonFace;
-    --danger: CanvasText;
-    --card-blur: none;
-    --card-shadow: 0 0 #0000;
+  /* Four parts beat the most specific theme rule above. */
+  :root:root:root:root {
+    --bg: Canvas; --ground: none; --card: Canvas; --card-hover: Canvas; --text: CanvasText; --muted: CanvasText;
+    --hair: CanvasText; --edge: CanvasText; --accent: Highlight; --accent-text: LinkText; --on-accent: HighlightText;
+    --track: GrayText; --warn: CanvasText; --ok: CanvasText; --ok-soft: Canvas; --idle-soft: ButtonFace;
+    --danger: CanvasText; --key: ButtonFace; --main: Highlight; --line: CanvasText; --mark: CanvasText;
   }
-  body { background: Canvas; }
-  .card { box-shadow: none; border: 1px solid CanvasText; backdrop-filter: none; }
-  /* Page styles load later and reset button borders, including .btn and Clear. */
-  button, .icon-btn, .badge { border: 1px solid ButtonText !important; }
-  :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+  .card { box-shadow: none !important; border: 1px solid CanvasText !important; }
+  .key, .badge, .chip, .quiet, .icon-btn { border: 1px solid ButtonText !important; }
+  .key, .switch, .check { forced-color-adjust: none; box-shadow: none !important; filter: none !important; }
+  .check { border: 1px solid CanvasText; }
+  .key::before, .key::after { display: none !important; }
+  :root .key { background: var(--key) !important; }
+  :root .key.primary { background: var(--main) !important; }
+  .g { filter: none !important; stroke-dasharray: none !important; }
+  :focus-visible { outline-color: Highlight; }
 }
 
-/* "More contrast" without a forced palette: solid surfaces, full-strength
- * secondary text and visible hairlines. */
+/* "More contrast" without a forced palette: full-strength secondary text and
+ * visible hairlines. */
 @media (prefers-contrast: more) and (not (forced-colors: active)) {
-  :root { --muted: #1b1b1b; --hair: #00000066; --edge: #00000059; --track: #00000080; }
-  :root[data-mode="dark"] { --muted: #ffffff; --hair: #ffffff80; --edge: #ffffff66; --track: #ffffff99; }
-  :root:root:root[data-family="glass"] { --card-blur: none; }
-  :root:root[data-family="glass"][data-mode="light"] { --window: #eef1f6; --card: #ffffff; }
-  :root:root[data-family="glass"][data-mode="dark"] { --window: #181b22; --card: #242a36; }
-}
-@media (prefers-contrast: more) and (not (forced-colors: active)) and (prefers-color-scheme: dark) {
-  :root:not([data-mode]) { --muted: #ffffff; --hair: #ffffff80; --edge: #ffffff66; --track: #ffffff99; }
+  :root:root:root:root { --muted: var(--text); --hair: #00000066; --edge: #00000059; --track: #00000080; }
+  :root:root:root[data-mode="dark"] { --hair: #ffffff80; --edge: #ffffff66; --track: #ffffff99; }
 }
