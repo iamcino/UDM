@@ -1,17 +1,17 @@
 "use strict";
 /* What is new in this version. Written by tools/store_listing.py --write. */
 globalThis.UdmNews = {
-  "version": "0.11.0",
+  "version": "0.12.0",
   "en": [
-    "Download the video you are watching: a button shows in its corner when you point at it.",
-    "The toolbar popup lists the video, audio and streams the page plays.",
-    "Live and copy-protected media say why they can't be downloaded.",
-    "Turn the button off for one site or everywhere."
+    "Download many files at once: open the list of a page's links, choose, send them to UDM together.",
+    "The extension wears the theme you chose in the app, down to how a button feels.",
+    "New icons to match.",
+    "Fixed: the button on videos could stay missing in Firefox and Zen after UDM was updated."
   ],
   "vi": [
-    "Tải video đang xem: nút tải hiện ở góc khi bạn đưa chuột lên video.",
-    "Cửa sổ tiện ích liệt kê video, âm thanh và luồng media mà trang đang phát.",
-    "Media phát trực tiếp hoặc được bảo vệ bản quyền sẽ nói rõ vì sao chưa tải được.",
-    "Tắt nút cho một trang web hoặc cho tất cả."
+    "Tải nhiều tệp cùng lúc: mở danh sách liên kết của trang, chọn rồi gửi hết sang UDM.",
+    "Tiện ích mang đúng theme bạn chọn trong ứng dụng, kể cả cách nút phản hồi khi bấm.",
+    "Bộ icon mới đồng bộ.",
+    "Sửa lỗi nút trên video có thể không hiện trong Firefox và Zen sau khi cập nhật UDM."
   ]
 };

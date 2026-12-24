@@ -33,7 +33,7 @@ while True:
         break
     ask = json.loads(sys.stdin.buffer.read(struct.unpack("<I", head)[0]))
     reply = {"v": ask.get("v"), "op": ask.get("op"), "tx": ask.get("tx"), "status": "ok",
-             "caps": ["offer", "release", "return", "show", "media"]}
+             "caps": ["offer", "release", "return", "show", "media", "links"]}
     body = json.dumps(reply).encode()
     sys.stdout.buffer.write(struct.pack("<I", len(body)) + body)
     sys.stdout.buffer.flush()
@@ -61,8 +61,17 @@ const samplePage = (lang) => `<!doctype html><html lang="${lang}"><meta charset=
 video{display:block;width:880px;height:495px;border-radius:12px;object-fit:cover;background:#071226}h1{margin:16px 0 2px;font-size:24px}p{margin:0;color:#5b5f68}</style>
 <main><video src="/aurora.mp4" poster="/aurora.svg" preload="auto"></video><h1>${PAGE[lang].title}</h1><p>${PAGE[lang].by}</p><p>${PAGE[lang].note}</p></main></html>`;
 
+/** A page of files, for the list of links. */
+const FILES = {
+  en: ["Annual-report-2026.pdf", "Photos-from-the-fjord.zip", "Aurora-timelapse.mp4", "Field-recording.flac", "Map-of-the-north.png", "Travel-notes.docx", "Star-chart.pdf"],
+  vi: ["Bao-cao-nam-2026.pdf", "Anh-vinh-cuc-bac.zip", "Cuc-quang-tua-nhanh.mp4", "Thu-am-ngoai-troi.flac", "Ban-do-phuong-bac.png", "Ghi-chep-chuyen-di.docx", "Ban-do-sao.pdf"],
+};
+
+const filesPage = (lang) => `<!doctype html><html lang="${lang}"><meta charset="utf-8"><title>${lang === "vi" ? "Thư viện chuyến đi" : "Travel library"}</title>
+${FILES[lang].map((file) => `<p><a href="/files/${file}">${file}</a></p>`).join("")}<a href="/about">About</a>`;
+
 const FRAME = `*{box-sizing:border-box}html{background:#15171c}body{margin:0;min-height:100vh;overflow:hidden;color:#fff;font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
-background:radial-gradient(900px 600px at 82% 8%,#1d4f9c 0,transparent 70%),radial-gradient(800px 600px at 8% 100%,#143a56 0,transparent 70%),#15171c}
+background:radial-gradient(900px 600px at 82% 8%,#7a3410 0,transparent 70%),radial-gradient(800px 600px at 8% 100%,#3d2013 0,transparent 70%),#15171c}
 img{display:block}.shot{border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.12)}`;
 
 /** One 1280x800 picture: the caption on top or beside, the shot below. */
@@ -138,6 +147,17 @@ async function capture(lang, port, temp) {
     shots[name] = await screen.screenshot({ fullPage: name === "3-popup" });
     await screen.close();
   }
+  const library = await context.newPage();
+  await library.goto(`http://video.example/files-${lang}`);
+  const from = await worker.evaluate(async () => (await chrome.tabs.query({ url: "http://video.example/files-*" }))[0].id);
+  const list = await context.newPage();
+  await list.setViewportSize({ width: 760, height: 640 });
+  await list.goto(`chrome-extension://${id}/links.html?tab=${from}`);
+  await list.addStyleTag({ content: "::-webkit-scrollbar{display:none}" });
+  for (const row of [0, 1, 2]) await list.locator("#links .check").nth(row).click();
+  await list.mouse.move(2, 2);
+  await list.waitForTimeout(600);
+  shots["5-links"] = await list.screenshot();
   await context.close();
   return shots;
 }
@@ -149,6 +169,7 @@ async function main() {
   const server = http.createServer((request, response) => {
     if (request.url === "/aurora.svg") return response.writeHead(200, { "content-type": "image/svg+xml" }).end(AURORA);
     if (request.url === "/aurora.mp4") return response.writeHead(200, { "content-type": "video/mp4", "content-length": 536870912 }).write(Buffer.alloc(1024));
+    if (request.url.startsWith("/files-")) return response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(filesPage(request.url.slice(7)));
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(samplePage(request.url === "/vi" ? "vi" : "en"));
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -163,6 +184,7 @@ async function main() {
         "2-quality": { width: 500, beside: true },
         "3-popup": { width: 460, beside: true },
         "4-options": { width: 660, beside: true },
+        "5-links": { width: 700, beside: true },
       };
       for (const item of listing.pictures) {
         const html = scene(item[lang], shots[item.name], layout[item.name]);

@@ -1,6 +1,6 @@
-# Chính sách quyền riêng tư của tiện ích UDM - 0.11.0
+# Chính sách quyền riêng tư của tiện ích UDM - 0.12.0
 
-Ngày 22 tháng 12 năm 2026 | [English](PRIVACY.en.md)
+Ngày 24 tháng 12 năm 2026 | [English](PRIVACY.en.md)
 
 ## Khi nào tiện ích theo dõi yêu cầu
 
@@ -11,6 +11,10 @@ Tính năng bắt lượt tải được bật mặc định. Với lượt tả
 ## Media trên trang
 
 Khi trang phát video hoặc âm thanh, tiện ích ghi nhớ địa chỉ của tệp hoặc danh sách phát, địa chỉ trang và các tiêu đề mà trình duyệt đã gửi cho yêu cầu đó, kể cả cookie. Tiện ích liệt kê chúng trong bảng tiện ích và có thể hiện nút tải trên video. Các thông tin này nằm trong vùng lưu trữ theo phiên, chỉ trong bộ nhớ của trình duyệt, cho đến khi thẻ mở trang khác hoặc đóng lại. Chúng chỉ được gửi đến UDM khi bạn bấm nút. Tiện ích không tự gửi yêu cầu nào để lấy chúng và không làm gì trên YouTube.
+
+## Liên kết trên trang
+
+Khi bạn mở danh sách liên kết của một trang, tiện ích đọc một lần địa chỉ và chữ của các liên kết, ảnh và media trên thẻ đó. Danh sách chỉ nằm trong trang danh sách và mất khi bạn đóng trang này. Chỉ những địa chỉ bạn chọn, kèm địa chỉ trang giới thiệu, được gửi đến UDM khi bạn bấm nút. Cookie không được gửi theo cách này.
 
 ## Dữ liệu có thể có trong đề nghị chuyển giao
 

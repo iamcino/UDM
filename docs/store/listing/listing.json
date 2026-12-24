@@ -1,5 +1,5 @@
 {
-  "reviewed_for": "0.11.0",
+  "reviewed_for": "0.12.0",
   "summary": {
     "en": "Send browser downloads, and the media you watch, to the UDM app on your computer.",
     "vi": "Chuyển lượt tải và media bạn đang xem sang ứng dụng UDM trên máy."
@@ -24,6 +24,11 @@
       "name": "4-options",
       "en": "Decide which sites and files stay in the browser",
       "vi": "Tự chọn trang và loại tệp để trình duyệt tải"
+    },
+    {
+      "name": "5-links",
+      "en": "Pick the links of a page and download them together",
+      "vi": "Chọn các liên kết trên trang và tải cùng lúc"
     }
   ]
 }

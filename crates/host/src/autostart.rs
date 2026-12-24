@@ -2,7 +2,7 @@
 //! design D2.2, owner decision Q4).
 //!
 //! When the bridge cannot reach the coordinator for a request that stands
-//! for a real browser download (`offer`, `prepare`), and the user has not
+//! for a real browser download (`offer`, `prepare`, `links`), and the user has not
 //! switched it off, the host starts `UDM.exe --minimized` beside itself,
 //! detached and with no inherited stdio (stdout belongs to the browser's
 //! framing), then waits for the pipe with backoff 100 -> 500 ms, at most
@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// Ops that may start the app: a browser download is in flight.
-pub const STARTING_OPS: &[&str] = &["offer", "prepare"];
+pub const STARTING_OPS: &[&str] = &["offer", "prepare", "links"];
 /// One start attempt per this long per host process.
 pub const START_INTERVAL: Duration = Duration::from_secs(30);
 /// Default wait for the pipe after a start.
@@ -100,6 +100,7 @@ mod tests {
         let now = Instant::now();
         assert!(should_start("offer", true, None, now));
         assert!(should_start("prepare", true, None, now));
+        assert!(should_start("links", true, None, now));
         for op in ["hello", "query", "discovery", "release", "commit", ""] {
             assert!(!should_start(op, true, None, now), "{op}");
         }

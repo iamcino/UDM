@@ -1000,6 +1000,10 @@ pub fn tick(g: &Rc<Gui>) {
         if !coordinator.take_show_requests().is_empty() {
             crate::state::show_main_window(g);
         }
+        let links = coordinator.take_page_links();
+        if !links.is_empty() {
+            crate::state::list_page_links(g, links);
+        }
     }
     if g.integration_ui.borrow().close_quietly {
         g.integration_ui.borrow_mut().close_quietly = false;

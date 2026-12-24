@@ -1,6 +1,7 @@
 "use strict";
 /*
- * Universal Download Manager - context menus (U1): link / page / image.
+ * Universal Download Manager - context menus (U1): link / page / image,
+ * and the list of a page's links.
  * IIFE exposing only globalThis.UdmMenus: Firefox loads all background
  * scripts in one shared lexical scope, so no top-level names here.
  * A click resolves linkUrl || srcUrl || pageUrl and re-issues through
@@ -23,6 +24,7 @@
     menuLink: "Download with UDM",
     menuPage: "Download page with UDM",
     menuImage: "Download image with UDM",
+    menuLinks: "Choose links on this page",
   };
 
   function titles() {
@@ -34,6 +36,7 @@
           menuLink: t.menuLink || FALLBACK_TITLES.menuLink,
           menuPage: t.menuPage || FALLBACK_TITLES.menuPage,
           menuImage: t.menuImage || FALLBACK_TITLES.menuImage,
+          menuLinks: t.menuLinks || FALLBACK_TITLES.menuLinks,
         };
       }
     } catch {
@@ -47,6 +50,13 @@
   }
 
   const MENU_IDS = new Set(["udm-download-link", "udm-download-page", "udm-download-image"]);
+  const LINKS_ID = "udm-links";
+
+  /** The list of a tab's links, beside that tab. */
+  function openLinks(api, tab) {
+    const r = api.tabs.create({ url: api.runtime.getURL(`links.html?tab=${tab.id}`), index: tab.index + 1, openerTabId: tab.id });
+    if (r && typeof r.catch === "function") r.catch(() => {});
+  }
 
   function createMenu(api, item) {
     // Callback style first (consumes runtime.lastError, so a duplicate
@@ -75,12 +85,16 @@
     createMenu(api, { id: "udm-download-link", title: t.menuLink, contexts: ["link"] });
     createMenu(api, { id: "udm-download-page", title: t.menuPage, contexts: ["page", "frame"] });
     createMenu(api, { id: "udm-download-image", title: t.menuImage, contexts: ["image"] });
+    if (api.tabs && typeof api.tabs.create === "function") {
+      createMenu(api, { id: LINKS_ID, title: t.menuLinks, contexts: ["page"], documentUrlPatterns: ["http://*/*", "https://*/*"] });
+    }
     if (
       typeof api.contextMenus.onClicked === "object" &&
       api.contextMenus.onClicked &&
       typeof api.contextMenus.onClicked.addListener === "function"
     ) {
       api.contextMenus.onClicked.addListener((info, tab) => {
+        if (info && info.menuItemId === LINKS_ID && tab && tab.incognito !== true) openLinks(api, tab);
         if (!info || !MENU_IDS.has(info.menuItemId)) return;
         // A click from a private (incognito) tab is never sent to UDM.
         if (tab && tab.incognito === true) return;

@@ -180,7 +180,7 @@ def main(argv=None):
             shutil.copyfile(src, dst)
 
         ext_src = root / "extension"
-        ext_files = ["background.js", "integration.js", "menus.js", "news.js", "capture_rules.js", "capture.js", "media.js", "media_button.js", "options.html", "options.js", "popup.css", "popup.html", "popup.js", "sent.css", "sent.html", "sent.js", "strings.js", "theme.css", "theme.js", "README.md"]
+        ext_files = ["background.js", "integration.js", "links.css", "links.html", "links.js", "menus.js", "news.js", "capture_rules.js", "capture.js", "media.js", "media_button.js", "options.html", "options.js", "page_links.js", "popup.css", "popup.html", "popup.js", "sent.css", "sent.html", "sent.js", "strings.js", "theme.css", "theme.js", "README.md"]
         for browser in ("chrome", "firefox"):
             dest = dist / "extension" / browser
             (dest / "icons").mkdir(parents=True, exist_ok=True)
@@ -188,6 +188,7 @@ def main(argv=None):
                 shutil.copyfile(ext_src / filename, dest / filename)
             for icon in (ext_src / "icons").glob("*.png"):
                 shutil.copyfile(icon, dest / "icons" / icon.name)
+            shutil.copytree(ext_src / "icons" / "theme", dest / "icons" / "theme", dirs_exist_ok=True)
             for locale_dir in (ext_src / "_locales").glob("*"):
                 if (locale_dir / "messages.json").is_file():
                     (dest / "_locales" / locale_dir.name).mkdir(parents=True, exist_ok=True)

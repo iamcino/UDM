@@ -223,7 +223,8 @@ fn v2_hello_includes_appearance_only_when_a_source_is_set() {
     let without = dispatch(&r.coordinator, ALICE, &hello);
     assert!(without.get("appearance").is_none());
 
-    let appearance = json!({"theme":"light","theme_name":"liquid glass","frosted":true,"accent":"purple"});
+    let appearance =
+        json!({"theme":"light","theme_name":"liquid glass","frosted":true,"accent":"purple"});
     r.coordinator
         .set_appearance_source(Box::new(move || appearance.clone()));
     let with = dispatch(&r.coordinator, ALICE, &hello);
@@ -500,4 +501,43 @@ fn v2_unapproved_caller_rejected() {
         &json!({"v":2,"op":"release","tx":"t-x","browser_cancelled":true}),
     );
     assert_eq!(reply["status"], "conflict");
+}
+
+/// The extension's list of a page's links: kept for the GUI, never a task.
+#[test]
+fn v2_links_wait_for_the_gui() {
+    let r = rig();
+    let c = &r.coordinator;
+    let send = |caller: &str, links: serde_json::Value| {
+        dispatch(c, caller, &json!({"v":2,"op":"links","id":7,"links":links}))
+    };
+    let ok = send(
+        ALICE,
+        json!([{"url":"https://a.test/1.zip","referrer":"https://a.test/"}, {"url":"http://b.test/2.zip"}]),
+    );
+    assert_eq!(
+        (&ok["status"], &ok["count"], &ok["id"]),
+        (&json!("ok"), &json!(2), &json!(7))
+    );
+    let kept = c.take_page_links();
+    assert_eq!(kept[0].referrer.as_deref(), Some("https://a.test/"));
+    assert_eq!(kept[1].url, "http://b.test/2.zip");
+    assert!(c.take_page_links().is_empty());
+
+    let many = vec![json!({"url":"https://a.test/"}); 1001];
+    for bad in [
+        json!([]),
+        json!(null),
+        json!(many),
+        json!([{"url":"file:///C:/x"}]),
+        json!([{"url":"https://a.test/\nhttps://b.test/"}]),
+        json!([{"url":"https://a.test/","referrer":"about:blank"}]),
+    ] {
+        assert_eq!(send(ALICE, bad)["status"], "conflict");
+    }
+    assert_eq!(
+        send("chromium:stranger", json!([{"url":"https://a.test/"}]))["status"],
+        "conflict"
+    );
+    assert!(c.take_page_links().is_empty());
 }

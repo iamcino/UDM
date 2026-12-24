@@ -1,6 +1,6 @@
-# UDM extension privacy policy - 0.11.0
+# UDM extension privacy policy - 0.12.0
 
-22 December 2026 | [Tiếng Việt](PRIVACY.vi.md)
+24 December 2026 | [Tiếng Việt](PRIVACY.vi.md)
 
 ## When the extension observes requests
 
@@ -11,6 +11,10 @@ Capture starts enabled. Eligible HTTP(S) downloads can trigger an offer to UDM b
 ## Media on a page
 
 When a page plays video or audio, the extension remembers the address of the file or playlist, the page address and the headers the browser sent for it, including cookies. It lists them in the popup and can show a download button on the video. These details stay in the browser's in-memory session storage until the tab opens another page or closes. They go to UDM only when you press the button. The extension makes no request of its own for them and does nothing on YouTube.
+
+## Links on a page
+
+When you open the list of a page's links, the extension reads the addresses and texts of the links, pictures and media in that tab once. The list lives only in its own page and is gone when you close it. Only the addresses you choose, with the referring page, go to UDM when you press the button. Cookies are not sent this way.
 
 ## What a download offer can contain
 

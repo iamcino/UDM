@@ -11,6 +11,9 @@ MEDIA TRÊN TRANG
 • Chọn chất lượng, chỉ lấy âm thanh hoặc phụ đề trong UDM. Trang vẫn phát tiếp.
 • Dành cho media mà trang web cho phép tải. Không tải nội dung phát trực tiếp và nội dung được bảo vệ bản quyền (DRM), không hỗ trợ YouTube.
 
+NHIỀU TỆP CÙNG LÚC
+• Mở danh sách liên kết của trang, lọc theo loại hoặc tên, chọn rồi gửi hết sang UDM.
+
 BẠN LUÔN KIỂM SOÁT
 • Bật hoặc tắt việc chuyển lượt tải ngay từ nút trên thanh công cụ.
 • Tắt nút trên video cho một trang web hoặc cho tất cả.

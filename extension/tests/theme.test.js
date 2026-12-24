@@ -93,7 +93,7 @@ function transport(nativeRequest) {
 }
 
 (async () => {
-  await test("family, mode, frosted and accent normalization", async () => {
+  await test("family, mode and accent normalization", async () => {
     for (const name of ["Liquid Glass", "liquid-glass", "liquid_glass", "LiquidGlass", "liquidglass"]) {
       assert.strictEqual(T.normalize({ theme_name: name }).family, "glass");
     }
@@ -103,16 +103,17 @@ function transport(nativeRequest) {
     }
     assert.strictEqual(T.normalize({ theme: "neon" }).theme, "auto");
     assert.strictEqual(T.normalize({}).theme, "auto");
-    assert.strictEqual(T.normalize({ frosted: true }).frosted, true);
-    for (const value of ["true", 1, undefined]) {
-      assert.strictEqual(T.normalize({ frosted: value }).frosted, false);
+    for (const material of ["porcelain", "glass", "paper", "ink", "christmas"]) {
+      // The app also names the nearest theme of released extensions.
+      assert.strictEqual(T.normalize({ theme_name: "cinder", material }).family, material);
     }
+    assert.strictEqual(T.normalize({ theme_name: "cinder", material: "lava" }).family, "cinder");
     for (const accent of ["blue", "green", "orange", "pink", "purple"]) {
       assert.strictEqual(T.normalize({ accent }).accent, accent);
       assert.strictEqual(T.normalize({ accent: ` ${accent.toUpperCase()} ` }).accent, accent);
     }
     for (const bad of ["cyan", "", undefined, 7]) {
-      assert.strictEqual(T.normalize({ accent: bad }).accent, "blue");
+      assert.strictEqual(T.normalize({ accent: bad }).accent, "orange");
     }
     assert.strictEqual(T.resolveMode("dark", false), "dark");
     assert.strictEqual(T.resolveMode("light", true), "light");
@@ -121,7 +122,6 @@ function transport(nativeRequest) {
     assert.deepStrictEqual(T.attrs({ theme: "auto", theme_name: "Liquid Glass", frosted: true, accent: "pink" }, true), {
       family: "glass",
       mode: "dark",
-      frosted: "on",
       accent: "pink",
     });
   });
@@ -131,8 +131,10 @@ function transport(nativeRequest) {
     assert.deepStrictEqual(T.fromHello({ appearance }), appearance);
     assert.deepStrictEqual(
       T.fromHello({ appearance: { theme: "light", theme_name: "Liquid Glass", frosted: true } }),
-      { theme: "light", theme_name: "Liquid Glass", frosted: true, accent: "blue" },
+      { theme: "light", theme_name: "Liquid Glass", frosted: true, accent: "orange" },
     );
+    const paper = { theme: "light", theme_name: "cinder", frosted: false, accent: "orange", material: "paper" };
+    assert.deepStrictEqual(T.fromHello({ appearance: paper }), paper);
     assert.strictEqual(T.fromHello(null), null);
     assert.strictEqual(T.fromHello({}), null);
     assert.strictEqual(T.fromHello({ appearance: "dark" }), null);
@@ -176,11 +178,10 @@ function transport(nativeRequest) {
     assert.deepStrictEqual(el.values, {
       "data-family": "cinder",
       "data-mode": "dark",
-      "data-frosted": "off",
-      "data-accent": "blue",
+      "data-accent": "orange",
     });
-    assert.deepStrictEqual(T.normalize("x"), { theme: "auto", family: "cinder", frosted: false, accent: "blue" });
-    assert.deepStrictEqual(T.normalize({ theme_name: 5 }), { theme: "auto", family: "cinder", frosted: false, accent: "blue" });
+    assert.deepStrictEqual(T.normalize("x"), { theme: "auto", family: "cinder", accent: "orange" });
+    assert.deepStrictEqual(T.normalize({ theme_name: 5 }), { theme: "auto", family: "cinder", accent: "orange" });
   });
 
   await test("boot applies an empty cache as cinder/off using prefersDark", async () => {
@@ -214,14 +215,14 @@ function transport(nativeRequest) {
     assert.deepStrictEqual(el.values, {
       "data-family": "cinder",
       "data-mode": "dark",
-      "data-frosted": "off",
-      "data-accent": "blue",
+      "data-accent": "orange",
     });
     assert.deepStrictEqual(sent, [{ type: "udm-appearance-refresh" }]);
   });
 
   await test("transport refresh updates appearance and rules without dropping ws or caps", async () => {
     const requests = [];
+    const updated = ["offer", "release", "return", "show", "media", "links"];
     const initial = {
       v: 2,
       status: "ok",
@@ -236,7 +237,7 @@ function transport(nativeRequest) {
       rules: { version: 2 },
       appearance: { theme: "light", theme_name: "Liquid Glass", frosted: true },
     };
-    const replies = [initial, refreshed];
+    const replies = [initial, refreshed, Object.assign({ caps: updated }, refreshed)];
     const tr = transport(async (msg) => {
       requests.push(msg);
       return replies.shift();
@@ -249,6 +250,8 @@ function transport(nativeRequest) {
     assert.deepStrictEqual(hello.rules, { version: 2 });
     assert.deepStrictEqual(hello.ws, { port: 39001, token: "t", caller: "chromium:test" });
     assert.deepStrictEqual(hello.caps, ["offer", "release", "return", "show"]);
+    // The app was updated while the browser stayed open.
+    assert.deepStrictEqual((await tr.refresh()).caps, updated);
   });
 
   await test("transport refresh in mode none makes zero requests", async () => {
@@ -262,7 +265,7 @@ function transport(nativeRequest) {
   });
 
   await test("all pages load theme.css first and theme.js in head; manifests and worker include it", async () => {
-    for (const [page, own] of [["popup.html", "popup.css"], ["options.html", "popup.css"], ["sent.html", "sent.css"]]) {
+    for (const [page, own] of [["popup.html", "popup.css"], ["options.html", "popup.css"], ["sent.html", "sent.css"], ["links.html", "links.css"]]) {
       const html = read(page);
       const head = html.slice(0, html.indexOf("</head>"));
       assert.ok(head.includes('<script src="theme.js"></script>'), `${page} theme.js`);
@@ -270,7 +273,7 @@ function transport(nativeRequest) {
       assert.ok(head.indexOf('href="theme.css"') < head.indexOf(`href="${own}"`), `${page} css order`);
     }
     const css = read("theme.css");
-    for (const accent of ["green", "orange", "pink", "purple"]) {
+    for (const accent of ["blue", "green", "pink", "purple"]) {
       assert.ok(css.includes(`[data-accent="${accent}"]`), `light ${accent} css`);
       assert.ok(css.includes(`[data-mode="dark"][data-accent="${accent}"]`), `dark ${accent} css`);
     }
@@ -282,23 +285,69 @@ function transport(nativeRequest) {
 
   await test("forced colors preserve button and card edges despite page border resets", () => {
     const css = read("theme.css").replace(/\/\*[\s\S]*?\*\//g, "").split("@media (forced-colors: active) {")[1].split("\n}")[0];
-    // Page styles load last and reset borders on .btn, .recent-head button and sent buttons.
+    // Page styles load last and reset borders on these.
     const hasBorder = (selector, value) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .some(([, selectors, body]) => selectors.split(",").some(s => s.trim() === selector)
         && body.includes(`border: 1px solid ${value}`));
     const missing = [];
     for (const [page, id, selector] of [
       ["popup.html", "optionsLink", ".icon-btn"],
-      ["options.html", "addExclusion", "button"],
-      ["options.html", "copyId", "button"],
-      ["sent.html", "returnBrowser", "button"],
+      ["popup.html", "clearLog", ".quiet"],
+      ["links.html", "send", ".key"],
+      ["options.html", "addExclusion", ".key"],
+      ["options.html", "copyId", ".key"],
+      ["sent.html", "returnBrowser", ".key"],
     ]) {
       const tag = read(page).match(new RegExp(`<[^>]*id="${id}"[^>]*>`))[0];
-      assert.ok(selector === "button" ? tag.startsWith("<button ") : tag.includes('class="icon-btn"'));
+      assert.match(tag, new RegExp(`class="${selector.slice(1)}( primary)?"`));
       if (!hasBorder(selector, "ButtonText !important")) missing.push(id);
     }
     assert.deepStrictEqual(missing, [], "controls missing forced-color borders");
     assert.ok(hasBorder(".card", "CanvasText"));
+  });
+
+  await test("text, links and keys are readable in every theme", () => {
+    const css = read("theme.css").replace(/\/\*[\s\S]*?\*\//g, "").split("@media")[0];
+    const blocks = [...css.matchAll(/(:root[^{},]*)\{([^{}]*)\}/g)];
+    const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+    const light = (rgb) => {
+      const [r, g, b] = rgb.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (one, two) => {
+      const [high, low] = [light(one), light(two)].sort((x, y) => y - x);
+      return (high + 0.05) / (low + 0.05);
+    };
+    let pairs = 0;
+    for (const family of ["cinder", "porcelain", "glass", "paper", "ink", "christmas"]) {
+      for (const mode of ["light", "dark"]) {
+        for (const accent of family === "cinder" ? ["blue", "green", "orange", "pink", "purple"] : ["orange"]) {
+          const on = { family, mode, accent };
+          const tokens = {};
+          const matching = blocks
+            .map(([, selector, body]) => ({ conditions: [...selector.matchAll(/\[data-(\w+)(?:="(\w+)")?\]/g)], body, selector }))
+            .filter((b) => !/\s\S/.test(b.selector.trim()) && b.conditions.every(([, key, value]) => !value || on[key] === value))
+            .sort((x, y) => x.conditions.length - y.conditions.length);
+          for (const { body } of matching) {
+            for (const [, name, value] of body.matchAll(/--([\w-]+):\s*([^;]+);/g)) tokens[name] = value.trim();
+          }
+          const under = channels(tokens.bg);
+          const card = tokens.card === "transparent" ? under : channels(tokens.card);
+          const alpha = tokens.card.length === 9 ? parseInt(tokens.card.slice(7), 16) / 255 : 1;
+          const face = card.map((c, i) => c * alpha + under[i] * (1 - alpha));
+          for (const [name, ink, ground] of [
+            ["text", "text", face], ["text on the page", "text", under],
+            ["muted", "muted", face], ["muted on the page", "muted", under],
+            ["links", "accent-text", under], ["key", "on-accent", channels(tokens.accent)],
+          ]) {
+            const got = ratio(channels(tokens[ink]), ground);
+            assert.ok(got >= 4.5, `${family} ${mode} ${accent} ${name}: ${got.toFixed(2)}`);
+            pairs += 1;
+          }
+        }
+      }
+    }
+    assert.strictEqual(pairs, 120);
   });
 
   console.log(`\n${passed} tests passed`);

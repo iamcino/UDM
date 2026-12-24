@@ -683,7 +683,22 @@ struct Inner {
     /// Memory only and drained by the GUI tick; they carry no URL or
     /// request context, only the transaction key the caller already owns.
     show_requests: Vec<(String, String)>,
+    /// Links chosen on a page, waiting for the GUI to show them. Memory
+    /// only: nothing is a task before the person adds it.
+    page_links: Vec<PageLink>,
 }
+
+/// One link chosen in the extension's list of a page's links.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+pub struct PageLink {
+    pub url: String,
+    /// What the browser would send as `Referer` for it.
+    #[serde(default)]
+    pub referrer: Option<String>,
+}
+
+/// The most links one `links` request brings.
+pub const MAX_PAGE_LINKS: usize = 1000;
 
 /// One live wire v2 offer. Never written to the journal, so a journal
 /// read by an older build never meets an unknown state.
@@ -749,6 +764,7 @@ impl Coordinator {
                 ws_bootstrap: None,
                 contexts: HashMap::new(),
                 show_requests: Vec::new(),
+                page_links: Vec::new(),
             }),
             engine,
             clock,
@@ -1756,6 +1772,34 @@ impl Coordinator {
     pub fn take_show_requests(&self) -> Vec<(String, String)> {
         let mut inner = self.inner.lock().expect("integration lock poisoned");
         std::mem::take(&mut inner.show_requests)
+    }
+
+    /// Take the links chosen on a page. They wait for the GUI, which lists
+    /// them for the person to add; `None` when a link is not a web address
+    /// or there are none or too many. Links not yet shown are replaced.
+    pub fn offer_page_links(&self, links: Vec<PageLink>) -> Option<usize> {
+        let web = |text: &str| {
+            text.len() <= 8192
+                && !text.chars().any(char::is_control)
+                && url::Url::parse(text).is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
+        };
+        let fine = (1..=MAX_PAGE_LINKS).contains(&links.len())
+            && links
+                .iter()
+                .all(|link| web(&link.url) && link.referrer.as_deref().is_none_or(web));
+        if !fine {
+            return None;
+        }
+        let count = links.len();
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
+        inner.page_links = links;
+        Some(count)
+    }
+
+    /// Drain the links of [`Coordinator::offer_page_links`].
+    pub fn take_page_links(&self) -> Vec<PageLink> {
+        let mut inner = self.inner.lock().expect("integration lock poisoned");
+        std::mem::take(&mut inner.page_links)
     }
 
     /// Whether a captured browser context is held for `(caller, tx)`

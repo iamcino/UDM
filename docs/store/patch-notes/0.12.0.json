@@ -1,0 +1,21 @@
+{
+  "amo_pending_version": null,
+  "amo_supersede_pending": false,
+  "extension": {
+    "changed": true,
+    "previous_version": "0.11.0",
+    "version": "0.12.0"
+  },
+  "patch_notes": {
+    "en": "Download many files at once: open the list of a page's links, choose, send them to UDM together.\nThe extension wears the theme you chose in the app, down to how a button feels.\nNew icons to match.\nFixed: the button on videos could stay missing in Firefox and Zen after UDM was updated.",
+    "scope": "extension",
+    "surface": "store-listing",
+    "version": "0.12.0",
+    "vi": "Tải nhiều tệp cùng lúc: mở danh sách liên kết của trang, chọn rồi gửi hết sang UDM.\nTiện ích mang đúng theme bạn chọn trong ứng dụng, kể cả cách nút phản hồi khi bấm.\nBộ icon mới đồng bộ.\nSửa lỗi nút trên video có thể không hiện trong Firefox và Zen sau khi cập nhật UDM."
+  },
+  "stores": [
+    "chrome",
+    "edge",
+    "amo"
+  ]
+}

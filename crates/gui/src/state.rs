@@ -5,7 +5,7 @@
 //! dialogs (folder pickers) modally, which is what users expect on Windows.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -133,6 +133,9 @@ pub struct Gui {
     /// actually typed or browsed a folder; an untouched field or one the
     /// form pre-filled stays `false` and submits as `dest_dir: None`.
     pub add_dir_explicit: RefCell<bool>,
+    /// The `Referer` of links that came from a page, by address, while they
+    /// stand on the Add page.
+    add_referrers: RefCell<HashMap<String, String>>,
     /// G3 tray summary throttle: when the summary was last pushed to the
     /// tray, and the content key that was pushed (identical content is
     /// not re-sent).
@@ -381,6 +384,7 @@ pub fn setup(
         slow: RefCell::new(Instant::now() - Duration::from_millis(SLOW_REFRESH_MS)),
         toast_until: RefCell::new(Instant::now()),
         add_dir_explicit: RefCell::new(false),
+        add_referrers: RefCell::default(),
         tray_summary_at: RefCell::new(Instant::now() - Duration::from_secs(2)),
         tray_summary_key: RefCell::new(String::new()),
         minimized_seen: RefCell::new(false),
@@ -3771,6 +3775,9 @@ fn submit_add(g: &Rc<Gui>) {
         if let Some(h) = expected.clone() {
             req = req.expected_hash(h);
         }
+        if let Some(referrer) = g.add_referrers.borrow().get(line) {
+            req = req.referer(referrer);
+        }
         req = req.transport_pref(transport).start_paused(start != 0);
         match g.engine.add(req) {
             Ok(id) => {
@@ -3790,6 +3797,7 @@ fn submit_add(g: &Rc<Gui>) {
     ui.set_add_urls(SharedString::default());
     ui.set_add_preview(SharedString::default());
     ui.set_add_url_count(0);
+    g.add_referrers.borrow_mut().clear();
     *g.add_dir_explicit.borrow_mut() = false;
     ui.set_view(0);
     toast(
@@ -3834,6 +3842,28 @@ fn paste_into_add(g: &Rc<Gui>) {
     };
     ui.set_add_urls(SharedString::from(joined));
     update_add_preview(g);
+}
+
+/// Links chosen on a page in the browser: they join the list on the Add
+/// page, where the person picks the folder and starts them. Nothing is
+/// requested before that.
+pub(crate) fn list_page_links(g: &Rc<Gui>, links: Vec<usagi::integration::PageLink>) {
+    let Some(ui) = g.ui.upgrade() else { return };
+    let current = ui.get_add_urls().to_string();
+    let mut lines: Vec<&str> = current.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let mut listed: HashSet<&str> = lines.iter().copied().collect();
+    for link in &links {
+        if listed.insert(&link.url) {
+            lines.push(&link.url);
+        }
+        if let Some(referrer) = &link.referrer {
+            g.add_referrers.borrow_mut().insert(link.url.clone(), referrer.clone());
+        }
+    }
+    ui.set_add_urls(SharedString::from(lines.join("\n")));
+    ui.set_view(1);
+    update_add_preview(g);
+    show_main_window(g);
 }
 
 /// G2 Add-form preview: the provisional destination for the first URL,
@@ -5654,6 +5684,7 @@ pub(crate) fn gui_for_test_with_ui(
         slow: RefCell::new(Instant::now() - Duration::from_millis(SLOW_REFRESH_MS)),
         toast_until: RefCell::new(Instant::now()),
         add_dir_explicit: RefCell::new(false),
+        add_referrers: RefCell::default(),
         tray_summary_at: RefCell::new(Instant::now() - Duration::from_secs(2)),
         tray_summary_key: RefCell::new(String::new()),
         minimized_seen: RefCell::new(false),
@@ -9231,9 +9262,43 @@ mod a4_intake_tests {
 
     /// A local HTTP server that records every request method (the A5 E2E
     /// pattern): HEAD answers metadata only, GET serves the payload.
+    #[test]
+    fn links_of_a_page_wait_on_the_add_page_and_keep_their_referrer() {
+        let f = fixture();
+        let srv = server(b"links".to_vec());
+        let one = format!("http://127.0.0.1:{}/one.bin", srv.port);
+        f.ui.set_add_urls("https://a.test/typed.bin".into());
+        let link = |url: &str, referrer: Option<&str>| usagi::integration::PageLink {
+            url: url.into(),
+            referrer: referrer.map(str::to_string),
+        };
+        list_page_links(
+            &f.g,
+            vec![
+                link(&one, Some("https://a.test/list")),
+                link("https://a.test/typed.bin", None),
+                link("https://b.test/two.zip", None),
+            ],
+        );
+        assert_eq!(f.ui.get_view(), 1);
+        assert_eq!(f.ui.get_add_url_count(), 3, "one line for each address");
+        assert!(f.engine.snapshot().is_empty(), "nothing starts by itself");
+        submit_add(&f.g);
+        assert_eq!(f.engine.snapshot().len(), 3);
+        assert!(f.g.add_referrers.borrow().is_empty());
+        let until = Instant::now() + Duration::from_secs(20);
+        while srv.heads.lock().unwrap().is_empty() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let heads = srv.heads.lock().unwrap();
+        assert!(heads[0].contains("referer: https://a.test/list"), "{heads:?}");
+    }
+
     struct Server {
         port: u16,
         seen: Arc<std::sync::Mutex<Vec<String>>>,
+        /// Whole request heads, in the order of `seen`.
+        heads: Arc<std::sync::Mutex<Vec<String>>>,
         stop: Arc<std::sync::atomic::AtomicBool>,
         handle: Option<std::thread::JoinHandle<()>>,
     }
@@ -9254,7 +9319,9 @@ mod a4_intake_tests {
         listener.set_nonblocking(true).unwrap();
         let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
         let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let heads = Arc::new(std::sync::Mutex::new(Vec::new()));
         let seen_tx = seen.clone();
+        let heads_tx = heads.clone();
         let stop_rx = stop.clone();
         let handle = std::thread::spawn(move || {
             let deadline = Instant::now() + Duration::from_secs(60);
@@ -9281,6 +9348,7 @@ mod a4_intake_tests {
                 let head = String::from_utf8_lossy(&req);
                 let method = head.split(' ').next().unwrap_or("").to_string();
                 seen_tx.lock().unwrap().push(method.clone());
+                heads_tx.lock().unwrap().push(head.to_lowercase());
                 if method == "HEAD" {
                     write!(
                         stream,
@@ -9302,6 +9370,7 @@ mod a4_intake_tests {
         Server {
             port,
             seen,
+            heads,
             stop,
             handle: Some(handle),
         }

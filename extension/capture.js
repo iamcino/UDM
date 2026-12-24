@@ -776,6 +776,7 @@ function createV2Transport(deps) {
         hello = Object.assign({}, hello, {
           appearance: reply.appearance,
           rules: reply.rules !== undefined ? reply.rules : hello && hello.rules,
+          caps: Array.isArray(reply.caps) ? reply.caps : hello && hello.caps,
         });
       }
       return hello;

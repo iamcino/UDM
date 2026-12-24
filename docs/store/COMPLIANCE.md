@@ -1,4 +1,4 @@
-# UDM extension 0.11.0 - store disclosures
+# UDM extension 0.12.0 - store disclosures
 
 The extension connects browser downloads to UDM on Windows. See [English](PRIVACY.en.md) and [Vietnamese](PRIVACY.vi.md) policies for controls and retention.
 
@@ -12,9 +12,9 @@ The extension connects browser downloads to UDM on Windows. See [English](PRIVAC
 | tabs | Yes | Yes | Check the originating tab URL and show status in a blank tab. |
 | downloads | Yes | Yes | Detect, cancel and erase duplicate downloads, start menu downloads and retry returned downloads. |
 | downloads.shelf | Yes | No | Hide duplicate browser download UI during capture when selected. |
-| contextMenus | Yes | Yes | Offer download actions for links, images and pages. |
+| contextMenus | Yes | Yes | Offer download actions for links, images and pages, and open the list of a page's links. |
 | nativeMessaging | Yes | Yes | Contact the installed helper to start or locate UDM and carry messages if local WebSocket fails. |
-| scripting | Yes | Yes | Add the download button to a page after it played media. No new install warning. |
+| scripting | Yes | Yes | Add the download button to a page after it played media; read the links of a tab once, when the person opens the list. No new install warning. |
 | storage | Yes | Yes | Keep settings, exclusions, pending transfers, attention records and session status. |
 
 Both manifests set `incognito` to `not_allowed`. Firefox requires 140.0 or later.
