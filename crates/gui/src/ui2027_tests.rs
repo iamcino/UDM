@@ -174,36 +174,6 @@ fn shell_states_render_in_both_languages_themes_and_saved_accents() {
     ui.set_theme_pref(0);
     ui.set_accent_index(0);
     ui.invoke_apply_native_theme();
-    ui.set_detail(crate::TaskDetail {
-        name: "ubuntu-24.04.3-desktop-amd64.iso".into(),
-        state: "downloading".into(),
-        state_label: "Downloading".into(),
-        percent: 0.35,
-        progress_text: "2.17 GiB / 6.20 GiB".into(),
-        speed_text: "254.5 KiB/s".into(),
-        eta_text: "04:36:44".into(),
-        segments_text: "8 / 8".into(),
-        transport_label: "HTTP/3 (QUIC)".into(),
-        url: "https://example.invalid/ubuntu.iso".into(),
-        final_path: "C:/downloads/ubuntu.iso".into(),
-        dest_dir: "C:/downloads".into(),
-        created_text: "2026-12-05 14:28".into(),
-        started_text: "2026-12-05 14:28".into(),
-        finished_text: "-".into(),
-        attempts_text: "1".into(),
-        checksum_status: "SHA-256 - Downloading".into(),
-        ..Default::default()
-    });
-    ui.set_detail_visible(true);
-    for size in [(800, 460), (1040, 640), (1280, 800)] {
-        render(
-            &window,
-            &format!("embedded-open-{}x{}", size.0, size.1),
-            size,
-        );
-    }
-    ui.set_detail_visible(false);
-    render(&window, "embedded-closed-1280x800", (1280, 800));
     ui.hide().unwrap();
 }
 

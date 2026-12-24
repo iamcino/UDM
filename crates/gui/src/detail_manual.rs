@@ -98,6 +98,7 @@ pub fn open(g: &Rc<Gui>, task_id: u64) {
                 text
             }
         });
+    crate::land::wire_pictures(&created.global());
     let weak = Rc::downgrade(g);
     created.window().on_close_requested(move || {
         if let Some(g) = weak.upgrade() {
@@ -479,9 +480,11 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
                 &main_ui.global::<crate::Theme>(),
                 &job.window.global::<crate::Theme>(),
             );
-            crate::glyphs::dress(&job.window.global(), &job.window.global());
+            crate::glyphs::dress(&job.window.global(), &job.window.global(), &job.window.global(), &job.window.global());
         }
         apply_model(&job.window, &job.model);
+        let parts = crate::land::parts_text(&g.engine.parts(job.task_id));
+        job.window.set_parts(parts.as_str().into());
     }
     if jobs.iter().any(|job| job.apply_appearance) {
         let mut session = g.manual_detail.borrow_mut();

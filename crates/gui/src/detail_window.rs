@@ -133,6 +133,7 @@ pub fn open_from_integration_download(
                 text
             }
         });
+    crate::land::wire_pictures(&created.global());
     let weak = Rc::downgrade(g);
     let close_key = key.clone();
     created.window().on_close_requested(move || {
@@ -606,6 +607,9 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
                     || live.window.get_theme_family() != family
                     || live.window.get_theme_frosted() != frosted;
                 Some(PaintJob {
+                    parts: snapshot
+                        .map(|s| crate::land::parts_text(&g.engine.parts(s.id)))
+                        .unwrap_or_default(),
                     key: live.key.clone(),
                     window: Rc::clone(&live.window),
                     model,
@@ -640,9 +644,10 @@ fn paint_open(g: &Gui, snapshots: &[TaskSnapshot]) {
                 &ui.global::<crate::Theme>(),
                 &job.window.global::<crate::Theme>(),
             );
-            crate::glyphs::dress(&job.window.global(), &job.window.global());
+            crate::glyphs::dress(&job.window.global(), &job.window.global(), &job.window.global(), &job.window.global());
         }
         apply_model(&job.window, &job.model);
+        job.window.set_parts(job.parts.as_str().into());
     }
     if jobs.iter().any(|job| job.apply_appearance) {
         let mut session = g.detail.borrow_mut();
@@ -673,6 +678,7 @@ fn sample_repaint_pulses(g: &Gui) {
 }
 
 struct PaintJob {
+    parts: String,
     key: AssocKey,
     window: Rc<crate::DetailWindow>,
     model: DetailModel,
@@ -717,6 +723,8 @@ pub(crate) fn apply_model(window: &crate::DetailWindow, model: &DetailModel) {
     window.set_transport_text(SharedString::from(model.transport_text.as_str()));
     window.set_started_text(SharedString::from(model.started_text.as_str()));
     window.set_average_text(SharedString::from(model.average_text.as_str()));
+    window.set_connections_help(SharedString::from(model.connections_help.as_str()));
+    window.set_checksum_text(SharedString::from(model.checksum_text.as_str()));
 }
 
 #[cfg(test)]

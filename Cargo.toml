@@ -102,6 +102,12 @@ strip = true
 # Keep unwinding: a panic inside one download task must not take the GUI down.
 panic = "unwind"
 
+# These two draw pictures on the CPU; at "z" they take several times as long.
+[profile.release.package.cino-ui]
+opt-level = 3
+[profile.release.package.tiny-skia]
+opt-level = 3
+
 # Build-dependencies (proc macros, slint-macros -> i-slint-compiler, the GUI's
 # build script) do not need optimizing; opt-level=3 + LTO on i-slint-compiler
 # OOM-kills ~1 GB machines. Keep them small and fast to compile. (LTO is off

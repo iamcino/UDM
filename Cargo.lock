@@ -6296,6 +6296,7 @@ dependencies = [
  "rfd",
  "slint",
  "slint-build",
+ "tiny-skia 0.12.0",
  "tokio",
  "tracing",
  "tracing-subscriber",

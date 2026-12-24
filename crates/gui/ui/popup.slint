@@ -1,6 +1,7 @@
 import { Glyphs } from "glyphs.slint";
 import { UdmMark } from "brand.slint";
 import { Icon, IconData, Theme } from "@cino-ui";
+import { WindowGround } from "widgets.slint";
 import { TaskRow } from "model.slint";
 import { UdmState } from "state.slint";
 
@@ -115,7 +116,7 @@ export component PopupWindow inherits Window {
         in-out property <bool> theme-dark: true;
     in-out property <int> theme-family: 0;
     in-out property <bool> theme-frosted: false;
-    public function apply-theme() { Theme.dark = root.theme-dark; Theme.family = root.theme-family; Theme.frosted = root.theme-frosted; }    callback open-main;
+    public function apply-theme() { UdmState.wear(root.theme-family, root.theme-frosted, root.theme-dark, Theme.accent); }    callback open-main;
     callback open-settings;
     callback update-clicked;
     callback quit;
@@ -157,7 +158,8 @@ export component PopupWindow inherits Window {
     Rectangle {
         width: 100%;
         height: 100%;
-        background: Theme.window-bg;
+        background: UdmState.ground;
+        WindowGround { width: 100%; height: 100%; }
     }
     Rectangle {
         width: 100%;
@@ -228,7 +230,7 @@ export component PopupWindow inherits Window {
                     padding-left: 10px; padding-right: 10px;
                     vertical-stretch: 1;
                     card := Rectangle {
-                        background: Theme.group;
+                        background: UdmState.card;
                         border-radius: 12px;
                         border-width: Theme.glass ? 1px : 0px;
                         border-color: Theme.glass-border;

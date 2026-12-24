@@ -250,14 +250,14 @@ fn the_page_has_no_sideways_scroll_bar() {
     tick(&f);
     let (w, h) = (1040usize, 640usize);
     let pixels = f.render("queues-width", (w as u32, h as u32));
-    // The scroll view's bottom gutter; the banner starts at 579.
-    for y in 569..577 {
-        let row = &pixels[y * w + 240..y * w + 1000];
-        assert!(
-            row.iter().all(|p| *p == row[0]),
-            "something is drawn at y={y}"
-        );
-    }
+    f.ui.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+        position: slint::LogicalPosition::new(600.0, 300.0),
+        delta_x: -200.0,
+        delta_y: 0.0,
+    });
+    crate::state::test_platform::settle_animations();
+    let after = f.render("queues-width-after", (w as u32, h as u32));
+    assert!(pixels == after, "the page moves sideways");
 }
 
 #[test]

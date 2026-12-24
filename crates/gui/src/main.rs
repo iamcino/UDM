@@ -47,6 +47,7 @@ mod batch;
 #[cfg(test)]
 mod brand_render_tests;
 mod browser;
+mod caption;
 mod detail_assoc;
 mod detail_manual;
 mod detail_window;
@@ -59,14 +60,14 @@ mod first_frame;
 #[cfg(test)]
 mod flicker_tests;
 #[cfg(test)]
-mod footer_tests;
-#[cfg(test)]
 mod grow_render_tests;
 mod glyphs;
 mod i18n;
 mod integration_boot;
 mod integration_dialog;
 mod kit_frame;
+mod land;
+mod land_paint;
 #[cfg(test)]
 mod list_state;
 mod look;
@@ -94,8 +95,6 @@ mod recycle;
 #[cfg(test)]
 mod section2_tests;
 mod selection;
-#[cfg(test)]
-mod sidebar_hover_tests;
 mod speed_limit;
 mod startup;
 mod state;

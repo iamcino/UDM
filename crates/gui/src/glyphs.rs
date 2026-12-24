@@ -15,7 +15,6 @@ const TABLE: &str = include_str!("../assets/glyphs/set.tsv");
 
 /// What the icons are made of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), allow(dead_code))]
 pub enum Look {
     Plain,
     Porcelain,
@@ -293,12 +292,45 @@ fn images(key: Key) -> ModelRc<Image> {
     })
 }
 
-/// Puts the icons in a window, for the light or dark and the accent its
-/// `theme` has now. Cheap when nothing changed.
-pub fn dress(glyphs: &crate::Glyphs<'_>, theme: &crate::Theme<'_>) {
+impl Look {
+    /// By the place of a theme in `usagi::config::THEME_NAMES`.
+    pub fn of_theme(theme: i32) -> Self {
+        match theme {
+            2 => Self::Porcelain,
+            3 => Self::Glass,
+            4 => Self::Paper,
+            5 => Self::Ink,
+            6 => Self::Wool,
+            _ => Self::Plain,
+        }
+    }
+
+    /// What a window shows now: contrast themes stay plain.
+    pub fn of(state: &crate::UdmState<'_>) -> Self {
+        if state.get_material() {
+            Self::of_theme(state.get_theme_family())
+        } else {
+            Self::Plain
+        }
+    }
+}
+
+/// Gives a window its icons and the painter of the material, for the theme it
+/// has now. Cheap when nothing changed.
+pub fn dress(
+    glyphs: &crate::Glyphs<'_>,
+    theme: &crate::Theme<'_>,
+    state: &crate::UdmState<'_>,
+    material: &crate::Material<'_>,
+) {
+    if state.get_material() && !material.get_bound() {
+        cino_ui::bind_materials!(material);
+    }
+    let look = Look::of(state);
+    state.set_see_through(look == Look::Glass && crate::kit_frame::backdrop_is_active_glass());
     let accent = theme.get_accent_text();
     let set = images((
-        Look::Plain,
+        look,
         theme.get_dark(),
         [accent.red(), accent.green(), accent.blue()],
     ));

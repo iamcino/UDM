@@ -27,7 +27,7 @@ use usagi::util;
 use crate::parity::commands::{command_state, Command};
 use crate::task_actions::{caps_for_state, StripCaps};
 use crate::{
-    AppWindow, CategoryNav, CategoryRuleRow, EndpointRow, MenuState, StatusInfo, TaskDetail,
+    AppWindow, CategoryNav, CategoryRuleRow, EndpointRow, MenuState, StatusInfo,
     TaskRow,
 };
 
@@ -45,6 +45,8 @@ const NOTICE_POLL: Duration = Duration::from_secs(1);
 
 /// Sidebar status axis. Finished is the existing completed value.
 const LIBRARY_ALL: i32 = 0;
+/// The Downloading page: unfinished files, then those finished today.
+const LIBRARY_NOW: i32 = 5;
 const LIBRARY_ACTIVE: i32 = 1;
 const LIBRARY_FINISHED: i32 = 2;
 const LIBRARY_FAILED: i32 = 3;
@@ -65,11 +67,15 @@ struct ViewTask<'a> {
     filename: &'a str,
     url: &'a str,
     state: TaskState,
+    /// Finished since midnight.
+    today: bool,
 }
 
 /// Global badge totals from one snapshot walk. Search does not narrow them.
 struct CategoryCounts {
     by_id: BTreeMap<String, i32>,
+    /// Only the finished files, for the row over the Completed page.
+    finished_by_id: BTreeMap<String, i32>,
     total: i32,
     finished: i32,
     unfinished: i32,
@@ -180,10 +186,10 @@ pub struct Gui {
     /// A1 Ctrl-F: set when the command had to switch to the task list first.
     /// The filter band is a conditional element, so it does not exist yet at
     /// command time; the next poll re-issues the focus token once it does.
-    filter_focus_pending: Cell<bool>,
     pub(crate) queue_page: RefCell<crate::queue_page::Shown>,
     pub(crate) after_done: RefCell<crate::after_done::AfterDone>,
     pub(crate) taskbar: RefCell<crate::taskbar::Button>,
+    pub(crate) land: RefCell<crate::land::Land>,
     /// Clicks on notifications, from the COM thread.
     pub(crate) toast_clicks: std::sync::mpsc::Receiver<crate::toast::Click>,
     /// Browser integration (items 1-3): the data root the browser
@@ -398,10 +404,10 @@ pub fn setup(
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
         manual_detail: RefCell::new(crate::detail_manual::ManualSession::default()),
         quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
-        filter_focus_pending: Cell::new(false),
         queue_page: RefCell::default(),
         after_done: RefCell::default(),
         taskbar: RefCell::default(),
+        land: RefCell::default(),
         toast_clicks: crate::toast::listen(),
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
@@ -686,6 +692,7 @@ pub fn setup(
     crate::queue_page::wire(ui, &g);
     crate::after_done::wire(ui, &g);
     crate::net_page::wire(ui, &g);
+    crate::land::wire(ui, &g);
     ui.on_menu_command(move |id| {
         if let Some(command) = Command::from_id(id.as_str()) {
             invoke_command(&g, command);
@@ -729,9 +736,7 @@ pub fn setup(
     ui.on_settings_auto_saved(move || save_settings_quiet(&g));
     let g = gui.clone();
     ui.on_settings_reset(move || {
-        // Defaults must not wipe the sidebar flags from a snapshot that
-        // never contained them. The live engine settings are the source.
-        let defaults = settings_for_reset(&g.engine.settings());
+        let defaults = Settings::default();
         if let Some(ui) = g.ui.upgrade() {
             push_settings_to_ui(&ui, &defaults, g.update_layout.as_ref());
         }
@@ -742,15 +747,6 @@ pub fn setup(
             publish_speed_limit(&ui, &g.engine);
         }
         toast(&g, "defaults restored".into(), false);
-    });
-    let g = gui.clone();
-    ui.on_sidebar_section_toggled(move |section| {
-        let which = if section == 0 {
-            SidebarSection::Library
-        } else {
-            SidebarSection::Categories
-        };
-        apply_sidebar_toggle(&g, which);
     });
 
     // A2: the category editor. New/Edit/Remove overlay only the category
@@ -918,7 +914,6 @@ pub fn setup(
             poll_toast_clicks(&poll_gui);
             crate::after_done::tick(&poll_gui);
             refresh(&poll_gui);
-            refresh_focus(&poll_gui);
         },
     );
     // The timer must outlive `main`; it stops when the event loop ends.
@@ -1028,6 +1023,10 @@ pub(crate) fn sync_maximized(g: &Rc<Gui>) {
         return;
     }
     ui.set_window_maximized(crate::win32_theme::is_zoomed(hwnd));
+    // After the kit has put its own frame in place.
+    if ui.get_frame().native {
+        crate::caption::install(hwnd);
+    }
 }
 
 /// Shared close path for the Slint X, the caption Close button, Alt+F4
@@ -1049,6 +1048,12 @@ fn close_main_window(g: &Rc<Gui>) {
 }
 
 fn wire_chrome_callbacks(ui: &AppWindow, gui: &Rc<Gui>) {
+    let g = gui.clone();
+    ui.on_caption_placed(move |a, b, c, d| {
+        if let Some(ui) = g.ui.upgrade() {
+            crate::caption::place([a, b, c, d], ui.get_frame().caption_height);
+        }
+    });
     let g = gui.clone();
     ui.on_chrome_close(move || close_main_window(&g));
     let g = gui.clone();
@@ -1133,11 +1138,6 @@ fn wire_selection_callbacks(ui: &AppWindow, gui: &Rc<Gui>) {
         refresh(&g);
     });
     wire_list_key_action(ui, &gui);
-    let g = gui.clone();
-    ui.on_close_detail(move || {
-        g.selection.borrow_mut().focused = None;
-        refresh(&g);
-    });
     let g = gui.clone();
     ui.on_bulk_pause(move || bulk_act(&g, true));
     let g = gui.clone();
@@ -1887,7 +1887,7 @@ fn refresh_popup(g: &Rc<Gui>) {
             &ui.global::<crate::Theme>(),
             &pop.global::<crate::Theme>(),
         );
-        crate::glyphs::dress(&pop.global(), &pop.global());
+        crate::glyphs::dress(&pop.global(), &pop.global(), &pop.global(), &pop.global());
         crate::kit_frame::apply_popup_chrome(pop.window(), family, frosted, dark);
     }
     drop(borrowed_popup);
@@ -2220,8 +2220,9 @@ fn classify_cached(cache: &mut CategoryCache, filename: &str, rules: &[CategoryR
     id
 }
 
-fn status_matches(library: i32, state: TaskState) -> bool {
+fn status_matches(library: i32, state: TaskState, today: bool) -> bool {
     match library {
+        LIBRARY_NOW => state != TaskState::Completed || today,
         LIBRARY_ACTIVE => matches!(
             state,
             TaskState::Queued
@@ -2267,6 +2268,7 @@ fn pass_task_list(
         by_id.insert(rule.id.clone(), 0);
     }
     by_id.entry(OTHER_CATEGORY.to_string()).or_insert(0);
+    let mut finished_by_id: BTreeMap<String, i32> = BTreeMap::new();
     let mut finished = 0i32;
     let mut unfinished = 0i32;
     let mut visible = Vec::new();
@@ -2275,10 +2277,13 @@ fn pass_task_list(
         *by_id.entry(id.clone()).or_default() += 1;
         if task.state == TaskState::Completed {
             finished += 1;
+            *finished_by_id.entry(id.clone()).or_default() += 1;
         } else {
             unfinished += 1;
         }
-        if status_matches(library, task.state)
+        // A search on the Downloading page looks through everything.
+        let everywhere = library == LIBRARY_NOW && !filter_lower.is_empty();
+        if (everywhere || status_matches(library, task.state, task.today))
             && category_matches(category, &id)
             && search_matches(filter_lower, task.filename, task.url)
         {
@@ -2289,6 +2294,7 @@ fn pass_task_list(
         visible,
         counts: CategoryCounts {
             by_id,
+            finished_by_id,
             total: i32::try_from(tasks.len()).unwrap_or(i32::MAX),
             finished,
             unfinished,
@@ -2362,12 +2368,12 @@ fn publish_category_nav(g: &Gui, ui: &AppWindow, rules: &[CategoryRule], counts:
     rows.push(CategoryNav {
         id: SharedString::from(""),
         label: ui.invoke_translate("All categories".into()),
-        badge: SharedString::from(badge_text(counts.total)),
+        badge: SharedString::from(badge_text(counts.finished)),
         glyph: SharedString::from("*"),
         kind: 0,
     });
     for rule in rules {
-        let count = counts.by_id.get(&rule.id).copied().unwrap_or(0);
+        let count = counts.finished_by_id.get(&rule.id).copied().unwrap_or(0);
         rows.push(CategoryNav {
             id: SharedString::from(rule.id.as_str()),
             label: SharedString::from(category_item_label(&rule.id, vietnamese)),
@@ -2401,7 +2407,7 @@ fn publish_category_nav(g: &Gui, ui: &AppWindow, rules: &[CategoryRule], counts:
 
 /// Notices belong to All on both axes. A category or a status filter hides them.
 fn notices_in_view(library: i32, category: &str) -> bool {
-    library == LIBRARY_ALL && category.is_empty()
+    matches!(library, LIBRARY_ALL | LIBRARY_NOW) && category.is_empty()
 }
 
 fn notice_row_key(caller: &str, tx: &str) -> String {
@@ -2786,12 +2792,14 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
     let filter = ui.get_filter().to_lowercase();
     let rules = g.engine.settings().category_rules();
     let snapshots = g.engine.snapshot();
+    let today = local_day(util::now_millis());
     let views: Vec<ViewTask<'_>> = snapshots
         .iter()
         .map(|s| ViewTask {
             filename: &s.filename,
             url: &s.url,
             state: s.state,
+            today: local_day(finish_time(s)) == today,
         })
         .collect();
     let listed = {
@@ -2811,7 +2819,21 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
     // default `sort: None` this is a no-op, so the shipped engine order is
     // preserved byte-for-byte. Engine admission order and the store are never
     // touched; selection below is by id, so it survives the reorder.
-    crate::parity::columns::sort_projection(&mut visible, g.ui_prefs.borrow().sort.as_ref());
+    let mut by_day = false;
+    if library == LIBRARY_NOW {
+        // What is done goes last, the latest first.
+        visible.sort_by_key(|s| {
+            let done = s.state == TaskState::Completed;
+            (done, if done { -finish_time(s) } else { 0 })
+        });
+    } else {
+        let prefs = g.ui_prefs.borrow();
+        by_day = library == LIBRARY_FINISHED && prefs.sort.is_none();
+        if by_day {
+            visible.sort_by_key(|s| -finish_time(s));
+        }
+        crate::parity::columns::sort_projection(&mut visible, prefs.sort.as_ref());
+    }
     // Prune selection to currently visible rows, so bulk actions never
     // silently affect a hidden row, and removed tasks drop out.
     let visible_order: Vec<u64> = visible.iter().map(|s| s.id).collect();
@@ -2841,10 +2863,36 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
                 .map(|task| (task.state, task.received, task.total_size)),
         ),
     );
+    crate::land::publish(g, &ui, &snapshots);
+    let mut heading = String::new();
     let mut rows: Vec<TaskRow> = visible
         .iter()
         .map(|s| {
-            let mut row = row_from(s, ui.get_language_index() == 1, selected.contains(&s.id));
+            let vi = ui.get_language_index() == 1;
+            let mut row = row_from(s, vi, selected.contains(&s.id));
+            if let Some((band, color)) = crate::land::swatch(g, s.id) {
+                row.band = band;
+                row.band_color = color;
+            }
+            let done = s.state == TaskState::Completed;
+            let section = if by_day {
+                day_label(finish_time(s), today, vi)
+            } else if library == LIBRARY_NOW && done {
+                let key = if filter.is_empty() { "Done today" } else { "Completed" };
+                ui.invoke_translate(key.into()).to_string()
+            } else {
+                String::new()
+            };
+            if done && (by_day || library == LIBRARY_NOW && filter.is_empty()) {
+                // The heading has the date.
+                row.created_text = clock_text(finish_time(s)).into();
+            } else if library == LIBRARY_NOW {
+                row.created_text = short_time(s.created_at, today).into();
+            }
+            if section != heading {
+                row.section = section.as_str().into();
+                heading = section;
+            }
             // "Paused" would read as the person's own pause.
             if waiting.contains(&s.id) {
                 row.state_label = "In queue".into();
@@ -2858,7 +2906,7 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
     // engine tasks: no id, no actions - every row handler resolves keys
     // through parse_key, which rejects the recovery: keys, so clicks on
     // them are inert. The text filter applies to them like any row.
-    if library == 0 {
+    if notices_in_view(library, &category) {
         if let Some(coordinator) = g.integration.borrow().as_ref() {
             let vietnamese = ui.get_language_index() == 1;
             for entry in coordinator.recovery_entries() {
@@ -2898,27 +2946,6 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
         }
     } else {
         g.tasks.set_vec(rows);
-    }
-
-    // --- Task Detail (Commit 2): focus is separate from selection.
-    // Use the full snapshot list, not the filtered rows, so a filter
-    // change does not close the panel. Refresh never changes the focus;
-    // it only clears it when the focused task no longer exists at all.
-    {
-        let focused_id = g.selection.borrow().focused;
-        match focused_id {
-            Some(fid) => match snapshots.iter().find(|s| s.id == fid) {
-                Some(s) => {
-                    ui.set_detail(detail_from(s, ui.get_language_index() == 1));
-                    ui.set_detail_visible(true);
-                }
-                None => {
-                    g.selection.borrow_mut().focused = None;
-                    ui.set_detail_visible(false);
-                }
-            },
-            None => ui.set_detail_visible(false),
-        }
     }
 
     // --- status (cheap)
@@ -3061,9 +3088,6 @@ fn short_hash(h: &str) -> String {
     format!("{alg}:{:.12}", rest)
 }
 
-/// Build the bottom-panel detail for the focused task, from snapshot data
-/// only. No priority, referer, per-segment speed, or history is invented:
-/// the snapshot does not carry those fields.
 pub(crate) fn transport_labels(s: &TaskSnapshot, vietnamese: bool) -> (&'static str, String) {
     use usagi::store::records::{TransportKind, TransportSummary};
     if matches!(s.transport_summary, TransportSummary::Mixed(_)) {
@@ -3116,89 +3140,53 @@ fn state_label_with_retry(s: &TaskSnapshot, vietnamese: bool) -> String {
     }
 }
 
-fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
-    let (_, mut transport_label) = transport_labels(s, vietnamese);
-    if !s.paths.is_empty() {
-        let paths = s
-            .paths
-            .iter()
-            .map(|path| {
-                let family = match path.family {
-                    usagi::net::http12::Family::V4 => "IPv4",
-                    _ => "IPv6",
-                };
-                let protocols = path
-                    .observed_protocols
-                    .iter()
-                    .map(|p| p.short())
-                    .collect::<Vec<_>>()
-                    .join("/");
-                let state = if path.active_ranges > 0 {
-                    if vietnamese {
-                        "tải"
-                    } else {
-                        "active"
-                    }
-                } else if s.state.is_active() {
-                    if vietnamese {
-                        "chờ"
-                    } else {
-                        "ready"
-                    }
-                } else {
-                    if vietnamese {
-                        "dừng"
-                    } else {
-                        "retired"
-                    }
-                };
-                format!("{family}: {protocols} ({state})")
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-        transport_label = paths;
+/// The connections a file uses: "IPv4: H3 (active), IPv6: H2 (ready)", or the
+/// protocol alone.
+pub(crate) fn connection_text(s: &TaskSnapshot, vietnamese: bool) -> String {
+    if s.paths.is_empty() {
+        return transport_labels(s, vietnamese).1;
     }
-    let percent = if s.state == TaskState::Completed {
-        1.0
-    } else {
-        s.fraction.map(|f| f as f32).unwrap_or(-1.0)
-    };
-    let progress_text = match s.total_size {
-        Some(total) => format!(
-            "{} / {}",
-            crate::num::human_bytes(s.received as f64),
-            crate::num::human_bytes(total as f64)
-        ),
-        None => format!(
-            "{} / {}",
-            crate::num::human_bytes(s.received as f64),
-            if vietnamese {
-                "không rõ kích thước"
+    s
+        .paths
+        .iter()
+        .map(|path| {
+            let family = match path.family {
+                usagi::net::http12::Family::V4 => "IPv4",
+                _ => "IPv6",
+            };
+            let protocols = path
+                .observed_protocols
+                .iter()
+                .map(|p| p.short())
+                .collect::<Vec<_>>()
+                .join("/");
+            let state = if path.active_ranges > 0 {
+                if vietnamese {
+                    "tải"
+                } else {
+                    "active"
+                }
+            } else if s.state.is_active() {
+                if vietnamese {
+                    "chờ"
+                } else {
+                    "ready"
+                }
             } else {
-                "unknown size"
-            }
-        ),
-    };
-    let speed = if s.verify_bps > 0.0 {
-        format!(
-            "{} {}",
-            if vietnamese { "xác minh" } else { "verifying" },
-            crate::num::human_speed(s.verify_bps)
-        )
-    } else if s.state == TaskState::Downloading && s.speed_bps > 0.0 {
-        crate::num::human_speed(s.speed_bps)
-    } else {
-        String::new()
-    };
-    let eta = if s.state == TaskState::Downloading && s.speed_bps > 1.0 && s.eta_secs.is_finite() {
-        if vietnamese {
-            format!("còn {}", util::human_eta(s.eta_secs))
-        } else {
-            format!("{} left", util::human_eta(s.eta_secs))
-        }
-    } else {
-        String::new()
-    };
+                if vietnamese {
+                    "dừng"
+                } else {
+                    "retired"
+                }
+            };
+            format!("{family}: {protocols} ({state})")
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Whether the file was checked against a checksum.
+pub(crate) fn checksum_text(s: &TaskSnapshot, vietnamese: bool) -> String {
     // Checksum status. "Verified" is claimed only when the engine's own
     // finish path must already have run: in crates/core/src/engine/task.rs
     // finish(), a present expected hash with verify_checksums on goes
@@ -3208,105 +3196,91 @@ fn detail_from(s: &TaskSnapshot, vietnamese: bool) -> TaskDetail {
     // So Completed + expected + computed present implies the engine
     // compared the full hashes. A GUI prefix comparison is never used as
     // proof, and both hash fields are previews, not full checksums.
-    let (checksum_status, checksum_verified) = match (&s.expected_hash, &s.computed_hash) {
-        (Some(_), Some(_)) if s.state == TaskState::Completed => (
+    let text = match (&s.expected_hash, &s.computed_hash) {
+        (Some(_), Some(_)) if s.state == TaskState::Completed => {
             if vietnamese {
                 "Đã được engine xác minh"
             } else {
                 "Verified by engine"
             }
-            .to_string(),
-            true,
-        ),
-        (Some(_), Some(_)) => (
+        }
+        (Some(_), Some(_)) => {
             if vietnamese {
                 "Đã tính digest, chưa xác nhận xác minh"
             } else {
                 "Digest computed, verification not confirmed"
             }
-            .to_string(),
-            false,
-        ),
-        (Some(_), None) => (
+        }
+        (Some(_), None) => {
             if vietnamese {
                 "Có checksum kỳ vọng, chưa xác minh"
             } else {
                 "Expected checksum present, not verified"
             }
-            .to_string(),
-            false,
-        ),
-        (None, Some(_)) => (
+        }
+        (None, Some(_)) => {
             if vietnamese {
                 "Đã tính digest, không có checksum kỳ vọng để đối chiếu"
             } else {
                 "Digest computed, no expected checksum to verify against"
             }
-            .to_string(),
-            false,
-        ),
-        (None, None) => (
+        }
+        (None, None) => {
             if vietnamese {
                 "Không có checksum"
             } else {
                 "No checksum provided"
             }
-            .to_string(),
-            false,
-        ),
+        }
     };
-    TaskDetail {
-        id: s.id as f32,
-        key: SharedString::from(s.id.to_string()),
-        name: SharedString::from(display_name(s)),
-        state: SharedString::from(s.state.as_str()),
-        state_label: SharedString::from(state_label_with_retry(s, vietnamese)),
-        percent,
-        progress_text: SharedString::from(progress_text),
-        size_text: SharedString::from(match s.total_size {
-            Some(t) => crate::num::human_bytes(t as f64),
-            None => "unknown size".to_string(),
-        }),
-        speed_text: SharedString::from(speed),
-        eta_text: SharedString::from(eta),
-        transport_label: SharedString::from(transport_label),
-        segments_text: SharedString::from(format!(
-            "{}/{} {} · {} {}",
-            s.segments_done,
-            s.segments_total,
-            if vietnamese { "xong" } else { "done" },
-            s.active_requests,
-            if vietnamese { "yêu cầu" } else { "req" },
-        )),
-        url: SharedString::from(s.url.clone()),
-        dest_dir: SharedString::from(s.dest_dir.clone()),
-        final_path: SharedString::from(s.final_path.clone()),
-        created_text: SharedString::from(util::format_timestamp(s.created_at)),
-        started_text: SharedString::from(
-            s.started_at
-                .map(util::format_timestamp)
-                .unwrap_or_else(|| "-".to_string()),
-        ),
-        finished_text: SharedString::from(
-            s.finished_at
-                .map(util::format_timestamp)
-                .unwrap_or_else(|| "-".to_string()),
-        ),
-        attempts_text: SharedString::from(s.attempts.to_string()),
-        error_text: SharedString::from(error_text(s, vietnamese)),
-        expected_hash_text: SharedString::from(s.expected_hash.clone().unwrap_or_default()),
-        computed_hash_text: SharedString::from(
-            s.computed_hash
-                .as_ref()
-                .map(|h| format!("{:.12}...", digest_of(h)))
-                .unwrap_or_default(),
-        ),
-        checksum_status: SharedString::from(checksum_status),
-        checksum_verified,
-        can_open_file: s.state == TaskState::Completed,
-        can_open_folder: matches!(s.state, TaskState::Completed | TaskState::Paused),
-        accept_ranges: s.accept_ranges,
-        ranges_observed: s.ranges_observed,
+    text.to_string()
+}
+
+/// When a file was done; older records only know when it was added.
+fn finish_time(s: &TaskSnapshot) -> i64 {
+    s.finished_at.unwrap_or(s.created_at)
+}
+
+/// Days since 1970 in the computer's own time.
+fn local_day(millis: i64) -> i64 {
+    let utc = millis.div_euclid(1000);
+    (utc + util::local_offset_secs(utc)).div_euclid(86_400)
+}
+
+/// "10:52".
+fn clock_text(millis: i64) -> String {
+    let text = util::format_timestamp(millis);
+    text.split_once(' ').map_or(text.clone(), |(_, time)| time.into())
+}
+
+/// The time for something of today, the day for anything older.
+fn short_time(millis: i64, today: i64) -> String {
+    if local_day(millis) == today {
+        return clock_text(millis);
+    }
+    let text = util::format_timestamp(millis);
+    text.split(' ').next().unwrap_or_default().to_string()
+}
+
+/// Heading over the files of one day.
+fn day_label(millis: i64, today: i64, vietnamese: bool) -> String {
+    let key = match today - local_day(millis) {
+        0 => "Today",
+        1 => "Yesterday",
+        _ => {
+            let text = util::format_timestamp(millis);
+            let date = text.split(' ').next().unwrap_or_default();
+            let parts: Vec<&str> = date.split('-').collect();
+            return match (vietnamese, parts.as_slice()) {
+                (true, [y, m, d]) => format!("{d}/{m}/{y}"),
+                _ => date.to_string(),
+            };
+        }
+    };
+    if vietnamese {
+        crate::i18n::vi(key).to_string()
+    } else {
+        key.to_string()
     }
 }
 
@@ -3456,27 +3430,9 @@ fn invoke_command(g: &Rc<Gui>, command: Command) {
     }
 }
 
-/// Ctrl-F and View > Find land on the existing filter field. When the command
-/// had to leave another view first, the conditional filter band does not exist
-/// yet, so the next poll re-issues the token once it does.
+/// Ctrl-F and View > Find open the search field in the caption strip.
 fn focus_filter(g: &Rc<Gui>) {
     let Some(ui) = g.ui.upgrade() else { return };
-    let switched = ui.get_view() != 0;
-    ui.invoke_focus_filter();
-    g.filter_focus_pending.set(switched);
-}
-
-fn refresh_focus(g: &Rc<Gui>) {
-    if !g.filter_focus_pending.get() {
-        return;
-    }
-    let Some(ui) = g.ui.upgrade() else { return };
-    g.filter_focus_pending.set(false);
-    // The command already switched to the task list, so a different view here
-    // means the user navigated away since: the request is dropped, not queued.
-    if ui.get_view() != 0 {
-        return;
-    }
     ui.invoke_focus_filter();
 }
 
@@ -3565,6 +3521,8 @@ fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
         can_dismiss: false,
         hash_text: SharedString::from(hash),
         glyph: SharedString::from(glyph_for(&name)),
+        host: crate::quick_add::host_of(&s.url).into(),
+        ..Default::default()
     }
 }
 
@@ -3588,6 +3546,7 @@ fn recovery_row(e: &RecoveryEntry, _vietnamese: bool) -> TaskRow {
         Some(o) => format!("Browser integration needs recovery ({o})"),
         None => "Browser integration needs recovery".to_string(),
     };
+    let host = crate::quick_add::host_of(&url);
     TaskRow {
         id: -1.0,
         key: SharedString::from(format!("recovery:{}", e.tx)),
@@ -3620,6 +3579,8 @@ fn recovery_row(e: &RecoveryEntry, _vietnamese: bool) -> TaskRow {
         can_dismiss: false,
         hash_text: SharedString::from(""),
         glyph: SharedString::from(glyph_for(&name)),
+        host: host.into(),
+        ..Default::default()
     }
 }
 
@@ -3673,6 +3634,8 @@ fn notice_row(notice: &ExpiredNotice, vietnamese: bool) -> TaskRow {
         } else {
             glyph_for(&name)
         }),
+        host: crate::quick_add::host_of(&notice.url).into(),
+        ..Default::default()
     }
 }
 
@@ -3898,86 +3861,6 @@ fn update_add_preview(g: &Rc<Gui>) {
     ui.set_add_preview(SharedString::from(preview));
 }
 
-/// Which sidebar heading the user toggled. General is not collapsible.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SidebarSection {
-    Library,
-    Categories,
-}
-
-/// The two flags the sidebar renders. Kept as a pair so a failed save
-/// restores both, not only the one the click changed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct SidebarFlags {
-    library: bool,
-    categories: bool,
-}
-
-fn sidebar_flags(settings: &Settings) -> SidebarFlags {
-    SidebarFlags {
-        library: settings.sidebar_library_collapsed,
-        categories: settings.sidebar_categories_collapsed,
-    }
-}
-
-fn copy_sidebar_flags(from: &Settings, to: &mut Settings) {
-    to.sidebar_library_collapsed = from.sidebar_library_collapsed;
-    to.sidebar_categories_collapsed = from.sidebar_categories_collapsed;
-}
-
-/// Restore-defaults payload. Every other field returns to `Settings::default`;
-/// the collapse flags stay at whatever the engine currently has stored.
-fn settings_for_reset(live: &Settings) -> Settings {
-    let mut defaults = Settings::default();
-    copy_sidebar_flags(live, &mut defaults);
-    defaults
-}
-
-/// One heading click, applied to a copy of the live settings. Other fields,
-/// including the other section's flag, are unchanged.
-fn toggled_sidebar(current: &Settings, section: SidebarSection) -> Settings {
-    let mut next = current.clone();
-    match section {
-        SidebarSection::Library => {
-            next.sidebar_library_collapsed = !current.sidebar_library_collapsed;
-        }
-        SidebarSection::Categories => {
-            next.sidebar_categories_collapsed = !current.sidebar_categories_collapsed;
-        }
-    }
-    next
-}
-
-/// Flags the sidebar must show after an acknowledged save. `Err` means the
-/// disk write failed, so the pre-click snapshot wins.
-fn sidebar_after_save(before: SidebarFlags, saved: Result<SidebarFlags, ()>) -> SidebarFlags {
-    match saved {
-        Ok(flags) => flags,
-        Err(()) => before,
-    }
-}
-
-/// Persist one heading toggle through `Engine::save_settings` and paint the
-/// sidebar from the result. A failed write toasts the error and puts the
-/// previous flags back; the in-memory settings are left untouched by the
-/// engine on that path.
-fn apply_sidebar_toggle(g: &Rc<Gui>, section: SidebarSection) {
-    let Some(ui) = g.ui.upgrade() else { return };
-    let before_settings = g.engine.settings();
-    let before = sidebar_flags(&before_settings);
-    let next = toggled_sidebar(&before_settings, section);
-    let shown = match g.engine.save_settings(next) {
-        Ok(()) => sidebar_after_save(before, Ok(sidebar_flags(&g.engine.settings()))),
-        Err(error) => {
-            let shown = sidebar_after_save(before, Err(()));
-            toast(g, error.to_string(), true);
-            shown
-        }
-    };
-    ui.set_sidebar_library_collapsed(shown.library);
-    ui.set_sidebar_categories_collapsed(shown.categories);
-}
-
 fn save_settings(g: &Rc<Gui>) {
     save_settings_with(g, false);
 }
@@ -4034,9 +3917,6 @@ fn save_settings_with(g: &Rc<Gui>, quiet: bool) {
         5 => "trace".into(),
         _ => "info".into(),
     };
-    // The form has no collapse controls. Re-read the live flags so a Save
-    // cannot write an older snapshot over a toggle that already landed.
-    copy_sidebar_flags(&g.engine.settings(), &mut s);
     s.sanitize();
     match g.engine.update_settings(s.clone()) {
         Ok(()) => {
@@ -5166,7 +5046,8 @@ fn follow_native_theme(ui: &AppWindow) {
     let theme = ui.global::<crate::Theme>();
     theme.set_reduced_transparency(reduce);
     theme.set_mica_active(mica_active);
-    crate::glyphs::dress(&ui.global(), &theme);
+    crate::glyphs::dress(&ui.global(), &theme, &ui.global(), &ui.global());
+    ui.global::<crate::LandPage>().invoke_repaint();
     crate::tray::set_menu_theme(dark);
     crate::first_frame::set_background(ui.get_first_frame_bg());
 }
@@ -5294,8 +5175,6 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
     ui.set_set_capture_send_context(s.capture.send_context);
     ui.set_set_capture_auto_start(s.capture.browser_may_start_udm);
     ui.set_set_capture_ask(s.capture.ask);
-    ui.set_sidebar_library_collapsed(s.sidebar_library_collapsed);
-    ui.set_sidebar_categories_collapsed(s.sidebar_categories_collapsed);
 }
 
 fn transport_from_index(i: i32) -> TransportPref {
@@ -5779,10 +5658,10 @@ pub(crate) fn gui_for_test_with_ui(
         detail: RefCell::new(crate::detail_window::DetailSession::default()),
         manual_detail: RefCell::new(crate::detail_manual::ManualSession::default()),
         quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
-        filter_focus_pending: Cell::new(false),
         queue_page: RefCell::default(),
         after_done: RefCell::default(),
         taskbar: RefCell::default(),
+        land: RefCell::default(),
         toast_clicks: std::sync::mpsc::channel().1,
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
@@ -6354,12 +6233,9 @@ mod s2_render_tests {
                     ui.set_tasks(ModelRc::new(VecModel::from(vec![row_from(
                         &task, vietnamese, false,
                     )])));
-                    let detail = detail_from(&task, vietnamese);
-                    assert_eq!(detail.transport_label.lines().count(), 2);
-                    assert!(detail.transport_label.contains("IPv4: H3"));
-                    assert!(detail.transport_label.contains("IPv6: H2"));
-                    ui.set_detail(detail);
-                    ui.set_detail_visible(true);
+                    let connections = connection_text(&task, vietnamese);
+                    assert!(connections.contains("IPv4: H3"));
+                    assert!(connections.contains("IPv6: H2"));
                     window.set_size(slint::PhysicalSize::new(width, height));
                     window.request_redraw();
                     let mut pixels = vec![slint::Rgb8Pixel::default(); (width * height) as usize];
@@ -6400,9 +6276,10 @@ mod s2_render_tests {
         );
         task.paths[0].active_ranges = 0;
         task.paths[0].observed_protocols.push(TransportKind::Http2);
-        let detail = detail_from(&task, false);
-        assert!(detail.transport_label.contains("IPv4: H3/H2 (ready)"));
-        assert!(detail.transport_label.contains("IPv6: H2 (active)"));
+        assert_eq!(
+            connection_text(&task, false),
+            "IPv4: H3/H2 (ready), IPv6: H2 (active)"
+        );
         ui.hide().unwrap();
     }
 }
@@ -7027,6 +6904,7 @@ mod a1_render_tests {
         crate::queue_page::wire(&ui, &g);
         crate::after_done::wire(&ui, &g);
         crate::net_page::wire(&ui, &g);
+        crate::land::wire(&ui, &g);
         ui.invoke_focus_root();
         refresh_ui(&g);
         // Park the pointer on the empty bar. Hover is pointer-driven and the
@@ -7299,48 +7177,26 @@ mod a1_render_tests {
         ui.invoke_menu_command("columns".into());
         assert_eq!(ui.get_view(), 0);
 
-        // Find from another view switches first, then re-issues the token on the
-        // next poll because the conditional filter band did not exist yet.
+        // Find opens the search field in the caption strip from any page.
         ui.set_view(3);
         let token = ui.get_filter_focus_token();
         ui.invoke_menu_command("find".into());
         assert_eq!(ui.get_view(), 0);
         assert_eq!(ui.get_filter_focus_token(), token + 1);
-        assert!(g.filter_focus_pending.get());
-        refresh_focus(g);
-        assert!(!g.filter_focus_pending.get());
-        assert_eq!(ui.get_filter_focus_token(), token + 2);
 
-        // Navigating away drops the pending request instead of queueing it.
-        ui.set_view(3);
-        ui.invoke_menu_command("find".into());
-        let token = ui.get_filter_focus_token();
-        ui.set_view(2);
-        refresh_focus(g);
-        assert!(!g.filter_focus_pending.get());
-        assert_eq!(
-            ui.get_filter_focus_token(),
-            token,
-            "a dropped request must not steal focus later"
-        );
-        assert_eq!(ui.get_view(), 2);
-
-        // Already on the list: one token, nothing pending.
+        // Already on the list.
         ui.set_view(0);
         let token = ui.get_filter_focus_token();
         ui.invoke_menu_command("find".into());
         assert_eq!(ui.get_filter_focus_token(), token + 1);
-        assert!(!g.filter_focus_pending.get());
 
         // The keyboard alias is the same Rust path, driven by real key events.
         ui.set_view(3);
         let token = ui.get_filter_focus_token();
+        f.render("a1-find-from-about", (1040, 640));
         f.ctrl_f();
         assert_eq!(ui.get_view(), 0, "Ctrl-F must reach the shell capture");
         assert_eq!(ui.get_filter_focus_token(), token + 1);
-        assert!(g.filter_focus_pending.get());
-        refresh_focus(g);
-        assert!(!g.filter_focus_pending.get());
 
         // Pause all / Resume all through the menu equal the tray/bulk path, and
         // the painted enablement flips with the same predicate.
@@ -7744,7 +7600,7 @@ mod a1_render_tests {
         f.ui.set_view(2);
         f.ui.set_set_guide_open(1);
         let _ = f.render("fb3-close-button-layout", (1040, 640));
-        f.click(835.0, 440.0);
+        f.click(835.0, 464.0);
         assert_eq!(
             f.ui.get_set_guide_open(),
             0,
@@ -8243,12 +8099,13 @@ mod category_view_tests {
     use usagi::integration::DiscoveryEntry;
     use usagi::store::records::TaskState;
 
+    use super::{day_label, local_day};
     use super::{
         badge_text, category_bucket, category_item_label, collect_expired_notices, notice_row,
         notice_row_key, notices_in_view, parse_key, parse_notice_row_key, pass_task_list,
         status_matches, CategoryCache, CategoryRule, ExpiredNotice, ViewTask,
         EXPIRED_INTEGRATION_TEXT, LIBRARY_ACTIVE, LIBRARY_ALL, LIBRARY_FAILED, LIBRARY_FINISHED,
-        LIBRARY_UNFINISHED,
+        LIBRARY_NOW, LIBRARY_UNFINISHED,
     };
 
     fn view<'a>(filename: &'a str, url: &'a str, state: TaskState) -> ViewTask<'a> {
@@ -8256,6 +8113,7 @@ mod category_view_tests {
             filename,
             url,
             state,
+            today: false,
         }
     }
 
@@ -8318,6 +8176,31 @@ mod category_view_tests {
     }
 
     #[test]
+    fn the_downloading_page_has_the_unfinished_and_what_is_done_today() {
+        let rules = default_categories();
+        let mut cache = CategoryCache::new();
+        let mut tasks = mixed();
+        let mut names = |tasks: &[ViewTask<'_>], filter: &str| {
+            let list = pass_task_list(tasks, &rules, &mut cache, LIBRARY_NOW, "", filter);
+            visible_names(tasks, &list.visible).len()
+        };
+        assert_eq!(names(&tasks, ""), 5, "the old finished report is left out");
+        assert_eq!(names(&tasks, "report"), 1, "a search looks through everything");
+        tasks[0].today = true;
+        assert_eq!(names(&tasks, ""), 6);
+    }
+
+    #[test]
+    fn a_day_gets_a_name_or_its_date() {
+        let at = 1_798_000_000_000;
+        let today = local_day(at);
+        assert_eq!(day_label(at, today, false), "Today");
+        assert_eq!(day_label(at - 86_400_000, today, true), "Hôm qua");
+        let date = day_label(at - 3 * 86_400_000, today, true);
+        assert_eq!(date.matches('/').count(), 2, "{date}");
+    }
+
+    #[test]
     fn empty_filename_and_none_classification_land_in_other() {
         let rules = default_categories();
         assert_eq!(category_bucket("", &rules), "other");
@@ -8347,20 +8230,20 @@ mod category_view_tests {
         ];
         for state in states {
             assert_eq!(
-                status_matches(LIBRARY_FINISHED, state),
+                status_matches(LIBRARY_FINISHED, state, false),
                 state == TaskState::Completed,
                 "finished must be the completed set for {state:?}"
             );
             assert_eq!(
-                status_matches(LIBRARY_UNFINISHED, state),
+                status_matches(LIBRARY_UNFINISHED, state, false),
                 state != TaskState::Completed,
                 "unfinished must be everything except completed for {state:?}"
             );
         }
-        assert!(status_matches(LIBRARY_UNFINISHED, TaskState::Failed));
-        assert!(!status_matches(LIBRARY_UNFINISHED, TaskState::Completed));
-        assert!(!status_matches(LIBRARY_ACTIVE, TaskState::Failed));
-        assert!(status_matches(LIBRARY_ACTIVE, TaskState::Paused));
+        assert!(status_matches(LIBRARY_UNFINISHED, TaskState::Failed, false));
+        assert!(!status_matches(LIBRARY_UNFINISHED, TaskState::Completed, false));
+        assert!(!status_matches(LIBRARY_ACTIVE, TaskState::Failed, false));
+        assert!(status_matches(LIBRARY_ACTIVE, TaskState::Paused, false));
     }
 
     #[test]
@@ -8547,191 +8430,6 @@ mod category_view_tests {
         assert!(row.error_text.contains("was not downloaded"));
         let vietnamese = notice_row(&notice, true);
         assert!(vietnamese.error_text.contains("chưa được tải"));
-    }
-}
-
-#[cfg(test)]
-mod resume_support_detail {
-    use super::{detail_from, TaskSnapshot};
-    use usagi::store::records::{TaskState, TransportSummary};
-
-    fn snap(accept_ranges: bool, ranges_observed: bool) -> TaskSnapshot {
-        TaskSnapshot {
-            id: 7,
-            url: "https://example.com/a.bin".into(),
-            filename: "a.bin".into(),
-            dest_dir: "C:/dl".into(),
-            state: TaskState::Paused,
-            state_label: "Paused".into(),
-            total_size: None,
-            received: 0,
-            fraction: None,
-            speed_bps: 0.0,
-            avg_speed_bps: 0.0,
-            eta_secs: f64::INFINITY,
-            segments_done: 0,
-            segments_total: 1,
-            active_requests: 0,
-            error: None,
-            transport: None,
-            transport_summary: TransportSummary::Unknown,
-            paths: Vec::new(),
-            created_at: 0,
-            started_at: None,
-            finished_at: None,
-            final_path: "C:/dl/a.bin".into(),
-            expected_hash: None,
-            computed_hash: None,
-            attempts: 0,
-            segment_retry: None,
-            verify_bps: 0.0,
-            accept_ranges,
-            ranges_observed,
-        }
-    }
-
-    #[test]
-    fn detail_carries_the_three_range_states() {
-        let unknown = detail_from(&snap(false, false), false);
-        assert!(!unknown.ranges_observed);
-        assert!(!unknown.accept_ranges);
-
-        let unsupported = detail_from(&snap(false, true), false);
-        assert!(unsupported.ranges_observed);
-        assert!(!unsupported.accept_ranges);
-
-        let supported = detail_from(&snap(true, true), true);
-        assert!(supported.ranges_observed);
-        assert!(supported.accept_ranges);
-    }
-}
-
-/// Sidebar collapse: the heading click goes through `Engine::save_settings`,
-/// a reload matches, and a failed write puts the previous flags back.
-#[cfg(test)]
-mod sidebar_collapse_tests {
-    use super::{
-        settings_for_reset, sidebar_after_save, sidebar_flags, toggled_sidebar, SidebarFlags,
-        SidebarSection,
-    };
-    use usagi::config::Settings;
-
-    struct EngineDir {
-        root: std::path::PathBuf,
-    }
-
-    impl Drop for EngineDir {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.root);
-        }
-    }
-
-    fn idle_engine(root: &std::path::Path) -> usagi::Engine {
-        std::fs::create_dir_all(root.join("downloads")).unwrap();
-        usagi::EngineBuilder::new()
-            .paths(usagi::Paths {
-                root: root.to_path_buf(),
-                db_file: root.join("test.redb"),
-                log_file: root.join("logs").join("test.log"),
-                temp_dir: root.join("tmp"),
-                default_download_dir: root.join("downloads"),
-                portable: true,
-                exe_dir: Some(root.to_path_buf()),
-            })
-            .idle(true)
-            .worker_threads(2)
-            .build()
-            .expect("idle engine")
-    }
-
-    fn fresh_dir() -> EngineDir {
-        let root = std::env::temp_dir().join(format!(
-            "udm-sidebar-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|elapsed| elapsed.as_nanos())
-                .unwrap_or(0)
-        ));
-        EngineDir { root }
-    }
-
-    /// What the UI handler does, without a window: save, then choose the
-    /// flags the sidebar is allowed to show.
-    fn apply_toggle(
-        engine: &usagi::Engine,
-        section: SidebarSection,
-    ) -> (SidebarFlags, Result<(), String>) {
-        let before = sidebar_flags(&engine.settings());
-        let next = toggled_sidebar(&engine.settings(), section);
-        match engine.save_settings(next) {
-            Ok(()) => (
-                sidebar_after_save(before, Ok(sidebar_flags(&engine.settings()))),
-                Ok(()),
-            ),
-            Err(error) => (sidebar_after_save(before, Err(())), Err(error.to_string())),
-        }
-    }
-
-    #[test]
-    fn toggle_round_trip_matches_the_reloaded_settings() {
-        let dir = fresh_dir();
-        let expected = {
-            let engine = idle_engine(&dir.root);
-            let (shown, saved) = apply_toggle(&engine, SidebarSection::Library);
-            assert!(saved.is_ok());
-            assert!(shown.library);
-            assert!(!shown.categories);
-            assert_eq!(shown, sidebar_flags(&engine.settings()));
-            // The other section and an unrelated field stay put.
-            let again = toggled_sidebar(&engine.settings(), SidebarSection::Categories);
-            assert!(again.sidebar_library_collapsed);
-            assert!(again.sidebar_categories_collapsed);
-            assert_eq!(again.segments_per_task, engine.settings().segments_per_task);
-            engine.save_settings(again).unwrap();
-            let live = sidebar_flags(&engine.settings());
-            assert!(live.library && live.categories);
-            engine.shutdown();
-            live
-        };
-        let engine = idle_engine(&dir.root);
-        assert_eq!(sidebar_flags(&engine.settings()), expected);
-        engine.shutdown();
-    }
-
-    #[test]
-    fn failed_save_reverts_the_sidebar_and_leaves_disk_unchanged() {
-        let dir = fresh_dir();
-        let engine = idle_engine(&dir.root);
-        let (shown, saved) = apply_toggle(&engine, SidebarSection::Library);
-        assert!(saved.is_ok() && shown.library);
-        engine.store().fail_next_settings_saves(1);
-        let (reverted, failed) = apply_toggle(&engine, SidebarSection::Categories);
-        let message = failed.expect_err("injected failure");
-        assert!(
-            message.contains("injected settings save failure"),
-            "{message}"
-        );
-        assert!(reverted.library);
-        assert!(!reverted.categories);
-        assert_eq!(reverted, sidebar_flags(&engine.settings()));
-        engine.shutdown();
-    }
-
-    #[test]
-    fn reset_keeps_sidebar_flags_and_restores_other_fields() {
-        let mut live = Settings::default();
-        live.sidebar_library_collapsed = true;
-        live.sidebar_categories_collapsed = false;
-        live.segments_per_task = 20;
-        let reset = settings_for_reset(&live);
-        assert!(reset.sidebar_library_collapsed);
-        assert!(!reset.sidebar_categories_collapsed);
-        assert_eq!(
-            reset.segments_per_task,
-            Settings::default().segments_per_task
-        );
-        assert_ne!(reset.segments_per_task, 20);
     }
 }
 
@@ -10145,19 +9843,17 @@ mod completion_open_tests {
         // Select row -> detail populates; deselecting that last selected row hides it.
         f.ui.invoke_list_key_action("down".into(), false);
         assert_eq!(f.ui.get_selected_count(), 1);
-        assert!(f.ui.get_detail_visible());
+        assert!(f.g.selection.borrow().focused.is_some());
         f.ui.invoke_toggle_selection(order[0].to_string().into());
         assert_eq!(f.ui.get_selected_count(), 0);
-        assert!(!f.ui.get_detail_visible());
         assert_eq!(f.g.selection.borrow().focused, None);
 
         // Selecting another row repopulates detail; the explicit clear path hides it.
         f.ui.invoke_toggle_selection(order[1].to_string().into());
-        assert!(f.ui.get_detail_visible());
+        assert!(f.g.selection.borrow().focused.is_some());
         assert_eq!(f.g.selection.borrow().focused, Some(order[1]));
         f.ui.invoke_clear_selection();
         assert_eq!(f.ui.get_selected_count(), 0);
-        assert!(!f.ui.get_detail_visible());
         assert_eq!(f.g.selection.borrow().focused, None);
 
         // Negative case: while a selected task is actively transferring, deselecting
@@ -10172,7 +9868,7 @@ mod completion_open_tests {
                 .unwrap();
         refresh_ui(&f.g);
         f.ui.invoke_toggle_selection(active_id.to_string().into());
-        assert!(f.ui.get_detail_visible());
+        assert!(f.g.selection.borrow().focused.is_some());
         f.g.engine.resume(active_id).unwrap();
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
@@ -10188,12 +9884,10 @@ mod completion_open_tests {
         }
         f.ui.invoke_toggle_selection(active_id.to_string().into());
         assert_eq!(f.g.selection.borrow().focused, None);
-        assert!(!f.ui.get_detail_visible());
         for _ in 0..3 {
             f.g.engine.save_settings(f.g.engine.settings()).unwrap();
             refresh_ui(&f.g);
             assert_eq!(f.g.selection.borrow().focused, None);
-            assert!(!f.ui.get_detail_visible());
         }
     }
 
@@ -10211,15 +9905,15 @@ mod completion_open_tests {
                 .filter_map(|r| parse_key(r.key.as_str()))
                 .collect();
         f.ui.invoke_toggle_selection(order[0].to_string().into());
-        assert!(f.ui.get_detail_visible());
+        assert!(f.g.selection.borrow().focused.is_some());
         let selected = settled_pixels(&window);
 
         f.ui.invoke_toggle_selection(order[0].to_string().into());
-        assert!(!f.ui.get_detail_visible());
+        assert_eq!(f.g.selection.borrow().focused, None);
         let deselected = settled_pixels(&window);
         assert_ne!(
             selected, deselected,
-            "deselecting the final row must repaint the detail pane closed"
+            "deselecting the final row must take the command bar away"
         );
 
         if let Some(root) = std::env::var_os("UDM_ITEM20_RENDER_DIR") {
@@ -10257,7 +9951,7 @@ mod completion_open_tests {
         // Down selects first row and updates detail focus.
         f.ui.invoke_list_key_action("down".into(), false);
         assert_eq!(f.ui.get_selected_count(), 1);
-        assert!(f.ui.get_detail_visible());
+        assert!(f.g.selection.borrow().focused.is_some());
         assert_eq!(f.g.selection.borrow().focused, Some(order[0]));
 
         // Shift+Down extends range over display order.
@@ -10284,7 +9978,7 @@ mod completion_open_tests {
         f.g.engine.save_settings(f.g.engine.settings()).unwrap();
         refresh_ui(&f.g);
         assert_eq!(f.ui.get_selected_count(), 0);
-        assert!(!f.ui.get_detail_visible());
+        assert_eq!(f.g.selection.borrow().focused, None);
     }
 
     #[test]
@@ -10395,14 +10089,14 @@ mod completion_open_tests {
     }
 
     /// The General page's Color mode control is one segmented row (Follow
-    /// Windows | Light | Dark) on the right of the second card row (the
-    /// Theme picker is the first, 48 px tall), at y 255 in a 1040 x 640
+    /// Windows | Light | Dark) on the right of the card row under the
+    /// theme pictures, at y 410 in a 1040 x 640
     /// window. Segment widths follow the label, so
     /// walk in from the right edge until the click lands the wanted pref
     /// (0 dark, 1 light, 2 follow Windows). Fails if the control is inert.
     fn click_theme_segment(f: &a1_render_tests::Fixture, want_pref: i32) {
         for x in (636..=951).rev().step_by(6) {
-            f.click(x as f32, 255.0);
+            f.click(x as f32, 410.0);
             if f.ui.get_theme_pref() == want_pref {
                 return;
             }
@@ -10839,7 +10533,7 @@ mod completion_open_tests {
         }));
 
         // Click the first row to focus the downloads list-scope and select row 0.
-        f.click(350.0, 238.0);
+        f.click(350.0, 165.0);
         let mut px_selected = vec![slint::Rgb8Pixel::default(); 1040 * 640];
         window.request_redraw();
         let _ = window.draw_if_needed(|r| {

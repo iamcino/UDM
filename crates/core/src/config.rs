@@ -91,9 +91,29 @@ impl ConflictPolicy {
 }
 
 /// Theme families the desktop app knows, in picker order (the GUI's
-/// `UdmState.theme-families` lists the same names). Saved by name so a new
+/// `ThemeTiles` lists the same themes). Saved by name so a new
 /// theme can be inserted anywhere without changing anyone's choice.
-pub const THEME_NAMES: &[&str] = &["cinder", "liquid-glass"];
+pub const THEME_NAMES: &[&str] = &[
+    "cinder",
+    "liquid-glass",
+    "porcelain",
+    "crystal",
+    "paper",
+    "ink",
+    "knitted",
+];
+
+/// What the extension shows for a theme it does not know: the plain theme in
+/// the accent nearest to the colour of the material.
+fn for_extension<'a>(theme_name: &'a str, accent: &'a str) -> (&'a str, &'a str) {
+    match theme_name {
+        "porcelain" | "crystal" => ("cinder", "blue"),
+        "paper" => ("cinder", "orange"),
+        "ink" => ("cinder", "purple"),
+        "knitted" => ("cinder", "pink"),
+        _ => (theme_name, accent),
+    }
+}
 
 /// Appearance snapshot for the browser extension (wire v2 `hello`, field
 /// `appearance`). Read by key from the serialized Settings so whatever theme
@@ -121,6 +141,7 @@ pub fn appearance_from_value(v: &serde_json::Value) -> serde_json::Value {
         .get("accent")
         .and_then(serde_json::Value::as_str)
         .unwrap_or("blue");
+    let (theme_name, accent) = for_extension(theme_name, accent);
     serde_json::json!({"theme": theme, "theme_name": theme_name, "frosted": frosted, "accent": accent})
 }
 

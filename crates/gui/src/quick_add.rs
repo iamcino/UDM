@@ -1065,7 +1065,7 @@ fn paint(g: &Rc<Gui>) {
     }
     if let Some(main) = g.ui.upgrade() {
         crate::kit_frame::follow_main_theme(&main, &window.global::<crate::Theme>());
-        crate::glyphs::dress(&window.global(), &window.global());
+        crate::glyphs::dress(&window.global(), &window.global(), &window.global(), &window.global());
     }
     window.set_url_text(SharedString::from(draft.url.clone()));
     window.set_filename_text(SharedString::from(draft.filename.clone()));
@@ -1118,7 +1118,7 @@ fn paint(g: &Rc<Gui>) {
 
 /// Host of a link for the file card ("releases.ubuntu.com"): scheme,
 /// user info, port and path dropped. Empty when the text has no host.
-fn host_of(url: &str) -> String {
+pub(crate) fn host_of(url: &str) -> String {
     let rest = url.trim();
     let rest = rest.split_once("://").map(|(_, tail)| tail).unwrap_or("");
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");

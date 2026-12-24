@@ -139,6 +139,34 @@ fn build_quickadd(language: i32, theme: i32) -> QuickAddWindow {
     ui
 }
 
+/// The details window in every theme, not a check: env UDM_THEME_RENDER_DIR.
+#[test]
+fn detail_themes_render_dump() {
+    let Some(dir) = std::env::var_os("UDM_THEME_RENDER_DIR").map(std::path::PathBuf::from) else {
+        return;
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    install();
+    for family in 0..usagi::config::THEME_NAMES.len() as i32 {
+        for theme in [0, 1] {
+            let ui = build_detail(1, theme);
+            ui.set_theme_family(family);
+            ui.invoke_apply_appearance();
+            crate::glyphs::dress(&ui.global(), &ui.global(), &ui.global(), &ui.global());
+            crate::land::wire_pictures(&ui.global());
+            ui.set_status_text("Đang tải".into());
+            let parts = [(250, 250), (250, 210), (250, 120), (250, 180), (250, 20), (250, 90), (250, 0), (250, 140)];
+            ui.set_parts(crate::land::parts_text(&parts).as_str().into());
+            let window = crate::state::test_platform::latest_window();
+            let height = ui.get_fit_height().round() as u32;
+            let px = render_frame(&window, 560, height);
+            let bytes: Vec<u8> = px.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+            let name = format!("{family}-{}-chi-tiet.png", if theme == 1 { "sang" } else { "toi" });
+            image::save_buffer(dir.join(name), &bytes, 560, height, image::ColorType::Rgb8).unwrap();
+        }
+    }
+}
+
 fn build_detail(language: i32, theme: i32) -> DetailWindow {
     let ui = DetailWindow::new().unwrap();
     ui.global::<crate::I18n>().on_translate(|key, language| {
@@ -810,10 +838,14 @@ fn landing_dialog_pictures() {
             ui.set_average_text(num("17.9 MiB/s"));
             ui.set_eta_text("2:11".into());
             ui.set_started_text("2026-12-23 09:12".into());
+            crate::land::wire_pictures(&ui.global());
+            let parts = [(100, 100), (100, 81), (100, 64), (100, 72), (100, 38), (100, 59), (100, 31), (100, 51)];
+            ui.set_parts(crate::land::parts_text(&parts).as_str().into());
             let window = crate::state::test_platform::latest_window();
             window.dispatch_event(scale(2.0));
-            let pixels = render_frame(&window, 1120, 952);
-            save(&dir, &format!("details-{t}-{l}.png"), &pixels, 1120, 952);
+            let height = 2 * ui.get_fit_height().round() as u32;
+            let pixels = render_frame(&window, 1120, height);
+            save(&dir, &format!("details-{t}-{l}.png"), &pixels, 1120, height);
             window.dispatch_event(scale(1.0));
             ui.hide().unwrap();
         }

@@ -8,9 +8,8 @@ use slint::ComponentHandle;
 
 const W: u32 = 900;
 const H: u32 = 700;
-// SidebarBrandRow sits at (12, 4), 36px tall; the 28px mark is padded 8px
-// from its left and centred, so it spans x 20..48, y 8..36.
-const MARK: (u32, u32) = (20, 8);
+// The 28px mark opens the 44px caption row, 12px from the left.
+const MARK: (u32, u32) = (12, 8);
 
 fn render_frame(
     window: &slint::platform::software_renderer::MinimalSoftwareWindow,

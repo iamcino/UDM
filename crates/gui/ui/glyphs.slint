@@ -89,3 +89,19 @@ export global Glyphs {
     out property <IconData> close: { stroke: "M 6.5 6.5 L 17.5 17.5 M 17.5 6.5 L 6.5 17.5" };
     out property <IconData> dots: { fill: "M 5 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 M 11 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 M 17 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0" };
 }
+
+// Built-in categories have an icon of their own, a category people made has
+// the tag.
+export global CategoryIcons {
+    public pure function of(id: string) -> IconData {
+        if (id == "documents") { return Glyphs.documents; }
+        if (id == "music") { return Glyphs.music; }
+        if (id == "videos") { return Glyphs.videos; }
+        if (id == "images") { return Glyphs.images; }
+        if (id == "archives") { return Glyphs.archives; }
+        if (id == "programs") { return Glyphs.programs; }
+        if (id == "disk-images") { return Glyphs.disk-images; }
+        if (id == "other") { return Glyphs.other; }
+        return Glyphs.tag;
+    }
+}

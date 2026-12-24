@@ -1,0 +1,204 @@
+// The caption row of the main window: logo, the three pages, search and
+// settings. It sits in the strip that also drags the window; src/caption.rs
+// tells Windows which parts of the strip take clicks.
+import { Theme, Icon, IconData, Motion, KeyFace, Material } from "@cino-ui";
+import { UdmState } from "state.slint";
+import { UdmMark } from "brand.slint";
+import { I18n } from "i18n.slint";
+import { Glyphs } from "glyphs.slint";
+import { ToolbarField, SquircleButton } from "widgets.slint";
+
+export component PageTab inherits Rectangle {
+    in property <IconData> icon;
+    in property <string> label;
+    in property <string> count;
+    in property <bool> current;
+    out property <bool> focused: fs.has-focus;
+    callback clicked();
+    width: row.preferred-width;
+    height: 32px + Theme.line-grow;
+    accessible-role: tab;
+    accessible-label: root.count == "" ? root.label : root.label + ", " + root.count;
+    accessible-item-selected: root.current;
+    accessible-action-default => { root.clicked(); }
+    if UdmState.material && (root.current || touch.has-hover): KeyFace {
+        width: 100%;
+        height: 100%;
+        latches: false;
+        down: touch.pressed;
+        radius: Material.r-small;
+        touch-x: touch.pressed-x;
+        touch-y: touch.pressed-y;
+        opacity: root.current ? 1 : 0.6;
+    }
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: UdmState.radius-control;
+        background: root.current ? (UdmState.material ? transparent : Theme.group)
+            : UdmState.material ? transparent
+            : touch.pressed ? UdmState.nav-selected-hover
+            : touch.has-hover ? Theme.sidebar-sel : transparent;
+        border-width: fs.has-focus ? 2px : root.current && !UdmState.material ? 1px : 0px;
+        border-color: fs.has-focus ? UdmState.accent-ring : Theme.separator;
+        animate background { duration: Motion.fast; easing: ease-out; }
+    }
+    row := HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        spacing: 7px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                width: 18px;
+                height: 18px;
+                icon: root.icon;
+                color: Theme.label;
+            }
+        }
+        // Both weights keep the same room, so the tabs beside stay put.
+        Rectangle {
+            width: wide.preferred-width;
+            wide := Text {
+                visible: false;
+                text: root.label;
+                font-size: 13px * UdmState.text-scale;
+                font-weight: 600;
+            }
+            Text {
+                width: 100%;
+                height: 100%;
+                text: root.label;
+                color: root.current ? Theme.label : Theme.label2;
+                font-size: 13px * UdmState.text-scale;
+                font-weight: root.current ? 600 : 400;
+                vertical-alignment: center;
+            }
+        }
+        if root.count != "": Text {
+            text: root.count;
+            color: Theme.label2;
+            font-size: 13px * UdmState.text-scale;
+            vertical-alignment: center;
+        }
+    }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component CaptionRow inherits Rectangle {
+    in property <int> view;
+    in property <int> library;
+    in property <string> running;
+    in property <string> finished;
+    in property <string> waiting;
+    in-out property <string> filter;
+    in property <int> filter-focus-token;
+    // Room of the window's own buttons at the right.
+    in property <length> buttons;
+    callback go(int, int);
+    // From and to of the parts that take clicks: the left group from the left
+    // edge, the right group from the right edge.
+    callback placed(length, length, length, length);
+
+    property <bool> searching: root.filter != "";
+    height: 44px;
+
+    function report() {
+        root.placed(left.x, left.x + left.width, root.width - right.x - right.width, root.width - right.x);
+    }
+    init => { root.report(); }
+    changed width => { root.report(); }
+    changed filter-focus-token => { root.searching = true; field.ask += 1; }
+    out property <bool> holds-focus: downloads.focused || finished-tab.focused || queues.focused || gear.focused;
+
+    left := HorizontalLayout {
+        x: 12px;
+        y: (root.height - self.height) / 2;
+        width: self.preferred-width;
+        height: 32px + Theme.line-grow;
+        spacing: 4px;
+        changed width => { root.report(); }
+        VerticalLayout {
+            padding-right: 8px;
+            alignment: center;
+            UdmMark {
+                width: 28px;
+                height: 28px;
+                accessible-role: image;
+                accessible-label: "UDM";
+            }
+        }
+        downloads := PageTab {
+            icon: Glyphs.all-downloads;
+            label: I18n.tr("Downloading");
+            count: root.running;
+            current: root.view == 0 && root.library != 2;
+            clicked => { root.go(0, 5); }
+        }
+        finished-tab := PageTab {
+            icon: Glyphs.finished;
+            label: I18n.tr("Completed");
+            count: root.finished;
+            current: root.view == 0 && root.library == 2;
+            clicked => { root.go(0, 2); }
+        }
+        queues := PageTab {
+            icon: Glyphs.queued;
+            label: I18n.tr("Queues");
+            count: root.waiting;
+            current: root.view == 4;
+            clicked => { root.go(4, root.library); }
+        }
+    }
+
+    right := HorizontalLayout {
+        x: root.width - root.buttons - 8px - self.width;
+        y: (root.height - self.height) / 2;
+        width: self.preferred-width;
+        height: 32px + Theme.line-grow;
+        spacing: 4px;
+        changed width => { root.report(); }
+        field := Rectangle {
+            property <int> ask;
+            width: root.searching ? 220px : 0px;
+            visible: root.searching;
+            if root.searching: ToolbarField {
+                width: 220px;
+                height: parent.height;
+                text <=> root.filter;
+                focus-token: field.ask;
+                focus-at-start: true;
+                placeholder: I18n.tr("Search downloads");
+                has-lead: true;
+                lead: Glyphs.search;
+                dismissed => { root.filter = ""; root.searching = false; finder.take-focus(); }
+            }
+        }
+        finder := SquircleButton {
+            extent: parent.height;
+            icon: root.searching ? Glyphs.close : Glyphs.search;
+            tip: root.searching ? I18n.tr("Close search") : I18n.tr("Search downloads");
+            clicked => {
+                root.filter = "";
+                root.searching = !root.searching;
+            }
+        }
+        gear := SquircleButton {
+            extent: parent.height;
+            icon: Glyphs.settings;
+            tip: I18n.tr("Settings");
+            clicked => { root.go(2, root.library); }
+        }
+    }
+}

@@ -368,6 +368,10 @@ pub struct DetailModel {
     pub started_text: String,
     /// Average speed since the transfer started, empty when unknown.
     pub average_text: String,
+    /// Every connection by address family, for the tooltip.
+    pub connections_help: String,
+    /// What came of the checksum; empty when there is none.
+    pub checksum_text: String,
 }
 
 /// Category glyph id for a file name, from the same extension table the
@@ -487,6 +491,8 @@ fn waiting_model(
         transport_text: String::new(),
         started_text: MISSING.into(),
         average_text: String::new(),
+        connections_help: String::new(),
+        checksum_text: String::new(),
     }
 }
 
@@ -525,6 +531,8 @@ fn closed_model(identity: &DetailIdentity<'_>, message: &str, vietnamese: bool) 
         transport_text: String::new(),
         started_text: MISSING.into(),
         average_text: String::new(),
+        connections_help: String::new(),
+        checksum_text: String::new(),
     }
 }
 
@@ -563,6 +571,8 @@ fn gone_model(identity: &DetailIdentity<'_>, vietnamese: bool) -> DetailModel {
         transport_text: String::new(),
         started_text: MISSING.into(),
         average_text: String::new(),
+        connections_help: String::new(),
+        checksum_text: String::new(),
     }
 }
 
@@ -658,6 +668,11 @@ fn live_model(
             .map(util::format_timestamp)
             .unwrap_or_else(|| MISSING.into()),
         average_text: average_speed_text(snapshot, util::now_millis()),
+        connections_help: crate::state::connection_text(snapshot, vietnamese),
+        checksum_text: match (&snapshot.expected_hash, &snapshot.computed_hash) {
+            (None, None) => String::new(),
+            _ => crate::state::checksum_text(snapshot, vietnamese),
+        },
     }
 }
 

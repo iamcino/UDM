@@ -7,7 +7,7 @@
 //   * one accent colour; buttons are quiet until hovered
 //   * controls are compact: 28-30px tall, 7px radius
 
-import { Theme, Icon, IconData, Cino, NumberBox, TextField, FocusRing, SmoothRect, InputModality, ResizeFrame, TitleBar, WindowFrame } from "@cino-ui";
+import { Theme, Icon, IconData, Cino, NumberBox, TextField, FocusRing, SmoothRect, InputModality, ResizeFrame, TitleBar, WindowFrame, KeyFace, Material, MaterialGround } from "@cino-ui";
 import { UdmState } from "state.slint";
 import { UdmMark } from "brand.slint";
 
@@ -99,10 +99,6 @@ export component ActionButton inherits Rectangle {
     in property <string> label;
     in property <IconData> icon;
     in property <string> description: root.label;
-    accessible-role: button;
-    accessible-label: root.description;
-    accessible-enabled: root.is-enabled && root.shown;
-    accessible-action-default => { if (root.is-enabled && root.shown) { root.clicked(); } }
     in property <bool> is-enabled: true;
     in property <bool> primary: false;
     in property <bool> secondary: false;
@@ -121,7 +117,6 @@ export component ActionButton inherits Rectangle {
     out property <bool> hovered: touch.has-hover;
     callback clicked;
     property <bool> has-icon: root.icon.uses-asset || root.icon.parts.length > 0;
-    visible: root.shown;
     // Preferred width is label-driven, clamped by max-width (the layout
     // negotiates the final size; assigning width: directly would fight it).
     preferred-width: !root.shown ? 0px : root.icon-only && root.has-icon ? (root.compact ? UdmState.compact-height : UdmState.control-height) : max(root.compact ? UdmState.compact-height : 0px, label-text.preferred-width + (root.compact ? 20px : 28px) + (root.has-icon ? root.icon-size + 6px : 0px));
@@ -129,86 +124,106 @@ export component ActionButton inherits Rectangle {
     // with one squeezes its visible neighbours.
     min-width: !root.shown ? 0px : max(0px, self.preferred-width - (root.compact ? 20px : 28px));
     height: root.compact ? UdmState.compact-height : UdmState.control-height;
-    background: !root.is-enabled ? transparent
-        : root.primary ? (touch.has-hover && !touch.pressed ? UdmState.accent-hover : Theme.accent)
-        : root.secondary ? (touch.pressed || touch.has-hover ? Theme.group-alt.darker(10%) : Theme.group-alt)
-        : touch.pressed ? (root.outlined ? Theme.accent.with-alpha(0.24) : Theme.group-alt)
-        : touch.has-hover ? (root.outlined ? Theme.accent.with-alpha(0.14) : Theme.group-alt)
-        : root.outlined ? Theme.group-alt : transparent;
-    border-radius: Theme.r-control;
-    border-width: fs.has-focus ? 2px : (!root.is-enabled && root.primary) || root.secondary || root.outlined ? 1px : 0px;
-    // On its own accent fill an accent ring is invisible; use the label ink.
-    border-color: fs.has-focus ? (root.primary ? UdmState.accent-fg : UdmState.accent-ring) : !root.is-enabled && root.primary ? Theme.separator : UdmState.field-border;
-    animate background { duration: 120ms; easing: ease-out; }
-    // Under contrast themes opacity fade makes Cancel/etc unreadable; use
-    // gray-text colour instead and keep full opacity (Shen r4 Desert/Aquatic).
-    opacity: root.is-enabled || Theme.high-contrast ? 1 : 0.35;
-    clip: true;
+    property <bool> faced: UdmState.material && root.is-enabled && (root.primary || root.secondary || root.outlined);
     property <color> label-ink: !root.is-enabled
         ? (Theme.high-contrast ? Theme.contrast-colors.gray-text : (root.primary ? Theme.label : root.tint))
         : root.primary ? UdmState.accent-fg
         : root.secondary || root.outlined ? Theme.label
         : touch.has-hover ? Theme.label
         : root.tint;
-    HorizontalLayout {
-        width: 100%;
-        height: 100%;
-        spacing: root.icon-only ? 0px : 6px;
-        alignment: center;
-        if root.has-icon: VerticalLayout {
-            width: root.icon-size;
-            alignment: center;
-            // The glyphs carry their own colours, which vanish on the accent
-            // fill; a primary button draws them in its label colour instead.
-            if root.primary && root.is-enabled: Image {
-                width: root.icon-size; height: root.icon-size;
-                source: root.icon.asset; image-fit: contain;
-                colorize: UdmState.accent-fg;
-            }
-            if !(root.primary && root.is-enabled): Icon {
-                width: root.icon-size; height: root.icon-size; icon: root.icon; color: root.label-ink;
-            }
-        }
-        label-text := Text {
-            visible: !root.icon-only || !root.has-icon;
-            // Invisible children still take layout space and can push the icon out.
-            width: self.visible ? self.preferred-width : 0px;
-            height: 100%;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            overflow: elide;
-            text: root.label;
-            color: root.label-ink;
-            font-size: 12px * UdmState.text-scale;
-            font-weight: (root.primary || root.secondary || root.outlined || touch.has-hover) ? 600 : 400;
-        }
-    }
-    // B11.3: keyboard focus for the tab chain. The inner FocusScope
-    // makes the button a tab stop (enabled + shown only); Space and
-    // Return activate it and are consumed here, so a parent scope's
-    // default action never fires while a button holds focus. The root
-    // border is the focus ring.
-    fs := FocusScope {
-        enabled: root.is-enabled && root.shown;
-        key-pressed(event) => {
-            if ((event.text == " " || event.text == Key.Return) && root.is-enabled && root.shown) {
-                root.clicked();
-                return accept;
-            }
-            return reject;
-        }
-    }
 
     public function take-focus() { fs.focus(); }
 
     // Opt-in: dialogs already wrap their icon-only buttons in a Tooltip.
     in property <bool> tooltip: false;
-    if root.tooltip: Tooltip { text: @markdown("\{root.description}"); }
+    // The look is one level down: with a fade or an animation on its root,
+    // Slint copies the whole component into every place that uses it.
+    face := Rectangle {
+        accessible-role: button;
+        accessible-label: root.description;
+        accessible-enabled: root.is-enabled && root.shown;
+        accessible-action-default => { if (root.is-enabled && root.shown) { root.clicked(); } }
+        visible: root.shown;
+        background: !root.is-enabled || root.faced ? transparent
+            : root.primary ? (touch.has-hover && !touch.pressed ? UdmState.accent-hover : Theme.accent)
+            : root.secondary ? (touch.pressed || touch.has-hover ? Theme.group-alt.darker(10%) : Theme.group-alt)
+            : touch.pressed ? (root.outlined ? Theme.accent.with-alpha(0.24) : Theme.group-alt)
+            : touch.has-hover ? (root.outlined ? Theme.accent.with-alpha(0.14) : Theme.group-alt)
+            : root.outlined ? Theme.group-alt : transparent;
+        border-radius: Theme.r-control;
+        border-width: fs.has-focus ? 2px : (!root.is-enabled && root.primary) || (!root.faced && (root.secondary || root.outlined)) ? 1px : 0px;
+        // On its own accent fill an accent ring is invisible; use the label ink.
+        border-color: fs.has-focus ? (root.primary ? UdmState.accent-fg : UdmState.accent-ring) : !root.is-enabled && root.primary ? Theme.separator : UdmState.field-border;
+        animate background { duration: 120ms; easing: ease-out; }
+        // Under contrast themes opacity fade makes Cancel/etc unreadable; use
+        // gray-text colour instead and keep full opacity (Shen r4 Desert/Aquatic).
+        opacity: root.is-enabled || Theme.high-contrast ? 1 : 0.35;
+        clip: !root.faced;
+        if root.faced: KeyFace {
+            width: 100%;
+            height: 100%;
+            on: root.primary;
+            latches: false;
+            down: touch.pressed;
+            radius: Material.r-small;
+            touch-x: touch.pressed-x;
+            touch-y: touch.pressed-y;
+        }
+        HorizontalLayout {
+            width: 100%;
+            height: 100%;
+            spacing: root.icon-only ? 0px : 6px;
+            alignment: center;
+            if root.has-icon: VerticalLayout {
+                width: root.icon-size;
+                alignment: center;
+                // The glyphs carry their own colours, which vanish on the accent
+                // fill; a primary button draws them in its label colour instead.
+                if root.primary && root.is-enabled: Image {
+                    width: root.icon-size; height: root.icon-size;
+                    source: root.icon.asset; image-fit: contain;
+                    colorize: UdmState.accent-fg;
+                }
+                if !(root.primary && root.is-enabled): Icon {
+                    width: root.icon-size; height: root.icon-size; icon: root.icon; color: root.label-ink;
+                }
+            }
+            label-text := Text {
+                visible: !root.icon-only || !root.has-icon;
+                // Invisible children still take layout space and can push the icon out.
+                width: self.visible ? self.preferred-width : 0px;
+                height: 100%;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+                text: root.label;
+                color: root.label-ink;
+                font-size: 12px * UdmState.text-scale;
+                font-weight: (root.primary || root.secondary || root.outlined || touch.has-hover) ? 600 : 400;
+            }
+        }
+        // B11.3: keyboard focus for the tab chain. The inner FocusScope
+        // makes the button a tab stop (enabled + shown only); Space and
+        // Return activate it and are consumed here, so a parent scope's
+        // default action never fires while a button holds focus. The root
+        // border is the focus ring.
+        fs := FocusScope {
+            enabled: root.is-enabled && root.shown;
+            key-pressed(event) => {
+                if ((event.text == " " || event.text == Key.Return) && root.is-enabled && root.shown) {
+                    root.clicked();
+                    return accept;
+                }
+                return reject;
+            }
+        }
+        if root.tooltip: Tooltip { text: @markdown("\{root.description}"); }
 
-    touch := TouchArea {
-        enabled: root.is-enabled;
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        touch := TouchArea {
+            enabled: root.is-enabled;
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
     }
 }
 
@@ -218,44 +233,48 @@ export component ContextMenuItem inherits Rectangle {
     in property <bool> is-danger: false;
     in property <bool> is-enabled: true;
     callback clicked;
-    accessible-role: button;
-    accessible-label: root.label;
-    accessible-enabled: root.is-enabled;
-    accessible-action-default => { if (root.is-enabled) { root.clicked(); } }
     height: 28px;
-    background: !root.is-enabled ? transparent : touch.has-hover || fs.has-focus ? Theme.sidebar-sel : transparent;
-    border-width: fs.has-focus ? 2px : 0px;
-    border-color: UdmState.accent-ring;
-    animate background { duration: 120ms; easing: ease-out; }
-    border-radius: Theme.r-control;
-    HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        Text {
-            vertical-alignment: center;
-            text: root.label;
-            font-size: 12px * UdmState.text-scale;
-            color: !root.is-enabled ? UdmState.text-faint
-                : root.is-danger ? UdmState.err
-                : touch.has-hover || fs.has-focus ? Theme.label
-                : Theme.label2;
-        }
-    }
     public function take-focus() { fs.focus(); }
-    fs := FocusScope {
-        enabled: root.is-enabled;
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                root.clicked();
-                return accept;
+    // The look is one level down: with a fade or an animation on its root,
+    // Slint copies the whole component into every place that uses it.
+    face := Rectangle {
+        accessible-role: button;
+        accessible-label: root.label;
+        accessible-enabled: root.is-enabled;
+        accessible-action-default => { if (root.is-enabled) { root.clicked(); } }
+        background: !root.is-enabled ? transparent : touch.has-hover || fs.has-focus ? Theme.sidebar-sel : transparent;
+        border-width: fs.has-focus ? 2px : 0px;
+        border-color: UdmState.accent-ring;
+        animate background { duration: 120ms; easing: ease-out; }
+        border-radius: Theme.r-control;
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            Text {
+                vertical-alignment: center;
+                text: root.label;
+                font-size: 12px * UdmState.text-scale;
+                color: !root.is-enabled ? UdmState.text-faint
+                    : root.is-danger ? UdmState.err
+                    : touch.has-hover || fs.has-focus ? Theme.label
+                    : Theme.label2;
             }
-            return reject;
         }
-    }
-    touch := TouchArea {
-        enabled: root.is-enabled;
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        fs := FocusScope {
+            enabled: root.is-enabled;
+            key-pressed(event) => {
+                if (event.text == " " || event.text == Key.Return) {
+                    root.clicked();
+                    return accept;
+                }
+                return reject;
+            }
+        }
+        touch := TouchArea {
+            enabled: root.is-enabled;
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
     }
 }
 
@@ -270,53 +289,71 @@ export component SquircleButton inherits Rectangle {
     in property <bool> is-enabled: true;
     in property <bool> shown: true;
     out property <bool> hovered: touch.has-hover;
+    out property <bool> focused: fs.has-focus;
     callback clicked;
     property <bool> live: root.is-enabled && root.shown;
-    visible: root.shown;
+    public function take-focus() { fs.focus(); }
     width: root.extent;
     height: root.extent;
-    accessible-role: button;
-    accessible-label: root.tip;
-    accessible-enabled: root.live;
-    accessible-action-default => { if (root.live) { root.clicked(); } }
-    border-radius: UdmState.radius-control;
     // Single glass tile in Liquid Glass Clear/Color (Icon already draws the
     // frosted squircle tile); avoid double-boxing a tile inside a button.
     property <bool> single-tile: Theme.glass && Theme.glass-icon-style > 0;
-    background: !root.is-enabled ? transparent
-        : touch.pressed ? root.hue.with-alpha(0.42)
-        : touch.has-hover ? root.hue.with-alpha(0.30)
-        : root.single-tile ? transparent
-        : (Theme.glass ? Theme.group : root.hue.with-alpha(0.10));
-    border-width: fs.has-focus ? 2px : (touch.has-hover && root.is-enabled) || (Theme.glass && !root.single-tile) ? 1px : 0px;
-    border-color: fs.has-focus ? UdmState.accent-ring : (touch.has-hover && root.is-enabled) ? root.hue.with-alpha(0.60) : Theme.glass-border;
-    animate background { duration: 120ms; easing: ease-out; }
-    Icon {
-        property <length> side: root.single-tile ? root.extent : 18px;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        width: self.side;
-        height: self.side;
-        icon: root.icon;
-        color: root.hue;
-        enabled: root.is-enabled;
-    }
-    fs := FocusScope {
-        enabled: root.live;
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                root.clicked();
-                return accept;
-            }
-            return reject;
+    // A key comes up under the pointer.
+    property <bool> faced: UdmState.material && root.live && touch.has-hover;
+    // The look is one level down: with a fade or an animation on its root,
+    // Slint copies the whole component into every place that uses it.
+    face := Rectangle {
+        visible: root.shown;
+        accessible-role: button;
+        accessible-label: root.tip;
+        accessible-enabled: root.live;
+        accessible-action-default => { if (root.live) { root.clicked(); } }
+        border-radius: UdmState.radius-control;
+        background: !root.is-enabled || root.faced ? transparent
+            : touch.pressed ? root.hue.with-alpha(0.42)
+            : touch.has-hover ? root.hue.with-alpha(0.30)
+            : root.single-tile ? transparent
+            : (Theme.glass ? Theme.group : transparent);
+        border-width: fs.has-focus ? 2px : root.faced ? 0px : (touch.has-hover && root.is-enabled) || (Theme.glass && !root.single-tile) ? 1px : 0px;
+        border-color: fs.has-focus ? UdmState.accent-ring : (touch.has-hover && root.is-enabled) ? root.hue.with-alpha(0.60) : Theme.glass-border;
+        animate background { duration: 120ms; easing: ease-out; }
+        if root.faced: KeyFace {
+            width: 100%;
+            height: 100%;
+            on: false;
+            latches: false;
+            down: touch.pressed;
+            radius: Material.r-small;
+            touch-x: touch.pressed-x;
+            touch-y: touch.pressed-y;
         }
+        Icon {
+            property <length> side: root.single-tile ? root.extent : 18px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: self.side;
+            height: self.side;
+            icon: root.icon;
+            color: root.hue;
+            enabled: root.is-enabled;
+        }
+        fs := FocusScope {
+            enabled: root.live;
+            key-pressed(event) => {
+                if (event.text == " " || event.text == Key.Return) {
+                    root.clicked();
+                    return accept;
+                }
+                return reject;
+            }
+        }
+        touch := TouchArea {
+            enabled: root.live;
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+        if root.shown: Tooltip { text: @markdown("\{root.tip}"); }
     }
-    touch := TouchArea {
-        enabled: root.live;
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-    if root.shown: Tooltip { text: @markdown("\{root.tip}"); }
 }
 
 // Labelled row action (Open, Pause, Resume, Retry) on the same hue ladder.
@@ -326,44 +363,48 @@ export component TintedPill inherits Rectangle {
     in property <bool> shown: true;
     out property <bool> hovered: touch.has-hover;
     callback clicked;
-    visible: root.shown;
     height: UdmState.compact-height;
-    accessible-role: button;
-    accessible-label: root.label;
-    accessible-enabled: root.shown;
-    accessible-action-default => { if (root.shown) { root.clicked(); } }
-    border-radius: UdmState.radius-control;
-    background: touch.pressed ? root.hue.with-alpha(0.42)
-        : touch.has-hover ? root.hue.with-alpha(0.32)
-        : root.hue.with-alpha(0.14);
-    border-width: fs.has-focus ? 2px : touch.has-hover ? 1px : 0px;
-    border-color: fs.has-focus ? UdmState.accent-ring : root.hue.with-alpha(0.60);
-    animate background { duration: 120ms; easing: ease-out; }
-    Text {
-        width: 100%;
-        height: 100%;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        text: root.label;
-        color: Theme.label;
-        font-size: 12px * UdmState.text-scale;
-        font-weight: 600;
-        overflow: elide;
-    }
-    fs := FocusScope {
-        enabled: root.shown;
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                root.clicked();
-                return accept;
-            }
-            return reject;
+    // The look is one level down: with a fade or an animation on its root,
+    // Slint copies the whole component into every place that uses it.
+    face := Rectangle {
+        visible: root.shown;
+        accessible-role: button;
+        accessible-label: root.label;
+        accessible-enabled: root.shown;
+        accessible-action-default => { if (root.shown) { root.clicked(); } }
+        border-radius: UdmState.radius-control;
+        background: touch.pressed ? root.hue.with-alpha(0.42)
+            : touch.has-hover ? root.hue.with-alpha(0.32)
+            : root.hue.with-alpha(0.14);
+        border-width: fs.has-focus ? 2px : touch.has-hover ? 1px : 0px;
+        border-color: fs.has-focus ? UdmState.accent-ring : root.hue.with-alpha(0.60);
+        animate background { duration: 120ms; easing: ease-out; }
+        Text {
+            width: 100%;
+            height: 100%;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: root.label;
+            color: Theme.label;
+            font-size: 12px * UdmState.text-scale;
+            font-weight: 600;
+            overflow: elide;
         }
-    }
-    touch := TouchArea {
-        enabled: root.shown;
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        fs := FocusScope {
+            enabled: root.shown;
+            key-pressed(event) => {
+                if (event.text == " " || event.text == Key.Return) {
+                    root.clicked();
+                    return accept;
+                }
+                return reject;
+            }
+        }
+        touch := TouchArea {
+            enabled: root.shown;
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
     }
 }
 
@@ -454,7 +495,8 @@ export component CinoScrollView {
     in-out property <length> viewport-y <=> flick.content-y;
     in property <length> gutter: 12px;
     out property <length> visible-width: max(0px, root.width - root.gutter);
-    out property <length> visible-height: max(0px, root.height - root.gutter);
+    // Room for the lower bar only when there is one.
+    out property <length> visible-height: max(0px, root.height - (root.h-range > 0px ? root.gutter : 0px));
 
     property <length> v-range: max(0px, flick.content-height - root.visible-height);
     property <length> h-range: max(0px, flick.content-width - root.visible-width);
@@ -597,56 +639,60 @@ export component Chip inherits Rectangle {
     in property <string> tip;
     in property <length> max-label-width: 200px;
     callback clicked;
-    accessible-role: button;
-    accessible-label: root.label;
-    accessible-checkable: true;
-    accessible-checked: root.selected;
-    accessible-action-default => { if (root.is-enabled) { root.clicked(); } }
     property <bool> has-icon: root.icon.uses-asset || root.icon.parts.length > 0;
     height: 28px;
     width: min(chip-text.preferred-width, root.max-label-width) + (root.has-icon ? 46px : 24px);
-    border-radius: 14px;
-    background: root.selected ? UdmState.accent-soft
-        : touch.pressed || touch.has-hover ? Theme.group-alt : Theme.group;
-    border-width: chip-fs.has-focus ? 2px : 1px;
-    border-color: chip-fs.has-focus || root.selected ? UdmState.accent-ring : Theme.separator;
-    opacity: root.is-enabled ? 1 : 0.45;
-    animate background { duration: 120ms; easing: ease-out; }
-    HorizontalLayout {
-        padding-left: root.has-icon ? 9px : 12px;
-        padding-right: 12px;
-        spacing: 6px;
-        alignment: start;
-        if root.has-icon: VerticalLayout {
-            alignment: center;
-            Icon { width: 16px; height: 16px; icon: root.icon; color: Theme.label2; }
-        }
-        chip-text := Text {
-            width: min(self.preferred-width, root.max-label-width);
-            vertical-alignment: center;
-            text: root.label;
-            overflow: elide;
-            font-size: 12px * UdmState.text-scale;
-            font-weight: root.selected ? 600 : 400;
-            color: root.selected ? Theme.label : Theme.label2;
-        }
-    }
-    chip-fs := FocusScope {
-        enabled: root.is-enabled;
-        key-pressed(event) => {
-            if ((event.text == " " || event.text == Key.Return) && root.is-enabled) {
-                root.clicked();
-                return accept;
-            }
-            return reject;
-        }
-    }
     public function take-focus() { chip-fs.focus(); }
-    if root.tip != "": Tooltip { text: @markdown("\{root.tip}"); }
-    touch := TouchArea {
-        enabled: root.is-enabled;
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+    // The look is one level down: with a fade or an animation on its root,
+    // Slint copies the whole component into every place that uses it.
+    face := Rectangle {
+        accessible-role: button;
+        accessible-label: root.label;
+        accessible-checkable: true;
+        accessible-checked: root.selected;
+        accessible-action-default => { if (root.is-enabled) { root.clicked(); } }
+        border-radius: 14px;
+        background: root.selected ? UdmState.accent-soft
+            : touch.pressed || touch.has-hover ? Theme.group-alt : Theme.group;
+        border-width: chip-fs.has-focus ? 2px : 1px;
+        border-color: chip-fs.has-focus || root.selected ? UdmState.accent-ring : Theme.separator;
+        opacity: root.is-enabled ? 1 : 0.45;
+        animate background { duration: 120ms; easing: ease-out; }
+        HorizontalLayout {
+            padding-left: root.has-icon ? 9px : 12px;
+            padding-right: 12px;
+            spacing: 6px;
+            alignment: start;
+            if root.has-icon: VerticalLayout {
+                alignment: center;
+                Icon { width: 16px; height: 16px; icon: root.icon; color: Theme.label2; }
+            }
+            chip-text := Text {
+                width: min(self.preferred-width, root.max-label-width);
+                vertical-alignment: center;
+                text: root.label;
+                overflow: elide;
+                font-size: 12px * UdmState.text-scale;
+                font-weight: root.selected ? 600 : 400;
+                color: root.selected ? Theme.label : Theme.label2;
+            }
+        }
+        chip-fs := FocusScope {
+            enabled: root.is-enabled;
+            key-pressed(event) => {
+                if ((event.text == " " || event.text == Key.Return) && root.is-enabled) {
+                    root.clicked();
+                    return accept;
+                }
+                return reject;
+            }
+        }
+        if root.tip != "": Tooltip { text: @markdown("\{root.tip}"); }
+        touch := TouchArea {
+            enabled: root.is-enabled;
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
     }
 }
 
@@ -769,5 +815,186 @@ export component SecretField inherits Rectangle {
             if (event.text == Key.Tab) { InputModality.tab(); }
             reject
         }
+    }
+}
+
+// Recessed single-line text field with an optional glyph and key hint.
+export component ToolbarField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    callback submit;
+    // A1 Ctrl-F target. Elements inside an `if` cannot be named from outside,
+    // so the focus request travels in as a token: `changed` fires only on a
+    // real change (never at init), which keeps a view switch from stealing
+    // focus on its own.
+    in property <int> focus-token: 0;
+    // For a field that only appears when it is asked for.
+    in property <bool> focus-at-start: false;
+    callback dismissed();
+    // Canvas: a lead glyph and a key hint (e.g. "Ctrl V") on the right while
+    // the field is empty. Both optional, so the filter field stays bare.
+    in property <bool> has-lead: false;
+    in property <IconData> lead;
+    in property <string> hint: "";
+    in property <length> font-px: 12px * UdmState.text-scale;
+    property <length> inset: root.has-lead ? 36px : 12px;
+    changed focus-token => { input.focus(); }
+    // Under Windows contrast themes UdmState.input-bg follows the system
+    // window colour so Desert cream never keeps the dark-mode well.
+    background: Theme.high-contrast ? UdmState.input-bg
+        : Theme.glass ? Theme.group : UdmState.input-bg;
+    border-radius: UdmState.radius-control;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? UdmState.accent-ring
+        : Theme.high-contrast ? Theme.separator
+        : (Theme.glass ? Theme.glass-border : UdmState.field-border);
+    // Fill the parent row (40px link / 32px strip at default scale). A fixed
+    // control-height (32px) shrank the link field under its 40px row; with
+    // border-radius the raised-run detector then dropped it (<30px) and the
+    // list card became cards()[0] (269px) — layout tests red on Win+Linux.
+    // Parent rows grow with Theme.line-grow so glyphs still clear at scale.
+    min-height: UdmState.control-height;
+    clip: true;
+    if root.has-lead: Icon {
+        x: 12px;
+        y: (parent.height - 16px) / 2;
+        width: 16px;
+        height: 16px;
+        icon: root.lead;
+        color: Theme.label2;
+    }
+    input := TextInput {
+        x: root.inset;
+        width: parent.width - root.inset - 12px - (root.hint != "" && root.text == "" ? hint-chip.width + 8px : 0px);
+        height: parent.height;
+        vertical-alignment: center;
+        text <=> root.text;
+        color: Theme.label;
+        font-size: root.font-px;
+        accessible-role: text-input;
+        accessible-label: root.placeholder;
+        accepted => { root.submit(); }
+        init => { if (root.focus-at-start) { self.focus(); } }
+        key-pressed(event) => {
+            if (event.text == Key.Escape && root.focus-at-start) {
+                root.dismissed();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    // hand-drawn placeholder (TextInput's placeholder-color is not in 1.6)
+    Text {
+        visible: root.text == "" && !input.has-focus;
+        x: root.inset;
+        width: input.width;
+        height: parent.height;
+        vertical-alignment: center;
+        text: root.placeholder;
+        color: Theme.label2;
+        font-size: root.font-px;
+        overflow: elide;
+    }
+    hint-chip := Rectangle {
+        visible: root.hint != "" && root.text == "";
+        x: parent.width - self.width - 12px;
+        y: (parent.height - 18px) / 2;
+        width: hint-t.preferred-width + 10px;
+        height: 18px;
+        border-radius: 4px;
+        border-width: 1px;
+        border-color: Theme.label2.with-alpha(0.5);
+        hint-t := Text {
+            text: root.hint;
+            color: Theme.label2;
+            font-size: 11px * UdmState.text-scale;
+            font-weight: 500;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+// Labelled toolbar button. `primary` is the accent fill with accent-fg ink
+// only; a colored glyph never sits on the accent.
+export component LabeledIconButton inherits Rectangle {
+    in property <string> label;
+    in property <IconData> icon;
+    in property <bool> primary: false;
+    callback clicked();
+    width: label-text.preferred-width + 16px + 6px + (root.primary ? 36px : 24px);
+    // The look is one level down: with a fade or an animation on its root,
+    // Slint copies the whole component into every place that uses it.
+    face := Rectangle {
+        accessible-role: button;
+        accessible-label: root.label;
+        accessible-action-default => { root.clicked(); }
+        border-radius: UdmState.radius-control;
+        background: UdmState.material ? transparent
+            : root.primary
+            ? (touch.has-hover && !touch.pressed ? UdmState.accent-hover : Theme.accent)
+            : Theme.glass ? (touch.pressed ? Theme.group-alt : touch.has-hover ? Theme.group-alt : Theme.group)
+            : touch.pressed ? Theme.label2.with-alpha(0.30)
+            : touch.has-hover ? Theme.label2.with-alpha(0.20)
+            : Theme.label2.with-alpha(0.10);
+        border-width: fs.has-focus ? 2px : (!root.primary && Theme.glass ? 1px : 0px);
+        border-color: fs.has-focus ? (root.primary ? UdmState.accent-fg : UdmState.accent-ring) : Theme.glass-border;
+        animate background { duration: 120ms; easing: ease-out; }
+        if UdmState.material: KeyFace {
+            width: 100%;
+            height: 100%;
+            on: root.primary;
+            latches: false;
+            down: touch.pressed;
+            radius: Material.r-small;
+            touch-x: touch.pressed-x;
+            touch-y: touch.pressed-y;
+        }
+        HorizontalLayout {
+            y: UdmState.material && Material.porcelain && touch.pressed ? 1.5px : 0px;
+            height: 100%;
+            spacing: 6px;
+            alignment: center;
+            VerticalLayout {
+                width: 16px;
+                alignment: center;
+                Icon {
+                    width: 16px;
+                    height: 16px;
+                    stroke-width: 2.2px;
+                    icon: root.icon;
+                    color: root.primary ? UdmState.accent-fg : Theme.label;
+                }
+            }
+            label-text := Text {
+                text: root.label;
+                color: root.primary ? UdmState.accent-fg : Theme.label;
+                font-size: (root.primary ? 13px : 12px) * UdmState.text-scale;
+                font-weight: root.primary ? 600 : 400;
+                vertical-alignment: center;
+            }
+        }
+        fs := FocusScope {
+            key-pressed(event) => {
+                if (event.text == " " || event.text == Key.Return) {
+                    root.clicked();
+                    return accept;
+                }
+                return reject;
+            }
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+// What a window stands on, under everything else: the ground of the material.
+export component WindowGround inherits Rectangle {
+    if UdmState.material: MaterialGround {
+        width: 100%;
+        height: 100%;
+        see-through: UdmState.see-through;
     }
 }

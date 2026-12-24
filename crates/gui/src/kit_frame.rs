@@ -56,7 +56,9 @@ impl FrameSpec {
             minimize: true,
             maximize: true,
             resizable: true,
-            exclusions: vec![[12, 4, 132, 40]],
+            // The kit takes the whole strip for dragging; caption.rs keeps the
+            // tabs and buttons in it clickable.
+            exclusions: Vec::new(),
             #[cfg(windows)]
             backdrop: backdrop_for(family, frosted),
         }
@@ -262,12 +264,18 @@ pub fn select_backend() {
     }
 }
 
+/// Themes that show what is behind the window: Liquid Glass and Crystal.
+#[cfg(windows)]
+fn glassy(family: i32) -> bool {
+    matches!(family, 1 | 3)
+}
+
 #[cfg(windows)]
 fn backdrop_for(family: i32, frosted: bool) -> cino_ui::windows::BackdropMode {
     use cino_ui::windows::{should_reduce_transparency, BackdropMode};
-    if should_reduce_transparency() || family != 1 {
+    if should_reduce_transparency() || !glassy(family) {
         BackdropMode::None
-    } else if frosted {
+    } else if frosted && family == 1 {
         BackdropMode::CrystalAcrylic
     } else {
         BackdropMode::ClearGlass
@@ -324,9 +332,9 @@ pub fn apply_backdrop(
         use cino_ui::windows::{set_window_backdrop, should_reduce_transparency, BackdropMode};
 
         let reduce = should_reduce_transparency();
-        let (mode, mode_key, needs_dark) = if reduce || family != 1 {
+        let (mode, mode_key, needs_dark) = if reduce || !glassy(family) {
             (BackdropMode::None, 0u8, false)
-        } else if frosted {
+        } else if frosted && family == 1 {
             (BackdropMode::CrystalAcrylic, 2u8, true)
         } else {
             (BackdropMode::ClearGlass, 1u8, false)

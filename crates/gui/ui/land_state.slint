@@ -1,0 +1,35 @@
+// The speed landscape: figures and picture come from src/land.rs, the pointer
+// goes back to it.
+
+export global LandPage {
+    // Something is downloading, or did in the last minute.
+    in property <bool> open;
+    // Reduced motion.
+    in-out property <bool> calm;
+    in property <image> picture;
+    // "55", ",2" and "MiB/s".
+    in property <string> speed: "0";
+    in property <string> tenths;
+    in property <string> unit;
+    in property <string> summary;
+    // The file and the moment under the pointer; empty over the sky.
+    in property <string> tip-title;
+    in property <string> tip-text;
+    // Logical width and height, and pixels per logical pixel.
+    callback sized(float, float, float);
+    callback pointed(float, float);
+    callback pressed(float, float);
+    callback left();
+    // A row of the list is under the pointer, by its key.
+    callback row-hovered(string, bool);
+    callback repaint();
+    // The progress of one file in the material of the theme: width, height,
+    // pixels per logical pixel, 0 to 1, colour number, theme, dark.
+    pure callback bar(float, float, float, float, int, int, bool) -> image;
+    // A file as the parts it is fetched in ("size,done" for each): width,
+    // height, pixels per logical pixel, theme, dark, colour outside materials.
+    pure callback parts(string, float, float, float, int, bool, color) -> image;
+    // A small landscape to choose a theme by: theme, width, height, pixels
+    // per logical pixel, dark, accent.
+    pure callback sample(int, float, float, float, bool, color) -> image;
+}

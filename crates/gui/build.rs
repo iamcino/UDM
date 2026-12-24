@@ -13,7 +13,6 @@
 fn main() {
     println!("cargo:rerun-if-changed=ui");
     println!("cargo:rerun-if-changed=assets");
-    println!("cargo:rerun-if-changed=examples");
     println!("cargo:rerun-if-changed=../../packaging/windows");
     println!("cargo:rerun-if-env-changed=UDM_EMBED_RC");
 

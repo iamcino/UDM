@@ -1,8 +1,9 @@
-import { Glyphs } from "../glyphs.slint";
+import { Glyphs, CategoryIcons } from "../glyphs.slint";
 import { AccentPicker, AppearanceEvents, ComboBox, Lang, Slider, TextField, Icon, Cino, IconData, DialogFrame, DialogHeader, DialogBody, DialogFooter, PillButton, Switch, PageHeader } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 import { AfterDonePage } from "../after_done.slint";
 import { NetPage } from "../net_state.slint";
+import { LandPage } from "../land_state.slint";
 import { CategoryRuleRow } from "../model.slint";
 // Settings form. Values live in window properties; "Save" pushes them to the
 // engine, which persists them into the redb file.
@@ -251,7 +252,7 @@ export component GroupTitle inherits Text {
 
 // Rounded card that stacks SetRows; each row draws its own hairline.
 export component SetCard inherits Rectangle {
-    background: Theme.group;
+    background: UdmState.card;
     border-radius: 12px;
     border-width: Theme.dark ? 0px : 1px;
     border-color: Theme.separator;
@@ -305,6 +306,112 @@ export component SetRow inherits Rectangle {
             horizontal-stretch: 0;
             HorizontalLayout { spacing: 8px; @children }
         }
+    }
+}
+
+component ThemeTile inherits Rectangle {
+    in property <int> theme;
+    in property <string> label;
+    in property <bool> current;
+    callback chosen();
+    callback step(int);
+    public function take-focus() { fs.focus(); }
+    accessible-role: radio-button;
+    accessible-label: root.label;
+    accessible-checked: root.current;
+    accessible-action-default => { root.chosen(); }
+    height: 58px + 26px * UdmState.text-scale;
+    Rectangle {
+        y: 0px;
+        width: 100%;
+        height: 58px;
+        border-radius: UdmState.radius-control;
+        clip: true;
+        Image {
+            width: 100%;
+            height: 100%;
+            image-fit: ImageFit.fill;
+            source: LandPage.sample(root.theme, parent.width / 1px, parent.height / 1px, 1px / 1phx, Theme.dark, UdmState.tile-accent);
+        }
+    }
+    Rectangle {
+        y: 0px;
+        width: 100%;
+        height: 58px;
+        border-radius: UdmState.radius-control;
+        border-width: root.current || fs.has-focus ? 2px : 1px;
+        border-color: fs.has-focus && !root.current ? UdmState.accent-ring
+            : root.current ? Theme.accent-text
+            : touch.has-hover ? Theme.label2 : UdmState.field-border;
+    }
+    if root.current: Rectangle {
+        x: parent.width - self.width - 6px;
+        y: 6px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: Theme.accent-text;
+        Icon { width: 10px; height: 10px; icon: Fluent.checkmark-filled; color: Theme.window-bg; }
+    }
+    Text {
+        y: 58px;
+        width: 100%;
+        height: parent.height - 58px;
+        text: root.label;
+        color: root.current ? Theme.label : Theme.label2;
+        font-size: 12px * UdmState.text-scale;
+        font-weight: root.current ? 600 : 400;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    fs := FocusScope {
+        enabled: root.current;
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow || event.text == Key.UpArrow) { root.step(-1); return accept; }
+            if (event.text == Key.RightArrow || event.text == Key.DownArrow) { root.step(1); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.chosen(); }
+    }
+}
+
+// The theme, chosen by how it looks. One Tab stop; the arrows go through it.
+component ThemeTiles inherits Rectangle {
+    in property <int> current;
+    callback picked(int);
+    property <[string]> names: ["Cinder", "Liquid Glass", I18n.tr("Porcelain"), I18n.tr("Crystal"), I18n.tr("Paper"), I18n.tr("Ink"), I18n.tr("Knitted")];
+    property <length> gap: 10px;
+    property <int> across: 4;
+    property <length> tile-w: (root.width - 32px - (root.across - 1) * root.gap) / root.across;
+    property <length> tile-h: 58px + 26px * UdmState.text-scale;
+    property <int> refocus: -1;
+    accessible-role: radio-group;
+    accessible-label: I18n.tr("Theme");
+    height: 28px + 2 * root.tile-h + 6px;
+    for name[i] in root.names: ThemeTile {
+        x: 16px + mod(i, root.across) * (root.tile-w + root.gap);
+        y: 16px + floor(i / root.across) * (root.tile-h + 6px);
+        width: root.tile-w;
+        theme: i;
+        label: name;
+        current: root.current == i;
+        chosen => { root.picked(i); }
+        step(by) => {
+            root.refocus = clamp(i + by, 0, root.names.length - 1);
+            root.picked(root.refocus);
+        }
+        changed current => { if (self.current && root.refocus == i) { root.refocus = -1; self.take-focus(); } }
+    }
+    Rectangle {
+        x: 16px;
+        y: parent.height - 1px;
+        width: parent.width - 16px;
+        height: 1px;
+        background: Theme.separator;
     }
 }
 
@@ -600,17 +707,6 @@ export component SettingsView inherits Rectangle {
 
     // The accent bar is the color that follows the category. Icon
     // parts paint their own ink, so there is no color binding on Icon.
-    pure function category-icon(id: string) -> IconData {
-        if (id == "documents") { return Glyphs.documents; }
-        if (id == "music") { return Glyphs.music; }
-        if (id == "videos") { return Glyphs.videos; }
-        if (id == "images") { return Glyphs.images; }
-        if (id == "archives") { return Glyphs.archives; }
-        if (id == "programs") { return Glyphs.programs; }
-        if (id == "disk-images") { return Glyphs.disk-images; }
-        if (id == "other") { return Glyphs.other; }
-        return Glyphs.tag;
-    }
     pure function category-color(id: string) -> color {
         if (id == "documents") { return #4da3ff; }
         if (id == "music") { return #ff6b9d; }
@@ -677,14 +773,9 @@ export component SettingsView inherits Rectangle {
                         spacing: 8px;
                         GroupTitle { text: I18n.tr("Appearance"); }
                         SetCard {
-                            SetRow {
-                                glyph: Glyphs.theme;
-                                title: I18n.tr("Theme");
-                                Segmented {
-                                    options: Theme.families;
-                                    current: root.theme-family;
-                                    selected(i) => { root.theme-family = i; root.appearance-changed(); }
-                                }
+                            ThemeTiles {
+                                current: root.theme-family;
+                                picked(i) => { root.theme-family = i; root.appearance-changed(); }
                             }
                             SetRow {
                                 glyph: Glyphs.appearance;
@@ -756,7 +847,8 @@ export component SettingsView inherits Rectangle {
                                     }
                                 }
                             }
-                            SetRow {
+                            // A material brings its own colour.
+                            if root.theme-family < 2: SetRow {
                                 glyph: Glyphs.edit;
                                 title: I18n.tr("Accent color");
                                 note: I18n.tr("Used for main buttons, progress bars and the selection.");
@@ -1004,7 +1096,7 @@ export component SettingsView inherits Rectangle {
                         spacing: 8px;
                         SetCard {
                             for rule[ri] in root.category-rules: SetRow {
-                                glyph: root.category-icon(rule.id);
+                                glyph: CategoryIcons.of(rule.id);
                                 title: rule.label;
                                 note: rule.fallthrough ? rule.folder + "  ·  " + I18n.tr("Files that match no other category")
                                     : rule.suffixes == "" ? rule.folder : rule.folder + "  ·  " + rule.suffixes;
