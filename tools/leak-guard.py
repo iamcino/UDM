@@ -86,6 +86,8 @@ CONTENT_EXEMPTIONS = {
     ("*", "tools/test-leak-guard.py"): "negative cases embed samples",
     ("user-path", "docs/transport-flake/"):
         "preserved timing evidence; account path is part of the record",
+    ("private-address", "crates/core/src/net/stack.rs"):
+        "the standard local network ranges, which never use a proxy",
 }
 
 RULES = [

@@ -235,7 +235,7 @@ mod tests {
             (" https://example.com/a/b?c ", "example.com"),
             ("nas.local:5001", "nas.local:5001"),
             ("https://example.com:443/", "example.com"),
-            ("192.168.1.5", "192.168.1.5"),
+            ("203.0.113.5", "203.0.113.5"),
             ("[fe80::1]:8080", "[fe80::1]:8080"),
         ] {
             assert_eq!(parse_site(typed).unwrap(), site, "{typed}");
@@ -259,7 +259,7 @@ mod tests {
         assert_eq!(site("https://example.com:8443/f"), Some("example.com:8443"));
         assert_eq!(site("https://notexample.com/f"), None);
         assert_eq!(site("https://example.com.evil.test/f"), None);
-        assert_eq!(rule_for(&[rule("1.5")], "http://192.168.1.5/"), None);
+        assert_eq!(rule_for(&[rule("113.5")], "http://203.0.113.5/"), None);
     }
 
     #[test]
@@ -286,8 +286,8 @@ mod tests {
     #[test]
     fn proxy_addresses() {
         assert_eq!(
-            parse_proxy("10.0.0.1:3128").unwrap(),
-            "http://10.0.0.1:3128"
+            parse_proxy("203.0.113.1:3128").unwrap(),
+            "http://203.0.113.1:3128"
         );
         assert_eq!(
             parse_proxy("socks5h://p.test").unwrap(),
