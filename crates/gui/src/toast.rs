@@ -4,11 +4,13 @@
 //! The tray balloon ([`crate::tray::Tray::notify`]) shows on screen but
 //! Windows does not keep it once it leaves the screen. A toast sent under
 //! an AppUserModelID (AUMID) is kept, but for an unpackaged desktop app
-//! only when the AUMID registration names an activator CLSID. UDM has no
-//! COM activator: [`STUB_ACTIVATOR_CLSID`] is a stub, which is enough for
-//! Windows to keep the toast. Clicking the toast therefore does nothing in
-//! UDM, the same as clicking the balloon did (tray-icon has no balloon
-//! click handling).
+//! only when the AUMID registration names an activator CLSID.
+//!
+//! That activator ([`ACTIVATOR_CLSID`]) is a COM class served by UDM.exe:
+//! while UDM runs, [`listen`] answers it; when it does not, Windows starts
+//! UDM hidden from the `LocalServer32` key and calls it then. The arguments
+//! name a download by its number ([`Click`]), so a click can only open what
+//! is in UDM's own list.
 //!
 //! The registration is per user under HKCU and is written by UDM itself,
 //! before its first toast: no admin rights, the same for per-machine,
@@ -24,9 +26,10 @@ use crate::notify::Note;
 pub const AUMID: &str = "Cino.UDM";
 /// The app name Windows shows on the toast and in Action Center.
 pub const DISPLAY_NAME: &str = "UDM";
-/// Stub activator CLSID. No COM server implements it; its presence in the
-/// registration is what makes Windows keep the toast in Action Center.
-pub const STUB_ACTIVATOR_CLSID: &str = "{E06DA550-1BFC-4C32-AFE1-43388E899B72}";
+/// The COM class Windows calls when a toast is clicked.
+pub const ACTIVATOR_CLSID: &str = "{E06DA550-1BFC-4C32-AFE1-43388E899B72}";
+/// HKCU parent of COM class registrations.
+pub const REG_CLSID: &str = r"Software\Classes\CLSID";
 /// HKCU parent of the per-AUMID registration keys.
 pub const REG_PARENT: &str = r"Software\Classes\AppUserModelId";
 /// The toast icon, written into the data directory for `IconUri`.
@@ -41,7 +44,74 @@ pub fn toast_xml(note: &Note) -> String {
     for line in note.body.lines() {
         lines.push_str(&format!("<text>{}</text>", escape(line)));
     }
-    format!("<toast><visual><binding template=\"ToastGeneric\">{lines}</binding></visual></toast>")
+    let (launch, actions) = match note.task {
+        Some(id) => (
+            Click::File(id).args(),
+            format!(
+                "<actions>{}{}</actions>",
+                button(
+                    if note.vi { "Mở tệp" } else { "Open file" },
+                    Click::File(id)
+                ),
+                button(
+                    if note.vi {
+                        "Mở thư mục"
+                    } else {
+                        "Open folder"
+                    },
+                    Click::Folder(id)
+                )
+            ),
+        ),
+        None => (Click::Show.args(), String::new()),
+    };
+    format!(
+        "<toast launch=\"{launch}\"><visual><binding template=\"ToastGeneric\">{lines}\
+         </binding></visual>{actions}</toast>"
+    )
+}
+
+fn button(label: &str, click: Click) -> String {
+    format!(
+        "<action content=\"{}\" arguments=\"{}\"/>",
+        escape(label),
+        click.args()
+    )
+}
+
+/// What a click on a toast asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Click {
+    Show,
+    File(u64),
+    Folder(u64),
+}
+
+impl Click {
+    fn args(self) -> String {
+        match self {
+            Click::Show => "show".into(),
+            Click::File(id) => format!("file={id}"),
+            Click::Folder(id) => format!("folder={id}"),
+        }
+    }
+
+    /// Anything that is not understood just shows the window.
+    fn parse(args: &str) -> Self {
+        let id = |text: &str| text.parse::<u64>().ok();
+        match args.split_once('=') {
+            Some(("file", n)) => id(n).map_or(Click::Show, Click::File),
+            Some(("folder", n)) => id(n).map_or(Click::Show, Click::Folder),
+            _ => Click::Show,
+        }
+    }
+}
+
+/// Answer clicks on toasts for as long as UDM runs.
+pub fn listen() -> std::sync::mpsc::Receiver<Click> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    platform::serve(tx);
+    rx
 }
 
 fn escape(text: &str) -> String {
@@ -64,8 +134,15 @@ pub fn registration_values(icon: &std::path::Path) -> Vec<(&'static str, String)
     vec![
         ("DisplayName", DISPLAY_NAME.to_string()),
         ("IconUri", icon.display().to_string()),
-        ("CustomActivator", STUB_ACTIVATOR_CLSID.to_string()),
+        ("CustomActivator", ACTIVATOR_CLSID.to_string()),
     ]
+}
+
+/// How Windows starts UDM for a click when it is not running: hidden, the
+/// click then opens the file or the window.
+fn server_command() -> Result<String, String> {
+    let exe = std::env::current_exe().map_err(|e| format!("cannot find UDM.exe: {e}"))?;
+    Ok(format!("\"{}\" --minimized", exe.display()))
 }
 
 /// The switch-off Windows Settings records, as a fallback reason: the
@@ -198,6 +275,10 @@ impl SystemToaster {
                     .map_err(|e| format!("cannot write {}: {e}", icon.display()))?;
             }
             platform::register(
+                &format!(r"{REG_CLSID}\{ACTIVATOR_CLSID}\LocalServer32"),
+                &[("", server_command()?)],
+            )?;
+            platform::register(
                 &format!(r"{REG_PARENT}\{AUMID}"),
                 &registration_values(&icon),
             )
@@ -215,9 +296,19 @@ impl Toaster for SystemToaster {
 
 #[cfg(windows)]
 mod platform {
-    use super::Fallback;
-    use windows::core::HSTRING;
+    use super::{Click, Fallback};
+    use std::sync::mpsc::Sender;
+    use windows::core::{implement, IUnknown, Interface, Ref, BOOL, GUID, HSTRING, PCWSTR};
     use windows::Data::Xml::Dom::XmlDocument;
+    use windows::Win32::Foundation::CLASS_E_NOAGGREGATION;
+    use windows::Win32::System::Com::{
+        CoInitializeEx, CoRegisterClassObject, IClassFactory, IClassFactory_Impl,
+        CLSCTX_LOCAL_SERVER, COINIT_MULTITHREADED, REGCLS_MULTIPLEUSE,
+    };
+    use windows::Win32::UI::Notifications::{
+        INotificationActivationCallback, INotificationActivationCallback_Impl,
+        NOTIFICATION_USER_INPUT_DATA,
+    };
     use windows::UI::Notifications::{
         NotificationSetting, ToastNotification, ToastNotificationManager,
     };
@@ -226,6 +317,9 @@ mod platform {
         RegCloseKey, RegCreateKeyExW, RegGetValueW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
         KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ, RRF_RT_REG_DWORD,
     };
+
+    /// [`super::ACTIVATOR_CLSID`].
+    pub(super) const ACTIVATOR: GUID = GUID::from_u128(0xe06da550_1bfc_4c32_afe1_43388e899b72);
 
     const NOTIFY_SETTINGS: &str =
         r"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings";
@@ -305,6 +399,86 @@ mod platform {
         result
     }
 
+    #[implement(INotificationActivationCallback)]
+    struct Activator(Sender<Click>);
+
+    impl INotificationActivationCallback_Impl for Activator_Impl {
+        fn Activate(
+            &self,
+            _aumid: &PCWSTR,
+            args: &PCWSTR,
+            _data: *const NOTIFICATION_USER_INPUT_DATA,
+            _count: u32,
+        ) -> windows::core::Result<()> {
+            let args = if args.is_null() {
+                String::new()
+            } else {
+                // SAFETY: COM hands over a NUL-terminated string that lives
+                // for this call.
+                unsafe { args.to_string() }.unwrap_or_default()
+            };
+            tracing::info!(args, "notification clicked");
+            let _ = self.0.send(Click::parse(&args));
+            Ok(())
+        }
+    }
+
+    #[implement(IClassFactory)]
+    struct Factory(Sender<Click>);
+
+    impl IClassFactory_Impl for Factory_Impl {
+        fn CreateInstance(
+            &self,
+            outer: Ref<IUnknown>,
+            iid: *const GUID,
+            object: *mut *mut core::ffi::c_void,
+        ) -> windows::core::Result<()> {
+            if outer.is_some() {
+                return Err(CLASS_E_NOAGGREGATION.into());
+            }
+            let made: IUnknown = Activator(self.0.clone()).into();
+            // SAFETY: COM passes a valid interface id and out pointer.
+            unsafe { made.query(iid, object) }.ok()
+        }
+
+        fn LockServer(&self, _lock: BOOL) -> windows::core::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Register the class on a thread of its own, so a click never waits for
+    /// the UI thread and the UI thread's COM setup stays as winit made it.
+    pub fn serve(tx: Sender<Click>) {
+        let spawned = std::thread::Builder::new()
+            .name("toast-clicks".into())
+            .spawn(move || {
+                let factory: IClassFactory = Factory(tx).into();
+                // SAFETY: COM is set up on this thread before the call, and
+                // the thread keeps it (and the factory) until UDM ends.
+                let result = unsafe {
+                    CoInitializeEx(None, COINIT_MULTITHREADED)
+                        .ok()
+                        .and_then(|()| {
+                            CoRegisterClassObject(
+                                &ACTIVATOR,
+                                &factory,
+                                CLSCTX_LOCAL_SERVER,
+                                REGCLS_MULTIPLEUSE,
+                            )
+                        })
+                };
+                match result {
+                    Ok(_) => loop {
+                        std::thread::park();
+                    },
+                    Err(error) => tracing::warn!(%error, "notification clicks are off"),
+                }
+            });
+        if let Err(error) = spawned {
+            tracing::warn!(%error, "notification clicks are off");
+        }
+    }
+
     pub fn show(xml: &str) -> Result<(), Fallback> {
         let api = |step: &str| {
             let step = step.to_string();
@@ -348,11 +522,13 @@ mod platform {
 
 #[cfg(not(windows))]
 mod platform {
-    use super::Fallback;
+    use super::{Click, Fallback};
 
     pub fn register(_key: &str, _values: &[(&str, String)]) -> Result<(), String> {
         Err("toast registration exists only on Windows".to_string())
     }
+
+    pub fn serve(_tx: std::sync::mpsc::Sender<Click>) {}
 
     pub fn show(_xml: &str) -> Result<(), Fallback> {
         Err(Fallback::Unavailable)
@@ -368,6 +544,8 @@ mod tests {
             title: title.into(),
             body: body.into(),
             warning: false,
+            task: None,
+            vi: true,
         }
     }
 
@@ -376,7 +554,7 @@ mod tests {
         let xml = toast_xml(&note("Đã tải xong 2 tệp", "a.zip\nb & <c>.iso"));
         assert_eq!(
             xml,
-            "<toast><visual><binding template=\"ToastGeneric\">\
+            "<toast launch=\"show\"><visual><binding template=\"ToastGeneric\">\
              <text>Đã tải xong 2 tệp</text><text>a.zip</text>\
              <text>b &amp; &lt;c&gt;.iso</text></binding></visual></toast>"
         );
@@ -385,9 +563,78 @@ mod tests {
     #[test]
     fn toast_xml_is_a_default_toast_that_action_center_keeps() {
         let xml = toast_xml(&note("t", "b"));
-        for banned in ["scenario=", "expir", "duration=", "launch="] {
+        for banned in ["scenario=", "expir", "duration="] {
             assert!(!xml.contains(banned), "{banned} in {xml}");
         }
+    }
+
+    #[test]
+    fn a_toast_about_one_file_opens_it() {
+        let xml = toast_xml(&Note {
+            task: Some(7),
+            ..note("t", "b")
+        });
+        assert!(xml.contains("launch=\"file=7\""), "{xml}");
+        assert!(
+            xml.contains("content=\"Mở tệp\" arguments=\"file=7\""),
+            "{xml}"
+        );
+        assert!(
+            xml.contains("content=\"Mở thư mục\" arguments=\"folder=7\""),
+            "{xml}"
+        );
+    }
+
+    #[test]
+    fn click_arguments_round_trip_and_junk_only_shows_the_window() {
+        for click in [Click::Show, Click::File(7), Click::Folder(u64::MAX)] {
+            assert_eq!(Click::parse(&click.args()), click);
+        }
+        for junk in [
+            "",
+            "file=",
+            "file=../x",
+            "file=-1",
+            "run=calc",
+            "folder=1=2",
+        ] {
+            assert_eq!(Click::parse(junk), Click::Show, "{junk}");
+        }
+    }
+
+    /// The way Windows delivers a click, minus the notification itself.
+    #[cfg(windows)]
+    #[test]
+    fn a_click_reaches_udm_through_com() {
+        use windows::core::{HSTRING, PCWSTR};
+        use windows::Win32::System::Com::{
+            CoCreateInstance, CoInitializeEx, CLSCTX_LOCAL_SERVER, COINIT_MULTITHREADED,
+        };
+        use windows::Win32::UI::Notifications::INotificationActivationCallback;
+        let clicks = listen();
+        let args = HSTRING::from("folder=42");
+        // SAFETY: COM is initialised on this thread first; the strings
+        // outlive the call.
+        unsafe {
+            CoInitializeEx(None, COINIT_MULTITHREADED).ok().unwrap();
+            let mut made = Err(windows::core::Error::empty());
+            for _ in 0..50 {
+                made = CoCreateInstance::<_, INotificationActivationCallback>(
+                    &platform::ACTIVATOR,
+                    None,
+                    CLSCTX_LOCAL_SERVER,
+                );
+                if made.is_ok() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            made.expect("the class is registered")
+                .Activate(PCWSTR::null(), &args, &[])
+                .unwrap();
+        }
+        let click = clicks.recv_timeout(std::time::Duration::from_secs(5));
+        assert_eq!(click, Ok(Click::Folder(42)));
     }
 
     #[test]
@@ -398,10 +645,10 @@ mod tests {
             vec![
                 ("DisplayName", "UDM".to_string()),
                 ("IconUri", r"C:\d\notify-icon.png".to_string()),
-                ("CustomActivator", STUB_ACTIVATOR_CLSID.to_string()),
+                ("CustomActivator", ACTIVATOR_CLSID.to_string()),
             ]
         );
-        let clsid = STUB_ACTIVATOR_CLSID;
+        let clsid = ACTIVATOR_CLSID;
         assert!(clsid.len() == 38 && clsid.starts_with('{') && clsid.ends_with('}'));
     }
 

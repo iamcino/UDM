@@ -6304,6 +6304,7 @@ dependencies = [
  "url",
  "usagi",
  "windows",
+ "windows-core",
  "windows-sys 0.52.0",
 ]
 

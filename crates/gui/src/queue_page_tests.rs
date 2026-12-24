@@ -253,6 +253,37 @@ fn the_page_has_no_sideways_scroll_bar() {
     // The scroll view's bottom gutter; the banner starts at 579.
     for y in 569..577 {
         let row = &pixels[y * w + 240..y * w + 1000];
-        assert!(row.iter().all(|p| *p == row[0]), "something is drawn at y={y}");
+        assert!(
+            row.iter().all(|p| *p == row[0]),
+            "something is drawn at y={y}"
+        );
+    }
+}
+
+#[test]
+fn the_computer_may_sleep_or_shut_down_after_the_last_file() {
+    let f = fixture();
+    let done = f.ui.global::<crate::AfterDonePage>();
+    with_queue(&f);
+    f.ui.set_view(4);
+    f.render("queues-after-done-off", (1060, 700));
+
+    done.invoke_choose(2);
+    assert_eq!(done.get_choice(), 2);
+    tick(&f);
+    f.render("queues-after-done-on", (1060, 700));
+    // Nothing has downloaded yet, so nothing counts down.
+    crate::after_done::tick(&f.g);
+    assert_eq!(done.get_seconds(), 0);
+
+    crate::after_done::show_countdown_for_test(&f.g, 42);
+    f.render("after-done-countdown", (1060, 700));
+    done.invoke_cancel();
+    assert_eq!((done.get_choice(), done.get_seconds()), (0, 0));
+
+    for (language, name) in [(0, "settings-general-en"), (1, "settings-general-vi")] {
+        f.ui.set_view(2);
+        f.ui.set_language_index(language);
+        f.render(name, (1060, 1100));
     }
 }

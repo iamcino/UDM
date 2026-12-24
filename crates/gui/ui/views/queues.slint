@@ -7,7 +7,7 @@ import { I18n } from "../i18n.slint";
 import { Glyphs } from "../glyphs.slint";
 import { UdmState } from "../state.slint";
 import { ActionButton, Chip, CinoScrollView, SquircleButton } from "../widgets.slint";
-import { SetCard, SetRow } from "settings.slint";
+import { SetCard, SetRow, AfterDoneRow } from "settings.slint";
 import { QueuePage, QueueFile } from "../queue_state.slint";
 
 // A time of day typed as 23:00. Saved when the field is left or on Enter, so
@@ -314,6 +314,10 @@ export component QueuesView inherits Rectangle {
                             }
                         }
                     }
+                }
+
+                if root.has-queue: SetCard {
+                    AfterDoneRow { last: true; }
                 }
 
                 if root.has-queue: VerticalLayout {

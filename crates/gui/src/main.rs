@@ -42,6 +42,7 @@ mod b113_keyboard_tests;
 mod b114_behavior_tests;
 #[cfg(test)]
 mod b114_render_tests;
+mod after_done;
 mod batch;
 #[cfg(test)]
 mod brand_render_tests;
@@ -82,6 +83,7 @@ mod popup_canvas_tests;
 #[cfg(test)]
 mod popup_tests;
 mod media_pick;
+mod power;
 mod queue_page;
 mod quick_add;
 #[cfg(all(test, windows))]
@@ -96,6 +98,7 @@ mod speed_limit;
 mod startup;
 mod state;
 mod task_actions;
+mod taskbar;
 mod toast;
 mod tray;
 #[cfg(test)]

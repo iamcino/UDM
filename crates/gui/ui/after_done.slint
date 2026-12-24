@@ -1,0 +1,74 @@
+// "When everything is done": the choice (Settings and the Queues page show
+// the same one) and the countdown before the computer sleeps or shuts down.
+// src/after_done.rs decides when.
+
+import { Theme, DialogFrame, DialogHeader, DialogBody, DialogFooter } from "@cino-ui";
+import { I18n } from "i18n.slint";
+import { UdmState } from "state.slint";
+import { ActionButton } from "widgets.slint";
+
+export global AfterDonePage {
+    // 0 nothing, 1 sleep, 2 shut down.
+    in property <int> choice;
+    // The choice the countdown is for, and its seconds; 0 closes the dialog.
+    in property <int> counting;
+    in property <int> seconds;
+    in property <string> message;
+    callback choose(int);
+    callback cancel();
+    callback now();
+}
+
+export component AfterDoneDialog inherits Rectangle {
+    callback closed();
+    property <bool> open: AfterDonePage.seconds > 0;
+    property <bool> sleep: AfterDonePage.counting == 1;
+    visible: root.open;
+    background: Theme.scrim;
+
+    TouchArea { }
+
+    keys := FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                AfterDonePage.cancel();
+                return EventResult.accept;
+            }
+            reject
+        }
+
+        DialogFrame {
+            x: max(24px, (root.width - self.width) / 2);
+            y: max(24px, (root.height - self.height) / 2);
+            content-width: min(420px, root.width - 48px);
+            DialogHeader {
+                title: root.sleep ? I18n.tr("Going to sleep") : I18n.tr("Shutting down");
+            }
+            DialogBody {
+                Text {
+                    text: AfterDonePage.message;
+                    color: Theme.label;
+                    font-size: 13px * UdmState.text-scale;
+                    wrap: word-wrap;
+                }
+            }
+            DialogFooter {
+                ActionButton {
+                    label: root.sleep ? I18n.tr("Sleep now") : I18n.tr("Shut down now");
+                    clicked => { AfterDonePage.now(); }
+                }
+                ActionButton {
+                    label: I18n.tr("Cancel");
+                    primary: true;
+                    clicked => { AfterDonePage.cancel(); }
+                }
+            }
+        }
+    }
+
+    changed open => {
+        if (root.open) { keys.focus(); } else { root.closed(); }
+    }
+}

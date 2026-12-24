@@ -15,8 +15,10 @@ Settings save as soon as you change them; there is no Save button. They stay on 
 | Open hidden in the tray | Off | |
 | When you close the window | Keep in tray | UDM keeps downloading. Choose Quit if you prefer. |
 | Minimizing also goes to the tray | Off | |
-| Show a Windows notification | On | When a download finishes or fails for good. |
+| Show a Windows notification | On | When a download finishes or fails for good. Click it to open the file or its folder. |
 | Open the file | Off | When a download finishes. |
+| When everything is done | Do nothing | Sleep or shut down. You get 60 seconds to cancel. This time only: UDM forgets the choice when it closes. |
+| Keep the computer awake while downloading | On | The screen can still turn off. |
 
 In the tray: left-click opens the window, right-click shows the running downloads and Quit.
 

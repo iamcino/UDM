@@ -1,6 +1,7 @@
 import { Glyphs } from "../glyphs.slint";
 import { AccentPicker, AppearanceEvents, ComboBox, Lang, Slider, TextField, Icon, Cino, IconData, DialogFrame, DialogHeader, DialogBody, DialogFooter, PillButton, Switch, PageHeader } from "@cino-ui";
 import { I18n } from "../i18n.slint";
+import { AfterDonePage } from "../after_done.slint";
 import { CategoryRuleRow } from "../model.slint";
 // Settings form. Values live in window properties; "Save" pushes them to the
 // engine, which persists them into the redb file.
@@ -306,6 +307,20 @@ export component SetRow inherits Rectangle {
     }
 }
 
+// The same choice on two pages: Settings and Queues.
+export component AfterDoneRow inherits SetRow {
+    glyph: Glyphs.power;
+    title: I18n.tr("When everything is done");
+    note: AfterDonePage.choice == 0 ? "" : I18n.tr("This time only. You get 60 seconds to cancel.");
+    Segmented {
+        width: 320px * (Theme.fs-body / 14px);
+        accessible-label: I18n.tr("When everything is done");
+        options: [I18n.tr("Do nothing"), I18n.tr("Sleep"), I18n.tr("Shut down")];
+        current: AfterDonePage.choice;
+        selected(i) => { AfterDonePage.choose(i); }
+    }
+}
+
 
 // Colour mode as three icon segments (auto, light, dark): the kit
 // Segmented look, glyphs instead of words so the row stays narrow in every
@@ -459,6 +474,7 @@ export component SettingsView inherits Rectangle {
     in-out property <bool> start-with-windows;
     in-out property <bool> open-file-on-complete;
     in-out property <bool> notify-on-finish;
+    in-out property <bool> keep-awake;
     in-out property <bool> auto-retry;
     // Total speed limit: "Off", the presets, and a stored custom value
     // last when it is not a preset. Built in Rust (speed_limit.rs).
@@ -578,6 +594,7 @@ export component SettingsView inherits Rectangle {
     changed start-with-windows => { root.queue-save(); }
     changed open-file-on-complete => { root.queue-save(); }
     changed notify-on-finish => { root.queue-save(); }
+    changed keep-awake => { root.queue-save(); }
     changed auto-retry => { root.queue-save(); }
     changed speed-limit-index => { root.queue-save(); }
     changed chrome-extension-id => { root.queue-save(); }
@@ -837,8 +854,15 @@ export component SettingsView inherits Rectangle {
                                 glyph: Glyphs.open;
                                 title: I18n.tr("Open the file");
                                 note: I18n.tr("Opens it with its default app.");
-                                last: true;
                                 Switch { checked <=> root.open-file-on-complete; }
+                            }
+                            AfterDoneRow { }
+                            SetRow {
+                                glyph: Glyphs.bolt;
+                                title: I18n.tr("Keep the computer awake while downloading");
+                                note: I18n.tr("The screen can still turn off.");
+                                last: true;
+                                Switch { checked <=> root.keep-awake; }
                             }
                         }
                     }

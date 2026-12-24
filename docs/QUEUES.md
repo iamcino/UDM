@@ -11,7 +11,8 @@ A queue holds files you don't need yet. They wait until you start the queue or i
 1. Open **Queues** in the sidebar and press **Set up a queue**.
 2. In the download list, right-click a file and choose **Add to queue**. When you add a new download you can also choose **When the queue runs**.
 3. Back on the Queues page, turn on **Start by itself** and set the start and stop time.
-4. Leave UDM open, in the tray is fine, and keep the computer awake.
+4. Leave UDM open, in the tray is fine, and keep the computer awake until the start time. While files download, UDM keeps it awake.
+5. To have the computer sleep or shut down afterwards, choose it under **When everything is done**. You get 60 seconds to cancel.
 
 ## Good to know
 

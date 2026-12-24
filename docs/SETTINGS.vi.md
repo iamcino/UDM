@@ -15,8 +15,10 @@ Cài đặt tự lưu ngay khi bạn thay đổi, không có nút Lưu. Tất c�
 | Mở ẩn trong khay hệ thống | Tắt | |
 | Khi đóng cửa sổ | Thu vào khay | UDM vẫn tải tiếp. Chọn thoát hẳn nếu muốn. |
 | Thu nhỏ cũng vào khay | Tắt | |
-| Hiện thông báo của Windows | Bật | Khi tải xong hoặc lỗi hẳn. |
+| Hiện thông báo của Windows | Bật | Khi tải xong hoặc lỗi hẳn. Bấm vào thông báo để mở tệp hoặc thư mục. |
 | Tự mở tệp | Tắt | Khi tải xong. |
+| Khi tải xong tất cả | Không làm gì | Cho máy ngủ hoặc tắt máy. Có 60 giây để hủy. Chỉ dùng cho lần này, mở lại UDM là về mặc định. |
+| Không để máy ngủ khi đang tải | Bật | Màn hình vẫn có thể tắt. |
 
 Ở khay: bấm chuột trái để mở cửa sổ, chuột phải để xem các lượt đang tải và thoát hẳn.
 
