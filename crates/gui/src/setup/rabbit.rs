@@ -41,10 +41,12 @@ pub fn mark() -> Mark {
             bar((672.0, 214.0), (780.0, 226.0), 40.0, clear),
             bar((520.0, 656.0), (520.0, 666.0), 104.0, cloud),
         ],
-        flow: vec![at(512.0, 850.0), at(512.0, 480.0), at(512.0, 130.0)],
+        // One path for all places of the rabbit, so it leaves out the lowest feet
+        // and the highest ears.
+        flow: vec![[128.0, 224.0], [128.0, 82.0]],
         paint: Some(Arc::new(picture)),
-        hat: Some([58.0, 19.5, 0.56]),
-        snow: Some([76.0, 36.0, 0.5]),
+        hat: Some(placed(Scene::Christmas, [58.0, 19.5, 0.56])),
+        snow: Some(placed(Scene::Christmas, [76.0, 36.0, 0.5])),
     }
 }
 
@@ -60,28 +62,56 @@ fn look_of(scene: Scene) -> Look {
     }
 }
 
+/// The kit's square on the stage, in pixels of the window.
+const SQUARE: f32 = 440.0;
+
+/// How large the rabbit is in a scene, and how far from the middle of the square,
+/// in pixels of the window. It has a place in the picture and covers nothing that
+/// tells the story: on the ash beside the hearth, on the front ridge, at the lake,
+/// on the bank between the swan and the bamboo, on the roof, above the firs.
+fn place(scene: Scene) -> (f32, [f32; 2]) {
+    match scene {
+        Scene::Cinder => (0.76, [-90.0, 70.0]),
+        Scene::Paper => (0.76, [0.0, 95.0]),
+        Scene::Ink => (0.76, [-48.0, 90.0]),
+        Scene::Porcelain => (0.72, [8.0, 107.0]),
+        Scene::Tet => (0.80, [-105.0, -28.0]),
+        Scene::Christmas => (0.72, [0.0, -38.0]),
+        // Clear: the scene shows through it.
+        Scene::Glass => (1.0, [0.0, 0.0]),
+    }
+}
+
+/// Where a thing goes that was measured on a rabbit of full size: x, y and size.
+fn placed(scene: Scene, [x, y, size]: [f32; 3]) -> [f32; 3] {
+    let (k, by) = place(scene);
+    let to = |v: f32, by: f32| 128.0 + (v - 128.0) * k + by * 256.0 / SQUARE;
+    [to(x, by[0]), to(y, by[1]), size * k]
+}
+
 fn picture(scene: Scene, dark: bool, part: MarkPart, side: usize) -> Canvas {
     let look = look_of(scene);
-    let size = (side as f32 * FILL) as u32;
+    let (k, by) = place(scene);
+    let size = (side as f32 * FILL * k) as u32;
+    let edge = by.map(|by| ((side as f32 - size as f32) / 2.0 + by * side as f32 / SQUARE) as i32);
     let mut canvas = Canvas::new(side as f32, side as f32, 1.0);
-    let edge = (side - size as usize) / 2;
     let pieces: &[Piece] = match part {
         MarkPart::Mold => &[Piece::Body, Piece::Last],
         MarkPart::Body => &[Piece::Body],
         MarkPart::Tip => &[Piece::Last],
     };
+    let inside = 0..side as i32;
     for piece in pieces {
         let Some(drawn) = logo::piece(look, dark, *piece, size) else {
             continue;
         };
-        for (row, line) in drawn.data().chunks_exact(size as usize * 4).enumerate() {
-            let start = (row + edge) * side + edge;
-            for (to, c) in canvas.pixels[start..].iter_mut().zip(line.chunks_exact(4)) {
-                let left = 255 - u32::from(c[3]);
-                for (to, c) in to.iter_mut().zip(c) {
-                    *to = (u32::from(*c) + u32::from(*to) * left / 255).min(255) as u8;
-                }
+        for (i, c) in drawn.data().chunks_exact(4).enumerate() {
+            let x = (i % size as usize) as i32 + edge[0];
+            let y = (i / size as usize) as i32 + edge[1];
+            if c[3] == 0 || !inside.contains(&x) || !inside.contains(&y) {
+                continue;
             }
+            over(&mut canvas.pixels[y as usize * side + x as usize], c);
         }
     }
     if part == MarkPart::Mold {
@@ -89,8 +119,32 @@ fn picture(scene: Scene, dark: bool, part: MarkPart, side: usize) -> Canvas {
         for pixel in &mut canvas.pixels {
             *pixel = unfinished(*pixel, bare);
         }
+        if scene == Scene::Cinder {
+            stand(&mut canvas, side);
+        }
     }
     canvas
+}
+
+fn over(to: &mut [u8; 4], c: &[u8]) {
+    let left = 255 - u32::from(c[3]);
+    for (to, c) in to.iter_mut().zip(c) {
+        *to = (u32::from(*c) + u32::from(*to) * left / 255).min(255) as u8;
+    }
+}
+
+/// The shadow under the feet of a rabbit that sits on the ground.
+fn stand(canvas: &mut Canvas, side: usize) {
+    let [x, y, unit] = placed(Scene::Cinder, [128.0, 214.0, side as f32 / 256.0]);
+    let (x, y) = (x * side as f32 / 256.0, y * side as f32 / 256.0);
+    for (i, pixel) in canvas.pixels.iter_mut().enumerate() {
+        let across = ((i % side) as f32 - x) / (78.0 * unit);
+        let along = ((i / side) as f32 - y) / (9.0 * unit);
+        let near = (1.0 - across.hypot(along)).clamp(0.0, 1.0);
+        let mut under = [0, 0, 0, (near * 130.0) as u8];
+        over(&mut under, &*pixel);
+        *pixel = under;
+    }
 }
 
 /// The material before it has a colour.
