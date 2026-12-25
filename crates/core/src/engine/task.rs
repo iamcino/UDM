@@ -3411,6 +3411,10 @@ pub(super) fn publish_exit(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, kind: ExitKi
         Some(text)
     } else {
         record.state = TaskState::Paused;
+        if reason == stop_reason::SHUTDOWN {
+            // The next start asks whether to go on with it.
+            record.error = Some(crate::store::INTERRUPTED.to_string());
+        }
         None
     };
     let final_state = record.state;
@@ -3419,7 +3423,8 @@ pub(super) fn publish_exit(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, kind: ExitKi
     // TaskFailed can already tell whether it will be tried again.
     if final_state == TaskState::Failed {
         if let Some(class) = failure_class {
-            ctx.state.arm_auto_retry(cell.id, class);
+            ctx.state
+                .arm_auto_retry(cell.id, class, cell.received.load(Ordering::Relaxed));
         }
     }
     announce_exit(ctx, cell, final_state, failed);

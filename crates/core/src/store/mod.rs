@@ -49,6 +49,10 @@ pub use records::{
 /// the product version.
 pub const SCHEMA_VERSION: u32 = 5;
 
+/// The error of a paused task that was running when UDM last closed. It goes
+/// away once the user says what to do with the task.
+pub const INTERRUPTED: &str = "interrupted by a previous session";
+
 const TASKS: TableDefinition<u64, &[u8]> = TableDefinition::new("tasks.v1");
 const SEGMENTS: TableDefinition<u64, &[u8]> = TableDefinition::new("segments.v1");
 const META: TableDefinition<&str, &[u8]> = TableDefinition::new("meta.v1");
@@ -684,7 +688,7 @@ impl Store {
             if stored.record.state.was_interrupted() {
                 let mut record = stored.record;
                 record.state = TaskState::Paused;
-                record.error = Some("interrupted by a previous session".to_string());
+                record.error = Some(INTERRUPTED.to_string());
                 changed.push(record);
             }
         }

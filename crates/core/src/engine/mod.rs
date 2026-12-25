@@ -146,6 +146,8 @@ pub struct TaskSnapshot {
     /// these requests on one connection, so this is not a socket count.
     pub active_requests: u32,
     pub error: Option<String>,
+    /// Until UDM tries a failed task again by itself.
+    pub retry_in: Option<Duration>,
     pub transport: Option<TransportKind>,
     pub transport_summary: crate::store::records::TransportSummary,
     /// Current range activity and observed protocol history, at most one row per family.
@@ -589,6 +591,7 @@ impl TaskCell {
             segments_total,
             active_requests: self.active_requests.load(Ordering::Relaxed),
             error: record.error.clone(),
+            retry_in: None,
             transport: record.transport,
             transport_summary: record.transport_summary.clone(),
             paths: self.lanes.paths(),
@@ -771,22 +774,38 @@ impl std::fmt::Debug for SharedState {
 impl SharedState {
     /// A task was just published `Failed`: arm an automatic retry when the
     /// failure is a network one and the setting is on.
-    pub(super) fn arm_auto_retry(&self, id: u64, class: retry::FailureClass) {
+    pub(super) fn arm_auto_retry(&self, id: u64, class: retry::FailureClass, received: u64) {
         let enabled = self.settings.read().auto_retry;
         let armed = self
             .auto_retry
             .lock()
-            .on_failure(id, class, enabled, util::now_mono());
+            .on_failure(id, class, enabled, received, util::now_mono());
         if let Some(attempt) = armed {
             self.log(
                 LogLevel::Info,
                 format!(
-                    "#{id} will try again in {}s ({attempt}/{})",
-                    auto_retry::AUTO_RETRY_DELAY.as_secs(),
-                    auto_retry::MAX_AUTO_RETRIES
+                    "#{id} will try again in {}s (number {attempt})",
+                    self.auto_retry_in(id).unwrap_or_default().as_secs()
                 ),
             );
         }
+    }
+
+    pub(super) fn auto_retry_in(&self, id: u64) -> Option<Duration> {
+        let at = self.auto_retry.lock().due_at(id)?;
+        Some(at.saturating_duration_since(util::now_mono()))
+    }
+
+    fn interrupted(&self) -> Vec<u64> {
+        let cells = self.cells.read();
+        let mut ids: Vec<u64> = cells
+            .iter()
+            .filter(|(_, cell)| cell.record.read().is_interrupted())
+            .map(|(id, _)| *id)
+            .collect();
+        ids.retain(|id| self.managed.queue_of(*id).is_none());
+        ids.sort_unstable();
+        ids
     }
 
     fn open_partial(&self, id: u64, generation: u64, path: &Path, overwrite_unowned: bool) -> Result<(fs::File, u64)> {
@@ -923,6 +942,16 @@ impl SharedState {
                 }
             }
         }
+        let retry = self.auto_retry.lock();
+        if retry.is_tracking() {
+            let now = util::now_mono();
+            for task in &mut out {
+                task.retry_in = retry
+                    .due_at(task.id)
+                    .map(|at| at.saturating_duration_since(now));
+            }
+        }
+        drop(retry);
         out
     }
 
@@ -1942,7 +1971,9 @@ impl Engine {
         Ok(())
     }
     pub fn task(&self, id: u64) -> Option<TaskSnapshot> {
-        self.state.cell(id).map(|c| c.snapshot())
+        let mut task = self.state.cell(id)?.snapshot();
+        task.retry_in = self.auto_retry_in(id);
+        Some(task)
     }
 
     /// The parts a file of known size is fetched in, in the order of the
@@ -2262,8 +2293,40 @@ impl Engine {
     /// Seconds until a pending automatic retry of `id` starts, if one is
     /// armed (`Settings::auto_retry`).
     pub fn auto_retry_in(&self, id: u64) -> Option<Duration> {
-        let at = self.state.auto_retry.lock().due_at(id)?;
-        Some(at.saturating_duration_since(util::now_mono()))
+        self.state.auto_retry_in(id)
+    }
+
+    /// Downloads that were running when UDM last closed, or lost its power,
+    /// and still wait for the user's word. Files of a queue are not among
+    /// them: the queue takes those up again.
+    pub fn interrupted(&self) -> Vec<u64> {
+        self.state.interrupted()
+    }
+
+    /// Go on with everything in [`Engine::interrupted`].
+    pub fn resume_interrupted(&self) -> usize {
+        let ids = self.interrupted();
+        for id in &ids {
+            let _ = self.resume(*id);
+        }
+        ids.len()
+    }
+
+    /// Leave them paused, and stop asking.
+    pub fn leave_interrupted(&self) {
+        for id in self.interrupted() {
+            if let Some(cell) = self.state.cell(id) {
+                {
+                    let mut record = cell.record.write();
+                    if !record.is_interrupted() {
+                        continue;
+                    }
+                    record.error = None;
+                }
+                cell.dirty.store(true, Ordering::Relaxed);
+                let _ = self.state.persist(&cell, true);
+            }
+        }
     }
 
     fn queue_call<T>(
@@ -2482,6 +2545,23 @@ async fn supervise(state: Arc<SharedState>, rx: flume::Receiver<Command>, idle: 
     // Shutdown: stop workers, wait briefly, flush.
     state.stopping.store(true, Ordering::Relaxed);
     queue_run::before_shutdown(&state);
+    // A file that waits for the network is asked about at the next start,
+    // like one that was running. One of a queue stays failed in its queue.
+    let waiting = state.auto_retry.lock().pending();
+    for id in waiting {
+        if state.managed.queue_of(id).is_some() {
+            continue;
+        }
+        if let Some(cell) = state.cell(id) {
+            let mut record = cell.record.write();
+            if record.state == TaskState::Failed {
+                record.state = TaskState::Paused;
+                record.finished_at = None;
+                record.error = Some(crate::store::INTERRUPTED.to_string());
+                cell.dirty.store(true, Ordering::Relaxed);
+            }
+        }
+    }
     for cell in state.cells.read().values() {
         cell.stop_reason
             .store(stop_reason::SHUTDOWN, Ordering::SeqCst);
@@ -2531,6 +2611,10 @@ fn auto_retry_tick(state: &Arc<SharedState>, now: Instant) {
             retry.disarm_all();
             return;
         }
+        // Asked only while something waits, or to learn that it can.
+        if retry.is_tracking() {
+            retry.network(crate::net::online::online(), now);
+        }
         retry.take_due(now)
     };
     for (id, attempt) in due {
@@ -2543,8 +2627,7 @@ fn auto_retry_tick(state: &Arc<SharedState>, now: Instant) {
         state.log(
             LogLevel::Info,
             format!(
-                "#{id} trying again by itself ({attempt}/{})",
-                auto_retry::MAX_AUTO_RETRIES
+                "#{id} trying again by itself (number {attempt})"
             ),
         );
         resume_task(state, id, true, Resumer::Engine);

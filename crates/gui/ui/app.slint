@@ -26,6 +26,8 @@ import { AboutView } from "views/about.slint";
 import { ReplaceLinkDialog } from "relink.slint";
 import { AfterDonePage, AfterDoneDialog } from "after_done.slint";
 export { AfterDonePage }
+import { CarryOnPage, CarryOnBar } from "carry_on.slint";
+export { CarryOnPage }
 import { SiteDialog } from "site_dialog.slint";
 export { NetPage, SiteRow } from "net_state.slint";
 import { PopupWindow } from "popup.slint";
@@ -118,6 +120,7 @@ export component AppWindow inherits Window {
     in-out property <bool> set-extract-on-complete: false;
     in-out property <bool> set-keep-awake: true;
     in-out property <bool> set-auto-retry: true;
+    in-out property <bool> set-resume-on-start: false;
     in property <[string]> set-speed-limit-options: ["Off"];
     in-out property <int> set-speed-limit-index: 0;
     in-out property <bool> set-startup-location-warn: false;
@@ -660,6 +663,7 @@ export component AppWindow inherits Window {
                             extract-on-complete <=> root.set-extract-on-complete;
                             keep-awake <=> root.set-keep-awake;
                             auto-retry <=> root.set-auto-retry;
+                            resume-on-start <=> root.set-resume-on-start;
                             speed-limit-options: root.set-speed-limit-options;
                             speed-limit-index <=> root.set-speed-limit-index;
                             startup-location-warn: root.set-startup-location-warn;
@@ -752,6 +756,8 @@ export component AppWindow inherits Window {
                 }
             }
         }
+
+        if CarryOnPage.count > 0 && root.view == 0: CarryOnBar { width: 100%; }
 
         // toast bar when toolbar is hidden (e.g. Settings / About)
         if root.toast != "": Rectangle {

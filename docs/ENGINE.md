@@ -206,7 +206,11 @@ revalidation; there is no fixed byte-loss guarantee. Startup checks the
 checkpoint version, snapshot, file identity and coverage against file length.
 Missing or invalid proof resets reusable coverage conservatively.
 
-Interrupted Probing, Downloading and Verifying tasks become **Paused**.
+Interrupted Probing, Downloading and Verifying tasks become **Paused** and
+carry `store::INTERRUPTED` as their error until the user resumes them or
+leaves them. The app asks once at the next start, or goes on by itself with
+`resume_on_start=true`; the CLI never does. Files of a queue go back to
+waiting in it.
 Downloads often end up on a signed address that stops working after a while.
 When such an address answers 401, 403, 404 or 410, Usagi asks the original link
 for a fresh one. If the original link has expired too, **Replace link** gives
@@ -260,6 +264,14 @@ on the task (`pause`, `cancel`, `shutdown` or `remove`) is not published as
 a network failure: cancel and remove end as **Canceled**, and pause or
 shutdown end as **Paused**. Exhausted attempts remain **Failed**, with
 error text and eligible partial data.
+
+In the app a task whose attempts are spent is tried again by
+`engine::auto_retry`: three times, 30 seconds apart, then at growing
+intervals of up to 5 minutes for as long as 12 hours without a new byte.
+The long wait needs something to wait for: bytes already here, or Windows
+saying that the internet is out. When Windows says it is back, every waiting
+task is tried at once.
+
 Generation fencing ensures late worker success/failure cannot overwrite a
 new attempt's state. UI actions use engine capabilities rather than guessing
 which transitions are valid.

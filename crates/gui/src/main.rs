@@ -48,6 +48,7 @@ mod batch;
 mod brand_render_tests;
 mod browser;
 mod caption;
+mod carry_on;
 mod detail_assoc;
 mod detail_manual;
 mod detail_window;

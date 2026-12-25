@@ -46,7 +46,8 @@ UDM đọc tệp nén bằng thư viện có sẵn của Windows, nên mở đư
 | Số kết nối mỗi lượt tải | 8 | Nhiều hơn thường nhanh hơn, nhưng có máy chủ giới hạn. |
 | Giới hạn tốc độ | Không | Tính chung cho mọi lượt tải. |
 | Giới hạn khác theo giờ | Tắt | Thay cho giới hạn trên trong khoảng giờ bạn đặt, mỗi ngày. |
-| Tự thử lại khi lỗi | Bật | Tối đa 3 lần, cách nhau 30 giây, khi lỗi mạng. |
+| Tự thử lại khi lỗi | Bật | Khi mất mạng, UDM chờ có mạng lại, tối đa 12 giờ. |
+| Tải tiếp khi mở lại UDM | Tắt | Cho các lượt đang tải lúc UDM đóng. Khi tắt, UDM sẽ hỏi trước. |
 
 ## Danh mục
 

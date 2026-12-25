@@ -264,6 +264,7 @@ mod tests {
             segments_total: 1,
             active_requests: 0,
             error: None,
+            retry_in: None,
             transport: None,
             transport_summary: Default::default(),
             paths: vec![],
