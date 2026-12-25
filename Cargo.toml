@@ -108,7 +108,11 @@ panic = "unwind"
 opt-level = 3
 [profile.release.package.tiny-skia]
 opt-level = 3
+[profile.release.package.i-slint-core]
+opt-level = 3
 [profile.release.package.i-slint-renderer-software]
+opt-level = 3
+[profile.release.package.i-slint-backend-winit]
 opt-level = 3
 
 # Build-dependencies (proc macros, slint-macros -> i-slint-compiler, the GUI's
