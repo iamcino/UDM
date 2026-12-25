@@ -180,6 +180,10 @@ pub(crate) fn samples() -> Vec<TaskRow> {
 
 impl Rig {
     fn frame(&self, tag: &str, w: u32, h: u32) -> Frame {
+        self.draw(tag, w, h, true)
+    }
+
+    fn draw(&self, tag: &str, w: u32, h: u32, settle: bool) -> Frame {
         self.window.set_size(slint::PhysicalSize::new(w, h));
         let mut px = vec![Rgb8Pixel::default(); (w * h) as usize];
         for pass in 0..4 {
@@ -187,7 +191,7 @@ impl Rig {
             assert!(self.window.draw_if_needed(|r| {
                 r.render(&mut px, w as usize);
             }));
-            if pass == 1 {
+            if pass == 1 && settle {
                 crate::state::test_platform::settle_animations();
             }
         }
@@ -678,7 +682,10 @@ fn u3_icon_only_controls_name_themselves_on_hover() {
         r.hover(700, 600);
         r.frame("u3-tip-reset", 1280, 760);
         r.hover(x, y);
-        let before = r.frame(&format!("u3-tip-{name}-0"), 1280, 760);
+        // Time moves on before the picture and not while it is drawn: on a busy
+        // machine the tip would be in it already.
+        crate::state::test_platform::settle_animations();
+        let before = r.draw(&format!("u3-tip-{name}-0"), 1280, 760, false);
         std::thread::sleep(std::time::Duration::from_millis(900));
         slint::platform::update_timers_and_animations();
         let after = r.frame(&format!("u3-tip-{name}-1"), 1280, 760);
