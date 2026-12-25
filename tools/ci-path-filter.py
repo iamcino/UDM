@@ -60,8 +60,11 @@ TOOLING_FILES = (
 )
 UPDATE_FILES = (
     "crates/core/src/updater.rs",
+    "crates/gui/src/setup/mod.rs",
     "crates/gui/src/setup/program.rs",
+    "crates/gui/src/setup/scene.rs",
     "crates/gui/src/setup/shell.rs",
+    "crates/gui/src/setup/stage.rs",
     "tools/ensure-nsis.py",
     "tools/test-installer-cmdline-dir.py",
     "tools/test-update-journey.py",
