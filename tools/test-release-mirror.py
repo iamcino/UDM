@@ -305,9 +305,8 @@ def case_profiles(mirror):
 
 def case_compose_sums_byte_identical(mirror):
     # The GitLab mirror must carry the GitHub SHA256SUMS.txt and its Sigstore
-    # bundle byte-for-byte: appending the lowercase alias line (the v0.7.0
-    # shape) made the two hosts publish different listings under different
-    # signing identities. The alias zip is covered by its own sidecar.
+    # bundle byte-for-byte, and no lowercase alias is composed: the
+    # GitLab asset set must be identical to the GitHub asset set.
     root = Path(tempfile.gettempdir()) / ("udm-mirror-compose-" + uuid.uuid4().hex)
     root.mkdir(parents=True)
     try:
@@ -324,8 +323,8 @@ def case_compose_sums_byte_identical(mirror):
             "SHA256SUMS.txt": str(root / "SHA256SUMS.txt"),
             "SHA256SUMS.txt.sigstore.json": str(root / "SHA256SUMS.txt.sigstore.json"),
         }
-        alias_sidecar_name = mirror.compose_release_assets(
-            paths, root, "9.9.9", zip_name, alias_name, out=lambda _line: None
+        composed = mirror.compose_release_assets(
+            paths, root, "9.9.9", zip_name, out=lambda _line: None
         )
         assert_true(
             (root / "SHA256SUMS.txt").read_bytes() == sums_bytes,
@@ -337,12 +336,14 @@ def case_compose_sums_byte_identical(mirror):
         )
         assert_true(alias_name not in (root / "SHA256SUMS.txt").read_text(encoding="utf-8"),
                     "the alias line reappeared in the mirrored SHA256SUMS.txt")
-        assert_true(Path(paths[alias_name]).read_bytes() == zip_bytes,
-                    "the alias zip was not composed from the primary zip")
-        assert_true(alias_sidecar_name == alias_name + ".sha256",
-                    f"unexpected alias sidecar name {alias_sidecar_name}")
-        assert_true(Path(paths[alias_sidecar_name]).is_file(),
-                    "the alias sidecar was not composed")
+        assert_true(composed == set(), f"compose added files: {composed}")
+        assert_true(alias_name not in paths, "the alias zip was composed")
+        assert_true(alias_name + ".sha256" not in paths, "the alias sidecar was composed")
+        assert_true(not (root / "alias").exists(), "compose created an alias directory")
+        expected = mirror.expected_gitlab_files(
+            {zip_name: sha256(zip_bytes)}, "release", paths, zip_name
+        )
+        assert_true(set(expected) == {zip_name}, f"expected set diverged: {sorted(expected)}")
 
         # Negative: a GitHub listing that already carries the alias line is
         # the divergent shape; compose refuses instead of mirroring it, and
@@ -351,7 +352,7 @@ def case_compose_sums_byte_identical(mirror):
         (root / "SHA256SUMS.txt").write_bytes(divergent)
         expect_failure(
             lambda: mirror.compose_release_assets(
-                paths, root, "9.9.9", zip_name, alias_name, out=lambda _line: None
+                paths, root, "9.9.9", zip_name, out=lambda _line: None
             ),
             alias_name,
             "a SHA256SUMS.txt already listing the alias was not refused by name",

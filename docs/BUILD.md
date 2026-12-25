@@ -195,9 +195,10 @@ commits and tags.
   every push. Its manual `release` job on the `v*` tag pipeline is the mirror
   leg: `tools/release-gitlab-mirror.py` downloads the published GitHub
   release, checks the hashes, the Sigstore bundle, the sidecar and the
-  signatures, adds the lowercase `udm-<version>-portable.zip` twin (GitHub
-  asset names are case-insensitive), signs the GitLab listing under the GitLab
-  job identity and publishes the same binaries on GitLab with the
+  signatures and publishes the identical asset set on GitLab (no lowercase
+  `udm-<version>-portable.zip` alias twin: GitHub asset names are
+  case-insensitive, so the twin could only exist on GitLab and would make
+  the two hosts' asset sets diverge) with the
   `UDM-setup.exe` permalink. Nothing is built or signed twice.
 - [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) builds and tests
   only what a change can break; `tools/ci-path-filter.py` holds the rules and

@@ -151,16 +151,16 @@ def verify_release_trust(tag, version, release, paths, out, github_repo):
     for exe in exes:
         run([sys.executable, str(verify), "-Path", str(exe), "-ExpectedThumbprint", thumb, "-ProjectName", "UDM"])
     shutil.rmtree(check, ignore_errors=True)
-    return setup_name, zip_name, zip_names["Alias"]
+    return setup_name, zip_name
 
 
-def compose_release_assets(paths, out_dir, version, zip_name, alias_zip_name, out):
-    # SHA256SUMS.txt and its Sigstore bundle mirror byte-for-byte from
-    # GitHub: appending the lowercase alias line here (the v0.7.0 shape)
-    # made GitLab publish a different listing re-signed under the GitLab
-    # job identity, so the two hosts' checksums and bundles never matched.
-    # The alias zip is a byte copy of the primary zip and is covered by its
-    # own .sha256 sidecar, composed below.
+def compose_release_assets(paths, out_dir, version, zip_name, out):
+    # The GitLab asset set is identical to the GitHub asset set: no
+    # lowercase portable alias is composed here. GitHub asset names are
+    # case-insensitive, so an alias twin can only exist on GitLab and
+    # makes the two hosts' asset sets diverge. SHA256SUMS.txt and its
+    # Sigstore bundle mirror byte-for-byte from GitHub.
+    alias_zip_name = sidecar.get_portable_zip_names(version)["Alias"]
     sums_file = Path(paths["SHA256SUMS.txt"])
     for line in sums_file.read_text(encoding="utf-8").splitlines():
         parts = line.split(None, 1)
@@ -169,17 +169,13 @@ def compose_release_assets(paths, out_dir, version, zip_name, alias_zip_name, ou
                 f"SHA256SUMS.txt already lists {alias_zip_name}: refusing to mirror a "
                 "listing that diverges from the GitHub asset set"
             )
-    alias_dir = out_dir / "alias"
-    alias_dir.mkdir(exist_ok=True)
-    zip_path = paths[zip_name]
-    alias_zip = alias_dir / alias_zip_name
-    shutil.copyfile(zip_path, alias_zip)
-    alias_sidecar = sidecar.new_portable_sidecar(alias_zip, alias_dir)
-    alias_sidecar_name = Path(alias_sidecar).name
-    sidecar.test_portable_sidecar(alias_zip, alias_sidecar, alias_zip_name)
-    paths[alias_zip_name] = str(alias_zip)
-    paths[alias_sidecar_name] = alias_sidecar
-    return alias_sidecar_name
+    for name in (alias_zip_name, alias_zip_name + ".sha256"):
+        if name in paths:
+            raise MirrorRefused(
+                f"{name} is present in the GitHub asset set: refusing to mirror "
+                "a lowercase alias that diverges from the primary asset set"
+            )
+    return set()
 
 
 def make_link(api_base, version, name, setup_name):
@@ -195,16 +191,11 @@ def make_link(api_base, version, name, setup_name):
     }
 
 
-def expected_gitlab_files(digests, profile, paths, zip_name, alias_zip_name, alias_sidecar_name):
-    expected = dict(digests)
-    if profile != "release":
-        return expected
-    # SHA256SUMS.txt and its bundle keep their GitHub digests: the mirror
-    # never recomposes them, so a differing GitLab copy is refused by
+def expected_gitlab_files(digests, profile, paths, zip_name):
+    # Identical asset set on both hosts, identical digests: the mirror
+    # composes nothing, so a differing GitLab copy is refused by
     # plan_existing instead of silently accepted.
-    expected[alias_zip_name] = digests[zip_name]
-    expected[alias_sidecar_name] = None
-    return expected
+    return dict(digests)
 
 
 def upload_and_release(tag, version, release, paths, plan, link_names, digests, composed_names, gitlab, notes, setup_name, out):
@@ -301,16 +292,13 @@ def mirror(tag, github, gitlab, workdir, wait_minutes, dry_run, out=print):
 
         setup_name = None
         zip_name = None
-        alias_zip_name = None
-        alias_sidecar_name = None
         composed_names = set()
         if profile == "release":
             step("Checking the files", out)
             github_repo = getattr(github, "repo", "iamcino/udm")
-            setup_name, zip_name, alias_zip_name = verify_release_trust(tag, version, release, paths, out, github_repo)
+            setup_name, zip_name = verify_release_trust(tag, version, release, paths, out, github_repo)
             step("Composing the GitLab asset set", out)
-            alias_sidecar_name = compose_release_assets(paths, workdir, version, zip_name, alias_zip_name, out)
-            composed_names = {alias_zip_name, alias_sidecar_name}
+            composed_names = compose_release_assets(paths, workdir, version, zip_name, out)
         else:
             step("Scratch profile: uploading the GitHub asset set as-is", out)
 
@@ -323,7 +311,7 @@ def mirror(tag, github, gitlab, workdir, wait_minutes, dry_run, out=print):
             out(f"Kept in {workdir}")
             return 0
 
-        expected = expected_gitlab_files(digests, profile, paths, zip_name, alias_zip_name, alias_sidecar_name)
+        expected = expected_gitlab_files(digests, profile, paths, zip_name)
         existing_release = gitlab.get_release(tag)
         missing_links = []
         if existing_release is None:
