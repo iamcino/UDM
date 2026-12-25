@@ -13,12 +13,12 @@ Download from [GitHub](https://github.com/iamcino/udm/releases/latest) or [GitLa
 | `UDM-<version>-setup.exe` | Most people. Adds shortcuts and updates from inside the app. |
 | `UDM-<version>-portable.zip` | Running without installing. Extract it to a folder you can write to and open `UDM.exe`. Its data sits next to it in `data`. |
 
-Setup asks who UDM is for:
+Setup is one window with one button. Its box **Install for everyone on this PC** decides where UDM goes:
 
-- **All users on this computer**: goes to `Program Files`, needs administrator approval.
-- **Only for me**: goes to your own folder, no administrator needed. On a command line, add `/PERUSER`.
+- **Ticked**: goes to `Program Files`, needs administrator approval.
+- **Not ticked**: goes to your own folder, no administrator needed. On a command line, add `/PERUSER`.
 
-If UDM is already installed, setup updates that copy and keeps your downloads and settings.
+If UDM is already installed, setup updates that copy in its folder and keeps your downloads and settings.
 
 ## When Windows warns you
 
@@ -38,7 +38,7 @@ Get-FileHash .\UDM-*-setup.exe -Algorithm SHA256
 
 ## Update
 
-UDM looks for a new version at startup and every 6 hours. Nothing installs until you press **Apply Update** in **Settings > Updates & data**. Before it replaces a file, UDM checks the SHA-256 and the signature.
+UDM looks for a new version at startup and every 6 hours. Nothing installs until you press **Apply Update** in **Settings > Updates & data**. Before it replaces a file, UDM checks the SHA-256 and the signature. If UDM is installed for everyone, Windows asks for administrator approval first.
 
 A browser extension from a store is updated by the browser, usually a few hours to a few days after the store has it.
 
@@ -56,4 +56,4 @@ A download remembers its full path, so an unfinished file must be in the same pl
 2. Uninstall it in **Windows Settings > Apps**. For the portable copy, delete the folder.
 3. Remove the extension in your browser.
 
-The uninstaller keeps your data in case you install again. Choose **Remove all UDM data from this computer** if you no longer need it.
+The uninstaller keeps your data in case you install again. Tick **Delete the download list and settings too** if you no longer need it.

@@ -36,8 +36,8 @@ type V = [f32; 3];
 
 const PARTS: &str = include_str!("../assets/logo/parts.tsv");
 /// The canvas is 1024 wide; the rabbit fills the picture.
-const ZOOM: f32 = 1.27;
-const CENTRE: (f32, f32) = (512.0, 484.0);
+pub const ZOOM: f32 = 1.27;
+pub const CENTRE: (f32, f32) = (512.0, 484.0);
 
 fn part(name: &str) -> Path {
     let row = PARTS.lines().find_map(|line| {
@@ -357,7 +357,7 @@ pub fn draw(look: Look, dark: bool, size: u32) -> Option<Pixmap> {
     let rabbit = || Rabbit::new(n, small);
     let large = match look {
         Look::Plain => return None,
-        Look::Cinder => cinder(small, n, dark),
+        Look::Cinder => cinder(small, n, dark, &[Piece::Body, Piece::Last]),
         Look::Porcelain => porcelain(&rabbit()),
         Look::Glass => glass(&rabbit(), dark),
         Look::Paper => paper(&rabbit(), dark),
@@ -383,10 +383,61 @@ pub fn draw(look: Look, dark: bool, size: u32) -> Option<Pixmap> {
     Some(out)
 }
 
+/// The rabbit in two pieces, for a scene that puts it together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Piece {
+    /// All but the last piece.
+    Body,
+    /// The tail; of the brush strokes, the folded ear.
+    Last,
+}
+
+/// One piece of the rabbit in a square of `size` pixels, where [`draw`] has it.
+pub fn piece(look: Look, dark: bool, piece: Piece, size: u32) -> Option<Pixmap> {
+    let n = size as usize;
+    if look == Look::Cinder {
+        return cinder(false, n, dark, &[piece]);
+    }
+    let mut r = Rabbit::new(n, false);
+    if look == Look::Ink {
+        return ink_strokes(
+            &r,
+            dark,
+            |stroke| (stroke == FOLDED_EAR) == (piece == Piece::Last),
+            piece == Piece::Body,
+        );
+    }
+    let tail = r.tail.clone();
+    if piece == Piece::Body {
+        r.tail.fill(1e3);
+    }
+    let mut out = match look {
+        Look::Glass => glass(&r, dark),
+        Look::Paper => paper(&r, dark),
+        Look::Wool => wool(&r, dark),
+        Look::Lacquer => lacquer(&r, dark),
+        _ => porcelain(&r),
+    }?;
+    if piece == Piece::Last {
+        for (away, pixel) in tail.iter().zip(out.data_mut().chunks_exact_mut(4)) {
+            let keep = soft(away - LAST_EDGE, r.unit * 1.5);
+            for c in pixel {
+                *c = (f32::from(*c) * keep) as u8;
+            }
+        }
+    }
+    Some(out)
+}
+
+/// How far around the tail its piece reaches, in canvas units.
+const LAST_EDGE: f32 = 6.0;
+/// Its place among the strokes of [`ink`].
+const FOLDED_EAR: usize = 2;
+
 /// UDM's first rabbit in the colours of a fire: warmest at the tail, ember red
 /// at the tips, with a line of charcoal around it. It only stands for Cinder;
 /// it is a flat badge, not a real coal.
-fn cinder(small: bool, n: usize, dark: bool) -> Option<Pixmap> {
+fn cinder(small: bool, n: usize, dark: bool, pieces: &[Piece]) -> Option<Pixmap> {
     let mut out = Pixmap::new(n as u32, n as u32)?;
     let view = view(n);
     let stop = |at: f32, [r, g, b]: V| Some(GradientStop::new(at, Color::from_rgba(r, g, b, 1.0)?));
@@ -422,13 +473,17 @@ fn cinder(small: bool, n: usize, dark: bool) -> Option<Pixmap> {
         fill("ears", &ears, 10.0);
         fill("rim", &cloud, 0.0);
     } else {
-        fill("whole", &line, 0.0);
-        fill("limbs", &fur, 0.0);
-        fill("main", &fur, 0.0);
-        fill("ears", &ears, 0.0);
-        fill("shine", &paint_of(hex(0xffe9b8), 1.0), 0.0);
-        fill("rim", &line, 0.0);
-        fill("tail", &cloud, 0.0);
+        if pieces.contains(&Piece::Body) {
+            fill("whole", &line, 0.0);
+            fill("limbs", &fur, 0.0);
+            fill("main", &fur, 0.0);
+            fill("ears", &ears, 0.0);
+            fill("shine", &paint_of(hex(0xffe9b8), 1.0), 0.0);
+        }
+        if pieces.contains(&Piece::Last) {
+            fill("rim", &line, 0.0);
+            fill("tail", &cloud, 0.0);
+        }
     }
     Some(out)
 }
@@ -862,6 +917,16 @@ impl Stroked {
 
 /// A few strokes and a seal. The body is the paper itself.
 fn ink(r: &Rabbit, dark: bool) -> Option<Pixmap> {
+    ink_strokes(r, dark, |_| true, true)
+}
+
+/// Some of its strokes, with or without the seal.
+fn ink_strokes(
+    r: &Rabbit,
+    dark: bool,
+    keep: impl Fn(usize) -> bool,
+    sealed: bool,
+) -> Option<Pixmap> {
     let small = r.small;
     let black = hex(if dark { 0xf0eee7 } else { 0x141417 });
     let red = hex(if dark { 0xe2513c } else { 0xc2311f });
@@ -939,8 +1004,9 @@ fn ink(r: &Rabbit, dark: bool) -> Option<Pixmap> {
         let (x, y) = (s.x + pull(31), s.y + pull(33));
         let wet = strokes
             .iter()
-            .filter(|stroke| stroke.near(x, y))
-            .map(|stroke| stroke.at(x, y, soft_by, small))
+            .enumerate()
+            .filter(|(i, stroke)| keep(*i) && stroke.near(x, y))
+            .map(|(_, stroke)| stroke.at(x, y, soft_by, small))
             .fold(0.0, f32::max)
             * 0.96;
         // A seal never takes its paste evenly.
@@ -951,7 +1017,11 @@ fn ink(r: &Rabbit, dark: bool) -> Option<Pixmap> {
         } else {
             (2.0, 0.8 * bare)
         };
-        let seal = soft(edge - grow, soft_by) * (1.0 - bare);
+        let seal = if sealed {
+            soft(edge - grow, soft_by) * (1.0 - bare)
+        } else {
+            0.0
+        };
         let alpha = wet + (1.0 - wet) * seal;
         (mix(black, red, seal / alpha.max(0.01)), alpha)
     })

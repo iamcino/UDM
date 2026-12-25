@@ -245,6 +245,17 @@ fn exe_icon(dip: u32) -> Option<slint::winit_030::winit::window::Icon> {
     Icon::from_resource(icon_resource(), Some(PhysicalSize::new(px, px))).ok()
 }
 
+/// UDM's icon on a window that is about to be made.
+#[cfg(windows)]
+pub fn with_icons(
+    attrs: slint::winit_030::winit::window::WindowAttributes,
+) -> slint::winit_030::winit::window::WindowAttributes {
+    use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows as _;
+    attrs
+        .with_window_icon(exe_icon(TITLE_ICON_DIP))
+        .with_taskbar_icon(exe_icon(TASKBAR_ICON_DIP))
+}
+
 /// Select the winit backend with the round corner preference at HWND
 /// creation. Must run before the first Slint component is created.
 ///
@@ -260,11 +271,8 @@ pub fn select_backend() {
         crate::first_frame::install();
         let _ = slint::BackendSelector::new()
             .with_winit_window_attributes_hook(|attrs| {
-                attrs
-                    .with_corner_preference(CornerPreference::Round)
+                with_icons(attrs.with_corner_preference(CornerPreference::Round))
                     .with_class_name(crate::first_frame::WINDOW_CLASS)
-                    .with_window_icon(exe_icon(TITLE_ICON_DIP))
-                    .with_taskbar_icon(exe_icon(TASKBAR_ICON_DIP))
             })
             .select();
     }

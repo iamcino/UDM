@@ -101,6 +101,7 @@ mod recycle;
 #[cfg(test)]
 mod section2_tests;
 mod season;
+mod setup;
 mod selection;
 mod speed_limit;
 mod startup;
@@ -163,13 +164,16 @@ fn heal_notice_text(heal: &usagi::paths::HealNotice, vietnamese: bool) -> String
 /// needs to stop its downloads (`Engine::shutdown`: 6 s + 3 s).
 const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(12);
 
+/// The theme that was picked in the setup window, as `--theme=paper`.
+const THEME_ARG: &str = "--theme=";
+
 /// Arguments for the start after an update. The person just pressed Update,
 /// so the new build shows its window even when this one was started hidden.
 fn relaunch_args(args: &[String]) -> Vec<&str> {
     args.iter()
         .skip(1)
         .map(String::as_str)
-        .filter(|arg| !startup::start_hidden_from_args([*arg]))
+        .filter(|arg| !startup::start_hidden_from_args([*arg]) && !arg.starts_with(THEME_ARG))
         .collect()
 }
 
@@ -185,6 +189,12 @@ fn main() {
         unsafe {
             SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE);
         }
+    }
+    // The installer uses this program for its window. No data folder, no log: a
+    // UDM that is running keeps both.
+    #[cfg(windows)]
+    if let Some(order) = setup::order(std::env::args().skip(1)) {
+        std::process::exit(setup::run(order));
     }
     let paths = match Paths::discover() {
         Ok(p) => p,
@@ -284,6 +294,16 @@ fn main() {
             std::process::exit(1);
         }
     };
+
+    if let Some(theme) = args.iter().find_map(|arg| arg.strip_prefix(THEME_ARG)) {
+        if usagi::config::THEME_NAMES.contains(&theme) {
+            let mut settings = engine.settings();
+            settings.theme_name = theme.to_string();
+            if let Err(error) = engine.save_settings(settings) {
+                tracing::warn!(%error, "cannot keep the theme picked in setup");
+            }
+        }
+    }
 
     life::started(&paths.log_file);
     life::follow_level(&engine.settings().log_level);
@@ -453,7 +473,7 @@ mod heal_notice_tests {
 mod relaunch_tests {
     #[test]
     fn the_start_after_an_update_is_never_hidden() {
-        let args = ["UDM.exe", "--minimized", "--other"].map(String::from);
+        let args = ["UDM.exe", "--minimized", "--theme=ink", "--other"].map(String::from);
         assert_eq!(super::relaunch_args(&args), ["--other"]);
     }
 }

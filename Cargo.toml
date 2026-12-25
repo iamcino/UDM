@@ -128,3 +128,7 @@ strip = false
 [profile.dev.package.udm-gui]
 codegen-units = 1024
 
+
+# Until 0.20.0 is on crates.io.
+[patch.crates-io]
+cino-ui = { git = "https://github.com/iamcino/Cino-UI", rev = "3bfd955e69cec6609c7943cb626f54b399b89212" }

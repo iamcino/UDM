@@ -99,6 +99,8 @@ jobs:
         run: python3 tools/test-installer-update-existing.py
       - name: Installer /D folder tests
         run: python3 tools/test-installer-cmdline-dir.py
+      - name: Setup window contract tests
+        run: python3 tools/test-setup-window.py
       - name: Update journey contract tests
         run: python3 tools/test-update-journey.py
       - name: Pre-push preflight tests
@@ -348,4 +350,11 @@ jobs:
           $setup = Get-ChildItem dist -Filter 'UDM-*-setup.exe' | Select-Object -First 1
           if (-not $setup) { throw 'no UDM-*-setup.exe in dist/' }
           python ./tools/test-installer-cmdline-dir.py -Setup $setup.FullName
+      # Last: it opens UDM, which leaves a data folder behind.
+      - name: Setup window installs, fails, updates and removes
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist -Filter 'UDM-*-setup.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'no UDM-*-setup.exe in dist/' }
+          python ./tools/test-setup-window.py -Setup $setup.FullName
 

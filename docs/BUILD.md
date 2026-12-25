@@ -66,12 +66,16 @@ with a separately built host, keep it beside the app (or in a stable
 user-writable directory) so the app and host resolve the same data
 directory.
 
-The installer asks who UDM is for: all users (`%PROGRAMFILES%\UDM`, asks for an
+The installer's window is UDM.exe itself (`crates/gui/src/setup`): `installer.nsi`
+unpacks it, starts it with `--setup`, and the window runs the installer again with
+`/S`. `/CLASSIC` shows the old pages, which are also there when the window cannot
+open; `/ALONE` starts the work without a click and closes at the end. The window
+installs for all users (`%PROGRAMFILES%\UDM`, asks for an
 administrator) or the current user (`%LOCALAPPDATA%\Programs\UDM`, also with
 `/PERUSER`). It creates shortcuts and an uninstall entry. It does not register the browser
 host or enable startup. Its uninstaller removes the host registration for
 both browsers (host keys, caller-list entries and the sidecar) but keeps
-application data and downloads unless its "Remove all UDM data" box is
+application data and downloads unless its box for the download list and settings is
 ticked; undo optional startup first, as explained
 in [Operations](OPERATIONS.md#removing-udm).
 

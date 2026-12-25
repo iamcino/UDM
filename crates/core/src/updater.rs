@@ -397,7 +397,7 @@ fn discover(fetch: &Fetch<'_>) -> Discovery {
 }
 
 fn production_fetch(url: &str, max: usize) -> Result<Vec<u8>> {
-    http::get(url, max)
+    http::get(url, max, &|_| {})
 }
 
 /// Asks GitHub and GitLab for `version.json`, at the same time.
@@ -1230,6 +1230,18 @@ fn stage(
     Ok(StagedTree { dir: staging, exes })
 }
 
+/// Whether this process may put an update in place. Not where UDM was installed
+/// for everyone, unless an administrator runs it.
+pub fn may_write(layout: &InstallLayout) -> bool {
+    match create_staging(layout.base()) {
+        Ok(staging) => {
+            release_staging(&staging);
+            true
+        }
+        Err(error) => error.kind() != std::io::ErrorKind::PermissionDenied,
+    }
+}
+
 /// Downloads `version`, checks it and puts it in place of the current
 /// install. An invalid or below-floor version does no network or disk
 /// work. The preferred host is tried first; the other host is tried
@@ -1286,14 +1298,24 @@ fn download_inner(
         .unwrap_or_else(|| Failure::Download(Error::new("no release host could be reached"))))
 }
 
+/// `progress` hears how much of the package has arrived, from 0 to 1.
 pub fn download_and_install(
     layout: &InstallLayout,
     version: &str,
+    progress: &(dyn Fn(f32) + Sync),
 ) -> std::result::Result<(), Failure> {
+    let fetch = |url: &str, max: usize| {
+        let package = url.ends_with(".zip");
+        http::get(url, max, &|part| {
+            if package {
+                progress(part);
+            }
+        })
+    };
     download_inner(
         layout,
         version,
-        &production_fetch,
+        &fetch,
         &http::verify_file_signature,
         true,
     )
@@ -1558,6 +1580,28 @@ pub fn finish_previous_update_for_cli(layout: &InstallLayout) {
 
 /// Remove every regular `*.old` file under `dir`. Directory links are
 /// not followed. Returns false when any removal failed.
+/// Removes what [`download_and_install`] put aside, now or when Windows starts again.
+pub fn clear_replaced_files(layout: &InstallLayout) {
+    let _guard = update_lock().lock().unwrap_or_else(|err| err.into_inner());
+    remove_old_files(layout.base());
+}
+
+/// A file of a program that still runs goes when Windows starts again. Only an
+/// administrator may ask for that, and only their installs need it: in others the
+/// next start of UDM removes the file.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn remove_at_restart(path: &Path) {
+    use std::os::windows::ffi::OsStrExt as _;
+    use windows_sys::Win32::Storage::FileSystem::{MoveFileExW, MOVEFILE_DELAY_UNTIL_REBOOT};
+    let path: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    // SAFETY: `path` ends with a zero and outlives the call.
+    unsafe { MoveFileExW(path.as_ptr(), std::ptr::null(), MOVEFILE_DELAY_UNTIL_REBOOT) };
+}
+
+#[cfg(not(windows))]
+fn remove_at_restart(_: &Path) {}
+
 fn remove_old_files(dir: &Path) -> bool {
     let mut done = true;
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -1578,6 +1622,7 @@ fn remove_old_files(dir: &Path) -> bool {
             && entry.file_name().to_string_lossy().ends_with(".old")
             && std::fs::remove_file(entry.path()).is_err()
         {
+            remove_at_restart(&entry.path());
             done = false;
         }
     }
@@ -1859,12 +1904,14 @@ mod http {
     }
 
     /// The body of `url`, following redirects (release files live on
-    /// another host), as long as it fits in `max` bytes.
-    pub fn get(url: &str, max: usize) -> Result<Vec<u8>> {
+    /// another host), as long as it fits in `max` bytes. `progress` hears how
+    /// much of it is there, from 0 to 1, when the server said how long it is.
+    pub fn get(url: &str, max: usize, progress: &dyn Fn(f32)) -> Result<Vec<u8>> {
         let res = send(url, true)?;
         if res.status != 200 {
             return Err(Error::new(format!("HTTP {}", res.status)));
         }
+        let length = content_length(&res);
         let mut body = Vec::new();
         let mut buf = vec![0u8; 64 * 1024];
         loop {
@@ -1888,7 +1935,26 @@ mod http {
             if body.len() > max {
                 return Err(Error::new("file too large"));
             }
+            if let Some(length) = length {
+                progress((body.len() as f32 / length as f32).min(1.0));
+            }
         }
+    }
+
+    fn content_length(res: &Response) -> Option<u32> {
+        let (mut length, mut size) = (0u32, 4u32);
+        // SAFETY: Windows writes at most `size` bytes to `length`.
+        let ok = unsafe {
+            WinHttpQueryHeaders(
+                res.request.0,
+                WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER,
+                null(),
+                &mut length as *mut u32 as *mut c_void,
+                &mut size,
+                null_mut(),
+            )
+        };
+        (ok != 0 && length > 0).then_some(length)
     }
 
     // --- Authenticode + SPKI gate -------------------------------------
@@ -2369,7 +2435,7 @@ mod http {
 mod http {
     use super::*;
 
-    pub fn get(_url: &str, _max: usize) -> Result<Vec<u8>> {
+    pub fn get(_url: &str, _max: usize, _progress: &dyn Fn(f32)) -> Result<Vec<u8>> {
         Err(Error::new("Windows only"))
     }
 

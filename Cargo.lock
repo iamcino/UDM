@@ -854,9 +854,8 @@ dependencies = [
 
 [[package]]
 name = "cino-ui"
-version = "0.19.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5ad1b515ea8f7cc7ff3a94551fa0084d913f86e5d1a608418276ff7caf4b7a76"
+version = "0.20.0"
+source = "git+https://github.com/iamcino/Cino-UI?rev=3bfd955e69cec6609c7943cb626f54b399b89212#3bfd955e69cec6609c7943cb626f54b399b89212"
 dependencies = [
  "glow",
  "raw-window-handle",

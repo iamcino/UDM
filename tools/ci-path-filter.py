@@ -60,9 +60,12 @@ TOOLING_FILES = (
 )
 UPDATE_FILES = (
     "crates/core/src/updater.rs",
+    "crates/gui/src/setup/program.rs",
+    "crates/gui/src/setup/shell.rs",
     "tools/ensure-nsis.py",
     "tools/test-installer-cmdline-dir.py",
     "tools/test-update-journey.py",
+    "tools/test-setup-window.py",
 )
 # Nothing here is compiled, packaged or run by a test.
 INERT = (".gitattributes", ".gitignore", ".gitlab-ci.yml", "LICENSE", "deny.toml")

@@ -13,12 +13,12 @@ Tải từ [GitHub](https://github.com/iamcino/udm/releases/latest) hoặc [GitL
 | `UDM-<phiên bản>-setup.exe` | Hầu hết mọi người. Có lối tắt, tự cập nhật trong ứng dụng. |
 | `UDM-<phiên bản>-portable.zip` | Chạy không cần cài. Giải nén vào thư mục bạn ghi được rồi mở `UDM.exe`. Dữ liệu nằm trong thư mục `data` ngay cạnh. |
 
-Trình cài đặt hỏi cài cho ai:
+Bộ cài là một cửa sổ với một nút. Ô **Cài cho mọi người dùng máy này** quyết định UDM nằm ở đâu:
 
-- **Mọi người dùng trên máy này**: vào `Program Files`, cần quyền quản trị.
-- **Chỉ mình tôi**: vào thư mục cá nhân, không cần quyền quản trị. Cài bằng dòng lệnh thì thêm `/PERUSER`.
+- **Có chọn**: vào `Program Files`, cần quyền quản trị.
+- **Không chọn**: vào thư mục cá nhân, không cần quyền quản trị. Cài bằng dòng lệnh thì thêm `/PERUSER`.
 
-Máy đã có UDM thì trình cài đặt cập nhật ngay bản đó, giữ nguyên lượt tải và cài đặt.
+Máy đã có UDM thì bộ cài cập nhật ngay tại thư mục đó, giữ nguyên lượt tải và cài đặt.
 
 ## Khi Windows cảnh báo
 
@@ -38,7 +38,7 @@ Get-FileHash .\UDM-*-setup.exe -Algorithm SHA256
 
 ## Cập nhật
 
-UDM tìm bản mới lúc khởi động và mỗi 6 giờ. Không có gì được cài cho đến khi bạn bấm **Cài bản mới** trong **Cài đặt > Cập nhật và dữ liệu**. Trước khi thay tệp, UDM kiểm tra mã SHA-256 và chữ ký.
+UDM tìm bản mới lúc khởi động và mỗi 6 giờ. Không có gì được cài cho đến khi bạn bấm **Cài bản mới** trong **Cài đặt > Cập nhật và dữ liệu**. Trước khi thay tệp, UDM kiểm tra mã SHA-256 và chữ ký. UDM cài cho mọi người thì Windows hỏi quyền quản trị trước.
 
 Tiện ích trình duyệt cài từ cửa hàng thì trình duyệt tự cập nhật, thường chậm hơn cửa hàng vài giờ đến vài ngày.
 
@@ -56,4 +56,4 @@ Lượt tải nhớ đường dẫn đầy đủ, nên tệp tải dở cần n�
 2. Gỡ trong **Windows Settings > Apps**. Bản portable thì xoá thư mục.
 3. Gỡ tiện ích trong trình duyệt.
 
-Trình gỡ giữ lại dữ liệu phòng khi bạn cài lại. Chọn **Xóa toàn bộ dữ liệu UDM khỏi máy này** nếu không cần nữa.
+Trình gỡ giữ lại dữ liệu phòng khi bạn cài lại. Đánh dấu ô **Xoá cả danh sách tải và cài đặt** nếu không cần nữa.
