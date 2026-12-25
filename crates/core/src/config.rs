@@ -388,7 +388,7 @@ impl Default for Settings {
             transport_pref: TransportPref::Auto,
             http3_enabled: true,
             dual_stack_paths: true,
-            dual_stack_paths_chosen: false,
+            dual_stack_paths_chosen: true,
             learn_alt_svc: true,
             alt_svc_max_age_secs: 24 * 3600,
             use_system_proxy: true,
