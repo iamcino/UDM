@@ -425,7 +425,7 @@ export component IntegrationWindow inherits Window {
                                         Text {
                                             text: root.sanitized-text;
                                             color: Theme.label2;
-                                            font-size: 11px * UdmState.text-scale;
+                                            font-size: 12px * UdmState.text-scale;
                                             overflow: elide;
                                         }
                                     }
@@ -494,7 +494,7 @@ export component IntegrationWindow inherits Window {
                             if root.preview-text != "": Text {
                                 text: root.preview-text;
                                 color: UdmState.text-faint;
-                                font-size: 11px * UdmState.text-scale;
+                                font-size: 12px * UdmState.text-scale;
                                 overflow: elide;
                             }
                         }
@@ -526,12 +526,12 @@ export component IntegrationWindow inherits Window {
                             if root.category-inferred: Text {
                                 text: I18n.tr("Suggested from the file type");
                                 color: UdmState.text-faint;
-                                font-size: 11px * UdmState.text-scale;
+                                font-size: 12px * UdmState.text-scale;
                             }
                             if root.empty-category-folder: Text {
                                 text: I18n.tr("Using default download folder");
                                 color: UdmState.text-faint;
-                                font-size: 11px * UdmState.text-scale;
+                                font-size: 12px * UdmState.text-scale;
                                 wrap: word-wrap;
                             }
                         }

@@ -1335,6 +1335,7 @@ fn themes_render_dump() {
             let r = rig(1, theme, rows.clone());
             r.ui.set_library(5);
             r.ui.set_theme_family(family);
+            r.ui.set_col_size_sort(2);
             r.ui.set_accent_index(2);
             r.ui.invoke_apply_native_theme();
             crate::glyphs::dress(&r.ui.global(), &r.ui.global(), &r.ui.global(), &r.ui.global());
@@ -1353,8 +1354,9 @@ fn themes_render_dump() {
             }
             shown[4].section = "Xong hôm nay".into();
             r.ui.set_tasks(ModelRc::new(VecModel::from(shown)));
-            for (view, tag) in [(0, "chinh"), (2, "cai-dat")] {
+            for (view, library, tag) in [(0, 5, "chinh"), (0, 2, "xong"), (2, 5, "cai-dat")] {
                 r.ui.set_view(view);
+                r.ui.set_library(library);
                 let f = r.frame("main", 1120, 680);
                 let bytes: Vec<_> = f.px.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
                 let name = format!("{family}-{th}-{tag}.png");

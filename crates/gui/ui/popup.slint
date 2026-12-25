@@ -1,6 +1,6 @@
 import { Glyphs } from "glyphs.slint";
 import { UdmMark } from "brand.slint";
-import { Material, Icon, IconData, Theme } from "@cino-ui";
+import { Motion, Material, Icon, IconData, Theme } from "@cino-ui";
 import { WindowGround } from "widgets.slint";
 import { TaskRow } from "model.slint";
 import { UdmState } from "state.slint";
@@ -23,7 +23,7 @@ component QuietIconButton inherits Rectangle {
     height: 32px;
     border-radius: 8px;
     background: hit.has-hover && root.enabled ? Theme.label.with-alpha(0.08) : transparent;
-    animate background { duration: 120ms; }
+    animate background { duration: Motion.fast; }
     accessible-role: button;
     accessible-label: root.description;
     accessible-enabled: root.enabled;
@@ -50,7 +50,7 @@ component BarButton inherits Rectangle {
     height: 55px;
     border-radius: 8px;
     background: hit.has-hover ? Theme.label.with-alpha(0.07) : transparent;
-    animate background { duration: 120ms; }
+    animate background { duration: Motion.fast; }
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
@@ -185,7 +185,7 @@ export component PopupWindow inherits Window {
                         horizontal-stretch: 1;
                         alignment: center;
                         spacing: 1px;
-                        Text { text: "UDM"; color: Theme.label; font-size: 14px * UdmState.text-scale; font-weight: 700; }
+                        Text { text: "UDM"; color: Theme.label; font-size: 14px * UdmState.text-scale; font-weight: 600; }
                         HorizontalLayout {
                             spacing: 0px;
                             Text { text: root.total-text; color: Theme.label2; font-size: 12px * UdmState.text-scale; horizontal-stretch: 0; }
@@ -193,7 +193,7 @@ export component PopupWindow inherits Window {
                                 text: root.total-speed;
                                 color: UdmState.speed;
                                 font-size: 12px * UdmState.text-scale;
-                                font-weight: 700;
+                                font-weight: 600;
                                 font-family: UdmState.numeric-family;
                                 horizontal-stretch: 0;
                             }
@@ -244,7 +244,7 @@ export component PopupWindow inherits Window {
                                 for row[idx] in root.rows: Rectangle {
                                     height: 62px;
                                     background: row-hit.has-hover ? Theme.label.with-alpha(0.04) : transparent;
-                                    animate background { duration: 120ms; }
+                                    animate background { duration: Motion.fast; }
                                     row-hit := TouchArea { clicked => { root.open-detail(row.id); } }
                                     if idx < root.rows.length - 1: Rectangle {
                                         x: 0px; y: parent.height - 1px;
@@ -284,7 +284,7 @@ export component PopupWindow inherits Window {
                                                         : row.state == "failed" ? UdmState.err
                                                         : Theme.label;
                                                     font-size: 12px * UdmState.text-scale;
-                                                    font-weight: 700;
+                                                    font-weight: 600;
                                                     font-family: UdmState.numeric-family;
                                                     horizontal-stretch: 0;
                                                 }
@@ -305,7 +305,7 @@ export component PopupWindow inherits Window {
                                                         x: 0px; y: 0px; height: 100%; border-radius: 2px;
                                                         width: parent.width * max(0, min(1, row.percent));
                                                         background: Theme.accent-fill;
-                                                        animate width { duration: 150ms; }
+                                                        animate width { duration: Motion.base; }
                                                     }
                                                 }
                                             }
@@ -316,7 +316,7 @@ export component PopupWindow inherits Window {
                                                     text: row.speed-text;
                                                     color: UdmState.speed;
                                                     font-size: 12px * UdmState.text-scale;
-                                                    font-weight: 700;
+                                                    font-weight: 600;
                                                     font-family: UdmState.numeric-family;
                                                     horizontal-stretch: 0;
                                                 }
