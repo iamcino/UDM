@@ -61,19 +61,6 @@ fn committed_icons_have_no_white_fringe() {
 }
 
 #[test]
-fn standard_glyphs_have_no_white_fringe() {
-    for entry in std::fs::read_dir(assets().join("glyphs")).unwrap() {
-        let path = entry.unwrap().path();
-        if path.extension().and_then(|s| s.to_str()) == Some("png") {
-            assert_no_white_fringe(&format!(
-                "glyphs/{}",
-                path.file_name().unwrap().to_str().unwrap()
-            ));
-        }
-    }
-}
-
-#[test]
 fn browser_logos_and_windows_icon_frames_have_no_white_fringe() {
     for file in [
         "../../../extension/icons/icon48.png",

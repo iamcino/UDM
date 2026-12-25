@@ -206,8 +206,10 @@ limitation described in [its guide](../extension/README.md#recovery-and-current-
 | Browser capture does nothing | Check the Browser integration rows in Settings (status light), the caller list, the matching data root and the running GUI; see [browser setup](../extension/README.md). |
 
 The About actions open the data directory and log. The
-desktop logger initializes from `UDM_LOG` at launch (default `info`); although
-Settings saves a log-level field, it does not reload or configure that logger.
+desktop log follows **Settings > Log level** at once (default `info`); the
+`UDM_LOG` environment variable wins over it for a whole run. The log names the
+reason each time UDM closes. A `CRASH` line, or a start that says the last run
+ended without closing, means that UDM did not close by itself.
 CLI `--log` controls console logging. When reporting a problem, include version,
 task state, transport, reproduction steps and a redacted log excerpt; never
 include pairing keys or private URLs.

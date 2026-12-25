@@ -433,7 +433,7 @@ mod imp {
     ) -> isize {
         use std::sync::atomic::Ordering;
         use windows_sys::Win32::UI::WindowsAndMessaging::{
-            DefWindowProcW, WM_DPICHANGED, WM_SETTINGCHANGE,
+            DefWindowProcW, WM_DPICHANGED, WM_ENDSESSION, WM_SETTINGCHANGE,
         };
         let tb_msg = TASKBAR_CREATED_MSG.load(Ordering::Relaxed);
         if tb_msg != 0 && msg == tb_msg {
@@ -442,6 +442,8 @@ mod imp {
             SHOW_WINDOW_FLAG.store(true, Ordering::Relaxed);
         } else if msg == WM_DPICHANGED || msg == WM_SETTINGCHANGE {
             DPI_OR_SETTING_FLAG.store(true, Ordering::Relaxed);
+        } else if msg == WM_ENDSESSION && wparam != 0 {
+            crate::life::session_ended();
         }
         DefWindowProcW(hwnd, msg, wparam, lparam)
     }

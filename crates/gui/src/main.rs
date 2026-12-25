@@ -74,6 +74,7 @@ mod land_paint;
 #[cfg(test)]
 mod list_state;
 mod look;
+mod life;
 mod log_rotate;
 mod logo;
 #[cfg(test)]
@@ -199,7 +200,9 @@ fn main() {
         );
         std::process::exit(1);
     }
-    init_logging(&paths);
+    life::init_logging(&paths.log_file);
+    #[cfg(windows)]
+    life::watch_for_crashes(&paths.log_file);
 
     // The GUI has no console (windows_subsystem = "windows"): without this
     // hook a panic would vanish without a trace. Now it lands in udm.log.
@@ -282,6 +285,8 @@ fn main() {
         }
     };
 
+    life::started(&paths.log_file);
+    life::follow_level(&engine.settings().log_level);
     tracing::info!("engine ready");
     let integration = integration_boot::start(&integration_paths, engine.clone());
 
@@ -292,6 +297,7 @@ fn main() {
         Err(e) => {
             tracing::error!(error = %e, "cannot create the window");
             eprintln!("UDM: cannot create the window: {e}");
+            life::stopped();
             std::process::exit(1);
         }
     };
@@ -357,7 +363,7 @@ fn main() {
     // UDM's tray comes from the tray_icon crate, which Slint cannot see,
     // so close-to-tray dropped the count to zero and killed the process
     // (and a --minimized start with it). The until-quit variant is the
-    // daemon-style loop: it ends only via `slint::quit_event_loop()` —
+    // daemon-style loop: it ends only via `life::quit` —
     // tray Exit, a real close with close-to-tray off, or the
     // update-apply restart paths. A hidden launch stays hidden: setup
     // has already applied the start-hidden state, so only a normal
@@ -369,6 +375,10 @@ fn main() {
         state::ensure_main_chrome(&gui);
     }
     let result = slint::run_event_loop_until_quit();
+    match &result {
+        Ok(()) => life::loop_ended(),
+        Err(e) => tracing::error!(error = %e, "the event loop failed"),
+    }
     let _ = ui.hide();
     // From here a second start must wait for this process to end, not ask
     // it to show its window.
@@ -376,7 +386,7 @@ fn main() {
     gui.unpacker.borrow_mut().close();
     // Graceful: stop the supervisor, flush redb, close QUIC connections.
     engine.shutdown();
-    tracing::info!("udm stopped");
+    life::stopped();
 
     if let Err(e) = result {
         eprintln!("UDM: window error: {e}");
@@ -400,35 +410,6 @@ fn main() {
                     "cannot relaunch the updated build"
                 ),
             }
-        }
-    }
-}
-
-/// Size-rotated log file in the data directory (1 MiB active + up to 2
-/// rotated backups kept for 7 days, ~3 MiB max). Nothing leaves the machine.
-fn init_logging(paths: &Paths) {
-    let level = match std::env::var("UDM_LOG").ok().as_deref() {
-        Some("off") => tracing::Level::ERROR, // "off" still keeps fatal errors
-        Some("error") => tracing::Level::ERROR,
-        Some("warn") => tracing::Level::WARN,
-        Some("debug") => tracing::Level::DEBUG,
-        Some("trace") => tracing::Level::TRACE,
-        _ => tracing::Level::INFO,
-    };
-    match log_rotate::RotatingLogWriter::open(paths.log_file.clone()) {
-        Ok(writer) => {
-            tracing_subscriber::fmt()
-                .with_writer(writer)
-                .with_ansi(false)
-                .with_max_level(level)
-                .with_target(true)
-                .init();
-        }
-        Err(e) => {
-            eprintln!(
-                "UDM: cannot open log file {}: {e}",
-                paths.log_file.display()
-            );
         }
     }
 }
