@@ -71,6 +71,7 @@ mod integration_dialog;
 mod kit_frame;
 mod land;
 mod land_paint;
+mod lens;
 #[cfg(test)]
 mod list_state;
 mod look;

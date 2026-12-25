@@ -57,8 +57,12 @@ export component LandHero inherits Rectangle {
             }
         }
         if touch.has-hover && LandPage.tip-title != "": Rectangle {
-            x: clamp(touch.mouse-x + 14px, 8px, max(8px, root.width - self.width - 8px));
-            y: clamp(touch.mouse-y - self.height - 12px, 4px, root.tall - self.height - 4px);
+            // Beside the drop of the Glass theme, never on it.
+            property <bool> beside: UdmState.material && UdmState.theme-family == 2;
+            property <bool> fits: touch.mouse-x + 50px + self.width <= root.width - 8px;
+            x: self.beside && !self.fits ? max(8px, touch.mouse-x - self.width - 50px)
+                : clamp(touch.mouse-x + (self.beside ? 50px : 14px), 8px, max(8px, root.width - self.width - 8px));
+            y: clamp(touch.mouse-y - (self.beside ? self.height / 2 : self.height + 12px), 4px, root.tall - self.height - 4px);
             width: min(320px, max(tip-title.preferred-width, tip-text.preferred-width) + 24px);
             height: 46px * UdmState.text-scale;
             background: UdmState.pop;
