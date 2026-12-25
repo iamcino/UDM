@@ -4,6 +4,7 @@
 Usage:
   ci-path-filter.py --plan              ci.yml: write the plan to $GITHUB_OUTPUT
   ci-path-filter.py --nightly           battery-nightly.yml: engine=true|false
+  ci-path-filter.py --run engine|gui    ci.yml: run the tests named in $TESTS
   ci-path-filter.py --tested COMMIT     exit 0 when CI already passed on this
                                         exact tree, 1 when it did not
   ci-path-filter.py --self-test
@@ -16,13 +17,13 @@ Two questions, in this order.
    does not answer, the full range is used: never less.
 
 2. What can those files break? Outputs of the plan:
-   engine     cargo arguments for the engine, host and CLI tests. A change to
-              one test file runs that file, a change to host or cli runs that
-              crate, anything else in the engine runs all three.
-   gui        the app's tests. The app is built on the engine and the host, so
-              a change to their code runs them too.
-   compile    type check with the real .slint sources. Only for a change to
-              those or to the build: the tests compile everything else.
+   engine     which engine, host and CLI tests, as JSON for --run
+   gui        which tests of the app, the same way
+              Both hold the tests of the changed files and of the code that
+              uses them directly (tools/ci_related.py), not whole suites. All
+              tests run for a change of dependencies or toolchain, or for a
+              file nobody names.
+   compile    type check of the whole workspace, real .slint sources included
    extension  the extension's tests
    tooling    tests of the release and installer scripts
    update     package a setup and update the last release with it
@@ -31,6 +32,7 @@ Two questions, in this order.
 
 A version bump is not a code change: when only the version number moved in
 Cargo.toml, Cargo.lock, installer.nsi or version.json, that file is left out.
+A change to ci.yml tries the jobs it touched, each with a few quick tests.
 The bump runs the update journey only if the installer or the updater changed
 since the last release. A path nobody thought of runs all the Rust tests.
 """
@@ -40,7 +42,9 @@ import os
 import re
 import subprocess
 import sys
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+
+import ci_related
 
 WORKFLOW = "ci.yml"
 # The job that runs --plan. Skipped on drafts, so a draft never counts as passed.
@@ -64,8 +68,14 @@ UPDATE_FILES = (
 INERT = (".gitattributes", ".gitignore", ".gitlab-ci.yml", "LICENSE", "deny.toml")
 CAPTURE_VECTORS = "crates/core/tests/data/capture_rules_vectors.json"
 KEYS = ("engine", "gui", "compile", "extension", "tooling", "update", "warm")
-ENGINE_CRATES = {"core": "usagi", "host": "udm-host", "cli": "udm-cli"}
-ENGINE_ALL = "-p usagi -p udm-host -p udm-cli"
+ENGINE_CRATES = ("-p", "usagi", "-p", "udm-host", "-p", "udm-cli")
+EVERY_TEST = {"unit": True, "tests": True}
+# Enough to see that a changed job still works.
+TRIAL = {
+    "engine": {"unit": ["util::"], "tests": []},
+    "gui": {"unit": ["num::"], "tests": []},
+}
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def is_docs(path):
@@ -79,36 +89,15 @@ def is_update(path):
     return path in UPDATE_FILES or path.startswith("packaging/windows/")
 
 
-def engine_args(paths):
-    """The smallest cargo selection that covers changed engine files."""
-    tests, crates = set(), set()
-    for path in paths:
-        crate, rest = path.split("/", 2)[1:]
-        test = re.fullmatch(r"tests/([a-z0-9_]+)\.rs", rest)
-        if test:
-            tests.add((ENGINE_CRATES[crate], test.group(1)))
-        elif crate == "core":
-            return ENGINE_ALL
-        else:
-            crates.add(ENGINE_CRATES[crate])
-    if crates:
-        return " ".join("-p " + c for c in sorted(crates | {c for c, _ in tests}))
-    return " ".join(
-        ["-p " + c for c in sorted({c for c, _ in tests})]
-        + ["--test " + t for t in sorted({t for _, t in tests})]
-    )
-
-
-def classify(paths, bump_update=False):
+def classify(paths, bump_update=False, jobs=()):
     """Map changed paths to the plan. bump_update: this is a version bump and
-    the installer or the updater changed since the last release."""
+    the installer or the updater changed since the last release. jobs: jobs of
+    ci.yml that changed."""
     plan = dict.fromkeys(KEYS, False)
-    plan["engine"] = ""
+    plan["engine"] = plan["gui"] = ""
     plan["update"] = bump_update
-    engine = []
+    rust, everything, whole_app = [], False, False
     for path in paths:
-        if path == ".github/workflows/" + WORKFLOW:
-            return everything()
         if path in TOOLING_FILES or path.startswith(
             ("tools/", ".github/workflows/", "docs/store/", "packaging/")
         ):
@@ -120,32 +109,59 @@ def classify(paths, bump_update=False):
             plan["extension"] = True
         if (
             is_docs(path) or path in INERT or path == "version.json"
-            or path.startswith(("tools/", ".github/", "extension/", "packaging/"))
+            or path.startswith((
+                "tools/", ".github/", "extension/", "packaging/", "crates/gui/examples/"))
         ):
             continue
-        if path.startswith("crates/gui/") or path.startswith("assets/"):
-            plan["gui"] = True
-            name = path.rsplit("/", 1)[-1]
-            if not name.endswith(".rs") or name in ("build.rs", "slint_generated.rs"):
-                plan["compile"] = True
-        elif re.match(r"crates/(core|host|cli)/", path):
-            engine.append(path)
-            if re.match(r"crates/(core|host)/(?!tests/)", path):
-                plan["gui"] = True
+        if not re.match(r"crates/\w+/tests/", path):
+            plan["compile"] = True
+        if path in ("crates/gui/Cargo.toml", "crates/gui/build.rs"):
+            whole_app = True
+        elif re.match(r"crates/(core|host|cli|gui)/", path) and not path.endswith(
+            ("/Cargo.toml", "/build.rs")
+        ):
+            rust.append(path)
         else:
             # Dependencies, toolchain, a new crate or an unknown path.
-            engine.append("crates/core/" + path)
-            plan["gui"] = plan["compile"] = True
-    if engine:
-        plan["engine"] = engine_args(engine)
+            everything = True
+    if everything:
+        chosen = {"engine": EVERY_TEST, "gui": EVERY_TEST}
+    else:
+        chosen = ci_related.select(ROOT, rust)
+        if whole_app:
+            chosen["gui"] = EVERY_TEST
+    for side, tests in chosen.items():
+        if tests["unit"] or tests["tests"]:
+            plan[side] = tests
+    for job, key in (
+        ("engine", "engine"), ("windows-msvc", "gui"), ("extension-tests", "extension"),
+        ("release-tooling", "tooling"), ("update-journey", "update"),
+    ):
+        if job in jobs:
+            plan[key] = plan[key] or TRIAL.get(key, True)
+            plan["compile"] = plan["compile"] or key == "gui"
     return plan
 
 
-def everything():
+def all_of_it():
     plan = dict.fromkeys(KEYS, True)
-    plan["engine"] = ENGINE_ALL
+    plan["engine"] = plan["gui"] = EVERY_TEST
     plan["warm"] = False
     return plan
+
+
+def workflow_jobs(text):
+    """ci.yml cut into {job: its text}; the part above the jobs is ""."""
+    head, _, body = text.replace("\r\n", "\n").partition("\njobs:\n")
+    body = "\n".join(l for l in body.split("\n") if not l.lstrip().startswith("#"))
+    parts = re.split(r"(?m)^  ([\w-]+):\n", body)
+    return {"": head, **dict(zip(parts[1::2], parts[2::2]))}
+
+
+def changed_jobs(old, new):
+    before, after = workflow_jobs(old), workflow_jobs(new)
+    changed = {job for job in after if after[job].strip() != before.get(job, "").strip()}
+    return set(after) if "" in changed else changed
 
 
 # ------------------------------------------------------------------- git
@@ -265,10 +281,10 @@ def make_plan(env):
         start = env.get("BEFORE", "")
         if not start.strip("0") or not git_ok("cat-file", "-e", start + "^{commit}"):
             print("the commit before this push is unknown: everything runs")
-            return everything()
+            return all_of_it()
     else:
         print("started by hand: everything runs")
-        return everything()
+        return all_of_it()
 
     done = ask_github(same_tree_run, head)
     if done:
@@ -285,11 +301,41 @@ def make_plan(env):
             start = passed
     paths, bump = changed_paths(start, head)
     print(f"{start}..{head}: {len(paths)} changed path(s), version bump: {bump}")
-    return classify(paths, bump and update_changed_since_release(head))
+    workflow = ".github/workflows/" + WORKFLOW
+    jobs = changed_jobs(text_at(start, workflow), text_at(head, workflow))
+    return classify(paths, bump and update_changed_since_release(head), jobs)
 
 
 def shown(value):
-    return value if isinstance(value, str) else str(value).lower()
+    return value if isinstance(value, str) else json.dumps(value)
+
+
+def cargo_commands(side, tests, skips):
+    """Every command names the same packages, so they share one build."""
+    base = ["cargo", "test", *(ENGINE_CRATES if side == "engine" else ("-p", "udm-gui"))]
+    base += ["--locked", "--no-default-features", "--no-fail-fast"]
+    skipped = [arg for name in skips for arg in ("--skip", name)]
+    commands = []
+    if tests["unit"]:
+        kinds = ["--lib", "--bins"] if side == "engine" else ["--bins"]
+        filters = [] if tests["unit"] is True else tests["unit"]
+        commands.append([*base, *kinds, "--", *filters, *skipped])
+    if tests["tests"]:
+        names = ["--test", "*"] if tests["tests"] is True else [
+            arg for name in tests["tests"] for arg in ("--test", name)]
+        commands.append([*base, *names, "--", *skipped])
+    return commands
+
+
+def run_tests(side):
+    core = (ROOT / "tools" / "release-core.py").read_text(encoding="utf-8")
+    listed = re.search(r"RELEASE_TEST_SKIPS = \(([^)]*)\)", core)
+    skips = re.findall(r'"(\w+)"', listed.group(1))
+    failed = 0
+    for command in cargo_commands(side, json.loads(os.environ["TESTS"]), skips):
+        print("+ " + " ".join(command), flush=True)
+        failed |= subprocess.run(command, cwd=ROOT).returncode
+    return 1 if failed else 0
 
 
 def write_outputs(plan):
@@ -305,7 +351,10 @@ def nightly():
     try:
         runs = api("actions/workflows/battery-nightly.yml/runs?status=success&event=schedule&per_page=1")
         last = runs["workflow_runs"][0]["head_sha"]
-        engine = classify(changed_paths(last, "HEAD")[0])["engine"] != ""
+        engine = any(
+            re.match(r"crates/core/|Cargo\.|rust-toolchain", p)
+            for p in changed_paths(last, "HEAD")[0]
+        )
         print(f"last passed at {last}")
     except (OSError, KeyError, IndexError, ValueError, subprocess.SubprocessError) as error:
         print(f"last run unknown ({type(error).__name__}): running")
@@ -319,48 +368,72 @@ def tested(commit):
 
 
 def self_test():
-    # name, paths, engine arguments, the other outputs that are on
+    # name, paths, engine tests, app tests, the other outputs that are on.
+    # The Rust cases read the real sources: what must be in, what must not.
+    none, every = ("", ""), ("ALL", "ALL")
     cases = [
-        ("nothing", [], "", ""),
-        ("docs", ["docs/BUILD.md", "docs/a.png", "README.md", "crates/core/README.md"], "", ""),
-        ("changelog", ["CHANGELOG.md"], "", "tooling"),
-        ("store notes", ["docs/store/patch-notes/0.9.0.json"], "", "tooling"),
-        ("extension", ["extension/popup.js"], "", "extension"),
-        ("extension version", ["extension/manifest.json"], "", "extension tooling"),
-        ("a tool", ["tools/pre-push.py"], "", "tooling"),
-        ("another workflow", [".github/workflows/release.yml"], "", "tooling"),
-        ("inert files", [".gitignore", "deny.toml", "LICENSE"], "", ""),
-        ("app code", ["crates/gui/src/land.rs"], "", "gui"),
-        ("app screens", ["crates/gui/ui/app.slint"], "", "gui compile"),
-        ("app build script", ["crates/gui/build.rs"], "", "gui compile"),
-        ("app picture", ["assets/icons/a.svg"], "", "gui compile"),
-        ("engine code", ["crates/core/src/lib.rs"], ENGINE_ALL, "gui"),
-        ("engine test data", ["crates/core/tests/common/mod.rs"], ENGINE_ALL, ""),
-        ("shared vectors", [CAPTURE_VECTORS], ENGINE_ALL, "extension"),
-        ("one engine test", ["crates/core/tests/media.rs"], "-p usagi --test media", ""),
-        ("two engine tests", ["crates/core/tests/media.rs", "crates/cli/tests/queue.rs"],
-         "-p udm-cli -p usagi --test media --test queue", ""),
-        ("host code", ["crates/host/src/main.rs"], "-p udm-host", "gui"),
-        ("command line", ["crates/cli/src/main.rs"], "-p udm-cli", ""),
-        ("host code, engine test", ["crates/host/src/main.rs", "crates/core/tests/media.rs"],
-         "-p udm-host -p usagi", "gui"),
-        ("odd test name", ["crates/core/tests/$(x).rs"], ENGINE_ALL, ""),
-        ("updater", ["crates/core/src/updater.rs"], ENGINE_ALL, "gui tooling update"),
-        ("installer", ["packaging/windows/installer.nsi"], "", "tooling update"),
-        ("journey", ["tools/test-update-journey.py"], "", "tooling update"),
-        ("dependencies", ["Cargo.lock"], ENGINE_ALL, "gui compile"),
-        ("toolchain", ["rust-toolchain.toml"], ENGINE_ALL, "gui compile"),
-        ("unknown path", ["new/thing.bin"], ENGINE_ALL, "gui compile"),
-        ("this workflow", [".github/workflows/ci.yml"], ENGINE_ALL,
-         "gui compile extension tooling update"),
+        ("nothing", [], *none, ""),
+        ("docs", ["docs/BUILD.md", "docs/a.png", "README.md", "crates/core/README.md"], *none, ""),
+        ("changelog", ["CHANGELOG.md"], *none, "tooling"),
+        ("store notes", ["docs/store/patch-notes/0.9.0.json"], *none, "tooling"),
+        ("extension", ["extension/popup.js"], *none, "extension"),
+        ("extension version", ["extension/manifest.json"], *none, "extension tooling"),
+        ("a tool", ["tools/pre-push.py"], *none, "tooling"),
+        ("a workflow", [".github/workflows/release.yml"], *none, "tooling"),
+        ("inert files", [".gitignore", "deny.toml", "LICENSE"], *none, ""),
+        ("installer", ["packaging/windows/installer.nsi"], *none, "tooling update"),
+        ("journey", ["tools/test-update-journey.py"], *none, "tooling update"),
+        ("dependencies", ["Cargo.lock"], *every, "compile"),
+        ("app manifest", ["crates/gui/Cargo.toml"], "", "ALL", "compile"),
+        ("toolchain", ["rust-toolchain.toml"], *every, "compile"),
+        ("unknown path", ["new/thing.bin"], *every, "compile"),
+        ("app code", ["crates/gui/src/lens.rs"], "", "lens:: land:: !state:: !toast::", "compile"),
+        ("app screen", ["crates/gui/ui/droptarget.slint"], "", "drop_target:: !land::", "compile"),
+        ("app picture data", ["crates/gui/assets/glyphs/set.tsv"], "", "glyphs:: !state::", "compile"),
+        ("text a test reads", ["crates/gui/src/toast.rs"], "",
+         "toast:: notification_toast_contract !icon_matte", "compile"),
+        ("engine leaf", ["crates/core/src/extract.rs"], "extract:: !engine:: !media",
+         "unpack:: !state::", "compile"),
+        ("private module", ["crates/core/src/media/ts.rs"],
+         "media:: media media_task !updater:: !transport_s1", "media_pick:: !toast::", "compile"),
+        ("engine core", ["crates/core/src/engine/task.rs"], "engine:: segment_retry !updater::",
+         "state:: !lens::", "compile"),
+        ("updater", ["crates/core/src/updater.rs"], "updater:: !engine:: !media",
+         "state:: !lens::", "compile tooling update"),
+        ("one engine test", ["crates/core/tests/media.rs"], "media !media:: !media_task", "", ""),
+        ("test helper", ["crates/core/tests/common/b3_origin.rs"], "u1_partial_collision !media", "", ""),
+        ("shared vectors", [CAPTURE_VECTORS], "capture_rules !media", "", "extension"),
+        ("host", ["crates/host/src/zone.rs"], "zone:: launch_stdio !engine::", "", "compile"),
+        ("command line", ["crates/cli/src/main.rs"], "queue !engine::", "", "compile"),
     ]
     failures = []
-    for name, paths, engine, on in cases:
+    for name, paths, engine, app, on in cases:
         got = classify(paths)
-        want = {key: key in on.split() for key in KEYS}
-        want["engine"] = engine
-        if got != want:
-            failures.append(f"{name}: got {got}")
+        for key in KEYS[2:]:
+            if got[key] != (key in on.split()):
+                failures.append(f"{name}: {key}={got[key]}")
+        for side, want in (("engine", engine), ("gui", app)):
+            tests = got[side]
+            if want in ("", "ALL"):
+                if tests != (EVERY_TEST if want else ""):
+                    failures.append(f"{name}: {side}={tests}")
+                continue
+            names = [*tests["unit"], *tests["tests"]] if tests and tests != EVERY_TEST else []
+            for word in want.split():
+                if (word.lstrip("!") in names) == word.startswith("!") or not names:
+                    failures.append(f"{name}: {side} {word}: {names}")
+    yml = "on: push\njobs:\n  engine:\n    a: 1\n  # note\n  update-journey:\n    b: 1\n"
+    if (
+        changed_jobs(yml, yml.replace("a: 1", "a: 2").replace("note", "x")) != {"engine"}
+        or changed_jobs(yml, yml.replace("push", "x")) != {"", "engine", "update-journey"}
+        or classify([], jobs={"engine"})["engine"] != TRIAL["engine"]
+    ):
+        failures.append("changed jobs")
+    command = cargo_commands("engine", {"unit": ["a::"], "tests": ["b"]}, ["slow"])
+    if [c[c.index("--no-fail-fast") + 1:] for c in command] != [
+        ["--lib", "--bins", "--", "a::", "--skip", "slow"], ["--test", "b", "--", "--skip", "slow"],
+    ]:
+        failures.append(f"cargo commands: {command}")
     old = '[workspace.package]\nversion = "0.14.0"\n[deps]\na = "1"\n'
     lock = '[[package]]\nname = "usagi"\nversion = "0.14.0"\n[[package]]\nname = "b"\nversion = "0.14.0"\n'
     for path, text, change in (
@@ -390,6 +463,8 @@ def main(argv):
     if argv == ["--nightly"]:
         nightly()
         return 0
+    if len(argv) == 2 and argv[0] == "--run" and argv[1] in TRIAL:
+        return run_tests(argv[1])
     if len(argv) == 2 and argv[0] == "--tested":
         return tested(argv[1])
     print(__doc__.strip(), file=sys.stderr)

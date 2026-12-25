@@ -46,9 +46,10 @@ def main():
     core = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(core)
     ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    own = [name for name in core.RELEASE_TEST_SKIPS if name in ci]
-    same = "['RELEASE_TEST_SKIPS']" in ci and not own and len(core.RELEASE_TEST_SKIPS) > 0
-    print(f"{'PASS' if same else 'FAIL'}: ci.yml reads the release test skips ({len(core.RELEASE_TEST_SKIPS)} tests)")
+    runner = (root / "tools" / "ci-path-filter.py").read_text(encoding="utf-8")
+    own = [name for name in core.RELEASE_TEST_SKIPS if name in ci + runner]
+    same = "RELEASE_TEST_SKIPS" in runner and not own and len(core.RELEASE_TEST_SKIPS) > 0
+    print(f"{'PASS' if same else 'FAIL'}: CI reads the release test skips ({len(core.RELEASE_TEST_SKIPS)} tests)")
     if not same:
         failures.append("release test skips match ci.yml")
 
