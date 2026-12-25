@@ -212,7 +212,8 @@ jobs:
   # The rules are in tools/ci-path-filter.py. A tree that already passed is not
   # tested again: a later push to a pull request tests what came after the last
   # pass, and main tests nothing when it lands exactly what the pull request
-  # had. This job is skipped on drafts, which skips every job that needs it.
+  # had. The tests are those of the changed files and of the code that uses them
+  # directly, not whole suites (tools/ci_related.py). This job is skipped on drafts, which skips every job that needs it.
   changes:
     name: What to run
     if: ${{ !github.event.repository.private && github.event.pull_request.draft != true }}
@@ -267,21 +268,15 @@ jobs:
         run: cargo test --workspace --exclude udm-gui --locked --no-default-features --no-run
       - name: Tests
         if: ${{ needs.changes.outputs.engine != '' }}
-        shell: pwsh
         env:
-          ENGINE: ${{ needs.changes.outputs.engine }}
-        run: |
-          $names = python -c "import runpy; print(*runpy.run_path('tools/release-core.py')['RELEASE_TEST_SKIPS'], sep='\n')"
-          if ($LASTEXITCODE -ne 0 -or -not $names) { throw "release test skips unreadable" }
-          $skips = @($names | ForEach-Object { '--skip'; $_ })
-          $what = $env:ENGINE.Split(' ')
-          cargo test @what --locked --no-default-features --no-fail-fast -- @skips
+          TESTS: ${{ needs.changes.outputs.engine }}
+        run: python tools/ci-path-filter.py --run engine
 
   # ------------------------------------------------------------------- app
   windows-msvc:
     name: App (Windows)
     needs: changes
-    if: ${{ needs.changes.outputs.gui == 'true' || needs.changes.outputs.compile == 'true' || needs.changes.outputs.warm == 'true' }}
+    if: ${{ needs.changes.outputs.gui != '' || needs.changes.outputs.compile == 'true' || needs.changes.outputs.warm == 'true' }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -293,15 +288,16 @@ jobs:
       - name: Compile the workspace
         if: ${{ needs.changes.outputs.compile == 'true' || needs.changes.outputs.warm == 'true' }}
         run: cargo check --workspace --locked
-      # The app and its unit tests take 7-9 GB of rustc each. Building the
-      # tests first keeps the two from compiling side by side, which filled the
-      # 16 GB runner. Keep the flags identical to the next step.
-      - name: Build the app's tests
-        if: ${{ needs.changes.outputs.gui == 'true' || needs.changes.outputs.warm == 'true' }}
+      - name: Build only, to leave a cache for pull requests
+        if: ${{ needs.changes.outputs.gui == '' && needs.changes.outputs.warm == 'true' }}
         run: cargo test -p udm-gui --locked --no-default-features --no-run --bins
-      - name: Test the app
-        if: ${{ needs.changes.outputs.gui == 'true' }}
-        run: cargo test -p udm-gui --locked --no-default-features
+      # The unit tests are built and run before the integration tests, never
+      # next to the app itself: each takes 7-9 GB of the runner's 16 GB.
+      - name: Tests
+        if: ${{ needs.changes.outputs.gui != '' }}
+        env:
+          TESTS: ${{ needs.changes.outputs.gui }}
+        run: python tools/ci-path-filter.py --run gui
 
   # ------------------------------------------- automated update journey
   # Previous published release -> candidate setup: settings/queue sentinel,

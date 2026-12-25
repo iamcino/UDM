@@ -201,9 +201,12 @@ commits and tags.
   `UDM-setup.exe` permalink. Nothing is built or signed twice.
 - [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) builds and tests
   only what a change can break; `tools/ci-path-filter.py` holds the rules and
-  each run prints its plan in the job `What to run`. Engine, host and CLI
-  changes run those tests on Windows (a change to one test file runs that
-  file). App changes run the app's tests. The installer and updater run the
+  each run prints its plan in the job `What to run`. A change to Rust or Slint
+  code runs the tests of the changed files and of the code that uses them
+  directly, in the engine and in the app, not the whole suites
+  (`tools/ci_related.py` reads who uses what from the sources). Only new
+  dependencies, the toolchain or a file nobody names run all the tests;
+  starting the workflow by hand does too. The installer and updater run the
   update journey (`update-journey`: previous published release -> candidate)
   and the installer `/D` leg on a freshly packaged setup. A version bump runs
   the journey only if the installer or the updater changed since the last
