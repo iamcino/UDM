@@ -618,10 +618,12 @@ fn drops(land: &Land, tops: &[Vec<f32>], age: impl Fn(Instant) -> f32) -> Vec<le
         let grown = 1.0 + 0.5 * (burst * std::f32::consts::PI).sin();
         // A thread of a band carries nothing.
         let there = ((thick - 1.0) / 5.0).clamp(0.0, 1.0);
+        let radius = (6.0 + thick * 0.09).min(13.0) * grown * there * scale;
         out.push(lens::Drop {
             x,
-            y,
-            radius: (6.0 + thick * 0.09).min(13.0) * grown * there * scale,
+            // Clear of the words under the link field.
+            y: y.max(80.0 * scale + radius),
+            radius,
             pull: (0.0, 0.0),
         });
     }
@@ -1130,6 +1132,22 @@ mod tests {
             assert!(frames < 200, "never leaves");
         }
         assert_eq!(lens.drop(1.0).radius, 0.0);
+    }
+
+    #[test]
+    fn a_bead_stays_off_the_words_above() {
+        let mut land = land(1000, 264);
+        run(
+            &mut land,
+            Instant::now(),
+            60,
+            &[(1, "a", 9.0), (2, "b", 9.0)],
+        );
+        let beads = drops(&land, &land.tops(), |_| 1.0);
+        assert!(beads[1].radius > 5.0);
+        assert!(beads
+            .iter()
+            .all(|b| b.radius == 0.0 || b.y - b.radius >= 80.0));
     }
 
     #[test]
