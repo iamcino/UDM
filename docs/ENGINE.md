@@ -96,7 +96,15 @@ learned-service failure state and allow the HTTP path to continue.
 
 HTTP/3 dials IPv6 and IPv4. The system's address order decides which goes
 first, the next address starts 250 ms later or as soon as one fails, and the
-first to connect is kept. With `dual_stack_paths` on, QUIC stays on IPv4.
+first to connect is kept. `dual_stack_paths` is on by default: a bound
+download whose address no proxy intercepts is split across an IPv4 path
+(QUIC where the origin offers it, so QUIC stays on IPv4) and a direct
+IPv6 HTTP/1.1 or HTTP/2 path, after a one-byte probe proves both
+families answer for the same representation. If either family does not
+answer, or the address is routed through a proxy, the ordinary
+single-path transfer runs unchanged. A redirect from a family path to
+an address a proxy would intercept is refused rather than followed
+directly. `UDM-cli settings dual_stack_paths=false` turns it off.
 
 System HTTP proxies apply to HTTP/1.1 and HTTP/2 when enabled. QUIC cannot use
 them, so an address the system routes through a proxy does not get HTTP/3
@@ -285,9 +293,7 @@ program is used.
 
 ## Not built
 
-There is no torrent engine. N2 dual-stack (IPv4/IPv6
-selection) and N3 multi-family transfers (splitting one download across
-address families) are not built. The byte budget above is in the transport
+There is no torrent engine. The byte budget above is in the transport
 path; the per-queue retry policy for a failed member (`engine::retry`) is a
 pure module that the running download loop does not call. The CLI does not
 set queue schedules. The authenticated updater

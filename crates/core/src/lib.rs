@@ -57,9 +57,9 @@
 //! and reconcile rename/database boundaries. Timed scheduling, torrents and
 //! automatic media muxing are not implemented here. [`media`] contains the
 //! native manifest/parser core; media capture UI and product UI are
-//! outside this engine crate. Updates are implemented in [`updater`]. N2 dual-stack
-//! (IPv4/IPv6 selection) and N3 multi-family transfers remain
-//! measurement-gated and are not built.
+//! outside this engine crate. Updates are implemented in [`updater`].
+//! Downloads split across IPv4 and IPv6 family paths by default when
+//! both answer and no proxy routes the address.
 
 pub mod artifact;
 pub(crate) mod artifact_probe;

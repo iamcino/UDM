@@ -374,9 +374,7 @@ The authenticated updater described above is built into the engine; the
 user-facing check surfaces (the desktop app's automatic startup and 6-hour
 checks, `UDM-cli update checks` and `update check`, and the graphical Check
 for Updates button) and both apply surfaces (the graphical Apply Update
-action and `UDM-cli update apply`) are part of this version. N2 dual-stack (IPv4/IPv6 selection) and N3 multi-family
-transfers (splitting one download across address families) are
-**design-only, not built**. N2/N3 implementation remains measurement-gated.
-A future network feature needs its own documented network behaviour and a
-policy update alongside implementation; a design does not change what this
-version sends.
+action and `UDM-cli update apply`) are part of this version. A download
+whose address no proxy intercepts may be split across IPv4 and IPv6
+connections to the same origin; both go to the server the address names,
+and an address routed through a proxy stays on the proxied path.
