@@ -253,4 +253,6 @@ the menu; with none set the transfer path is unchanged. There is no
 torrent support. A link to an HLS or DASH playlist (`.m3u8`, `.mpd`) is saved
 as one file; live and copy-protected streams are refused with the reason.
 Updates install only through the explicit Apply action or by replacing the
-program yourself. N2 dual-stack and N3 multi-family transfers are not built.
+program yourself. Downloads use IPv4 and IPv6 paths together when both
+answer and no proxy routes the address; `UDM-cli settings
+dual_stack_paths=false` turns that off.

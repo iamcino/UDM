@@ -226,6 +226,6 @@ schedule. Batch download, clipboard
 review, the category editor, column settings and the detail window are
 shipped, and so are streams (HLS, DASH): a link to a playlist shows its
 qualities as chips in Add download and in the browser handoff. Torrents are
-not. N2 dual-stack and N3
-multi-family transfers are not built. The updater is a shipped Apply flow,
+not. Downloads use IPv4 and IPv6 paths together when both answer and
+no proxy routes the address; otherwise the ordinary path runs. The updater is a shipped Apply flow,
 not a silent install.
