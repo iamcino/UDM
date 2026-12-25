@@ -31,6 +31,7 @@ fn contrast_theme_and_text_size_reach_the_popup() {
             reduced_transparency: false,
             contrast: Some(desert),
             text_scale: 1.5,
+            reduced_motion: false,
         },
     );
     assert!(main.get_high_contrast());
@@ -68,6 +69,7 @@ fn text_scale_grows_udm_control_height() {
             reduced_transparency: false,
             contrast: None,
             text_scale: 1.5,
+            reduced_motion: false,
         },
     );
     let at_150 = state.get_control_height();
@@ -98,6 +100,7 @@ fn desert_contrast_tokens_keep_filter_and_cancel_readable() {
             reduced_transparency: false,
             contrast: Some(desert),
             text_scale: 1.0,
+            reduced_motion: false,
         },
     );
 
@@ -144,6 +147,7 @@ fn aquatic_contrast_tokens_keep_filter_readable() {
             reduced_transparency: false,
             contrast: Some(aquatic),
             text_scale: 1.0,
+            reduced_motion: false,
         },
     );
 

@@ -358,7 +358,6 @@ pub fn apply_backdrop(
 /// theme and the Windows text size always stay in sync.
 pub fn sync_kit_theme(src: &crate::Theme<'_>, dst: &crate::Theme<'_>) {
     dst.set_dark(src.get_dark());
-    dst.set_family(src.get_family());
     dst.set_accent(src.get_accent());
     dst.set_reduced_transparency(src.get_reduced_transparency());
     dst.set_mica_active(src.get_mica_active());
@@ -389,6 +388,13 @@ pub fn backdrop_like_main(main: &crate::AppWindow, window: &slint::Window) {
     apply_window_backdrop(window, main.get_theme_family(), main.get_theme_index() == 0);
 }
 
+static LESS_MOTION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// "Animation effects" of Windows is off. `glyphs::dress` tells each window.
+pub fn less_motion() -> bool {
+    LESS_MOTION.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Puts the Windows contrast theme and text size (`OsSettings`) on `theme`.
 /// Reduced transparency stays with [`apply_backdrop`], which also decides
 /// the DWM backdrop.
@@ -411,6 +417,11 @@ pub fn apply_os_settings(theme: &crate::Theme<'_>, os: cino_ui::accessibility::O
 pub fn follow_os_settings(ui: &crate::AppWindow) -> slint::Timer {
     use slint::ComponentHandle as _;
     let first = cino_ui::accessibility::os_settings();
+    let calm = |ui: &crate::AppWindow, on| {
+        LESS_MOTION.store(on, std::sync::atomic::Ordering::Relaxed);
+        ui.global::<crate::UdmState>().invoke_calm(on);
+    };
+    calm(ui, first.reduced_motion);
     apply_os_settings(&ui.global::<crate::Theme>(), first);
     let weak = ui.as_weak();
     cino_ui::prefs::watch_os(first, move |os| {
@@ -418,8 +429,10 @@ pub fn follow_os_settings(ui: &crate::AppWindow) -> slint::Timer {
             tracing::info!(
                 high_contrast = os.contrast.is_some(),
                 text_scale = os.text_scale,
+                less_motion = os.reduced_motion,
                 "os accessibility settings changed"
             );
+            calm(&ui, os.reduced_motion);
             apply_os_settings(&ui.global::<crate::Theme>(), os);
         }
     })

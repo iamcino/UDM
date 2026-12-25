@@ -10,7 +10,7 @@ import { Glyphs } from "glyphs.slint";
 // not-verified at the headless seat; the text intake path (paste + classify)
 // is what ships and is tested.
 
-import { Theme, Lang, Icon, WindowFrame } from "@cino-ui";
+import { Material, Theme, Lang, Icon, WindowFrame } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
 import { ActionButton, ChromeOverlay, WindowGround } from "widgets.slint";
@@ -72,6 +72,8 @@ export component DropTargetWindow inherits Window {
     // under it, and a footer with a quiet Close and the primary Review.
     // Once text is in, the zone becomes the editable list itself.
     property <bool> empty: root.drop-text == "";
+    // Solid, as the gaps between the dashes are painted in it.
+    property <color> zone-floor: UdmState.material ? Material.sheet : Theme.window-bg;
     property <length> dash: 6px;
     property <length> gap: 4px;
 
@@ -111,7 +113,7 @@ export component DropTargetWindow inherits Window {
                         border-width: !root.empty && field.has-focus ? 2px : 1px;
                         border-color: !root.empty && field.has-focus ? Theme.accent
                             : zone-fs.has-focus ? UdmState.accent-ring : UdmState.field-border;
-                        background: root.empty ? Theme.window-bg : UdmState.input-bg;
+                        background: root.empty ? root.zone-floor : UdmState.input-bg;
 
                         // Dashes: gaps painted over the straight runs of the
                         // outline (the software renderer has no dashed stroke).
@@ -121,28 +123,28 @@ export component DropTargetWindow inherits Window {
                                 y: 0px;
                                 width: root.gap;
                                 height: 1px;
-                                background: Theme.window-bg;
+                                background: root.zone-floor;
                             }
                             for i in floor((zone.width - 32px) / (root.dash + root.gap)): Rectangle {
                                 x: 16px + i * (root.dash + root.gap) + root.dash;
                                 y: zone.height - 1px;
                                 width: root.gap;
                                 height: 1px;
-                                background: Theme.window-bg;
+                                background: root.zone-floor;
                             }
                             for i in floor((zone.height - 32px) / (root.dash + root.gap)): Rectangle {
                                 x: 0px;
                                 y: 16px + i * (root.dash + root.gap) + root.dash;
                                 width: 1px;
                                 height: root.gap;
-                                background: Theme.window-bg;
+                                background: root.zone-floor;
                             }
                             for i in floor((zone.height - 32px) / (root.dash + root.gap)): Rectangle {
                                 x: zone.width - 1px;
                                 y: 16px + i * (root.dash + root.gap) + root.dash;
                                 width: 1px;
                                 height: root.gap;
-                                background: Theme.window-bg;
+                                background: root.zone-floor;
                             }
                         }
 

@@ -22,7 +22,7 @@ pub enum Look {
     /// Flat: contrast themes, and windows that have no material yet.
     Plain,
     /// Charcoal with a fire in it.
-    Ember,
+    Cinder,
     Porcelain,
     Glass,
     Paper,
@@ -357,7 +357,7 @@ pub fn draw(look: Look, dark: bool, size: u32) -> Option<Pixmap> {
     let rabbit = || Rabbit::new(n, small);
     let large = match look {
         Look::Plain => return None,
-        Look::Ember => cinder(small, n, dark),
+        Look::Cinder => cinder(small, n, dark),
         Look::Porcelain => porcelain(&rabbit()),
         Look::Glass => glass(&rabbit(), dark),
         Look::Paper => paper(&rabbit(), dark),
@@ -1141,7 +1141,7 @@ mod tests {
     use super::*;
 
     const LOOKS: [Look; 7] = [
-        Look::Ember,
+        Look::Cinder,
         Look::Porcelain,
         Look::Glass,
         Look::Paper,

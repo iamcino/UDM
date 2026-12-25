@@ -22,13 +22,13 @@ const ACTIONS: u32 = 88;
 const ADDED: u32 = 135;
 const STATUS: u32 = 150;
 const SIZE: u32 = 136;
-// UdmState.accents in settings order: blue, green, orange, pink, purple.
+// UdmState.accents in settings order: blue, green, orange, red (saved as pink), violet.
 pub(crate) const ACCENTS: [(u8, u8, u8); 5] = [
-    (0x09, 0x69, 0xda),
-    (0x16, 0x74, 0x3e),
-    (0xae, 0x4c, 0x00),
-    (0xb8, 0x32, 0x68),
-    (0x71, 0x41, 0xbb),
+    (0x1c, 0x48, 0xb8),
+    (0x0d, 0x70, 0x48),
+    (0xb8, 0x38, 0x0a),
+    (0xa8, 0x14, 0x1a),
+    (0x6a, 0x35, 0xa8),
 ];
 
 struct Rig {
@@ -462,7 +462,7 @@ fn u1_changing_the_accent_leaves_no_surface_on_the_old_one() {
                 let f = |(x0, x1, y0, y1): (u32, u32, u32, u32)| {
                     (x0..x1)
                         .flat_map(|x| (y0..y1).map(move |y| (x, y)))
-                        .filter(|&(x, y)| delta(last.at(x, y), want.at(x, y)) > 40)
+                        .filter(|&(x, y)| delta(last.at(x, y), want.at(x, y)) > 24)
                         .count()
                 };
                 for (what, area) in [

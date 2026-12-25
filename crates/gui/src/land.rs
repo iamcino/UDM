@@ -55,7 +55,7 @@ impl Style {
         Self {
             look: Look::of(&ui.global::<crate::UdmState>()),
             dark: theme.get_dark(),
-            accent: rgb(theme.get_accent_text()),
+            accent: rgb(ui.global::<crate::Material>().get_words()),
         }
     }
 

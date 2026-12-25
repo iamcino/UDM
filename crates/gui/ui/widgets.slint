@@ -11,8 +11,7 @@ import { Theme, Icon, IconData, Cino, NumberBox, TextField, FocusRing, SmoothRec
 import { UdmState } from "state.slint";
 import { UdmMark } from "brand.slint";
 
-// A key in the material of the theme. A coal glows up under the pointer at
-// once and cools slowly; the other materials come from the kit.
+// A key in the material of the theme.
 export component ThemeKey {
     in property <bool> on;
     in property <bool> hover;
@@ -21,50 +20,16 @@ export component ThemeKey {
     in property <length> touch-x: root.width / 2;
     in property <length> touch-y: root.height / 2;
     changed down => { if (root.down) { Material.touched(0); } }
-    if !UdmState.ember: KeyFace {
+    KeyFace {
         width: 100%;
         height: 100%;
         on: root.on;
         latches: false;
         down: root.down;
+        hover: root.hover;
         radius: root.radius;
         touch-x: root.touch-x;
         touch-y: root.touch-y;
-    }
-    if UdmState.ember: coal := Rectangle {
-        property <bool> near: root.hover || root.down;
-        property <float> heat: self.near ? 1 : 0;
-        property <float> crack: root.down ? 1 : 0;
-        animate heat { duration: Motion.reduced ? 0ms : self.near ? 90ms : 900ms; easing: ease-out; }
-        animate crack { duration: Motion.reduced ? 0ms : root.down ? 50ms : 650ms; easing: ease-out; }
-        MaterialSurface {
-            width: 100%;
-            height: 100%;
-            part: MaterialPart.key;
-            radius: root.radius;
-            on: root.on ? 1 : 0;
-        }
-        if coal.heat > 0: MaterialSurface {
-            width: 100%;
-            height: 100%;
-            part: MaterialPart.key;
-            radius: root.radius;
-            on: root.on ? 1 : 0;
-            glow: 0.6;
-            opacity: coal.heat;
-        }
-        if coal.crack > 0: MaterialSurface {
-            width: 100%;
-            height: 100%;
-            part: MaterialPart.key;
-            radius: root.radius;
-            on: root.on ? 1 : 0;
-            glow: 1;
-            press: 1;
-            touch-x: root.touch-x;
-            touch-y: root.touch-y;
-            opacity: coal.crack;
-        }
     }
 }
 
@@ -471,7 +436,7 @@ export component CheckMark inherits Rectangle {
     border-radius: 4px;
     border-width: root.focused ? 2px : root.checked || root.partial ? 0px : 1px;
     border-color: root.focused ? UdmState.accent-ring : Theme.label2;
-    background: root.checked || root.partial ? (UdmState.ember ? Theme.accent-fill : Theme.accent) : transparent;
+    background: root.checked || root.partial ? (UdmState.cinder ? Material.fill : Theme.accent) : transparent;
     if root.checked || root.partial: Icon {
         x: 1px;
         y: 1px;

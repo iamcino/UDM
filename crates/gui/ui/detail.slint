@@ -12,7 +12,7 @@ import { UdmMark } from "brand.slint";
 // action row. Long filename elides with a Tooltip disclosure
 // (UX-TEXT-02) - content never depends on resizing.
 
-import { Theme, Lang, Icon, Cino, IconData, WindowFrame, Badge, ProgressBar, ProgressState, StatTile } from "@cino-ui";
+import { Material, Theme, Lang, Icon, Cino, IconData, WindowFrame, Badge, ProgressBar, ProgressState, StatTile } from "@cino-ui";
 import { I18n } from "i18n.slint";
 import { UdmState } from "state.slint";
 import { LandPage } from "land_state.slint";
@@ -371,7 +371,7 @@ export component DetailWindow inherits Window {
                             image-fit: ImageFit.fill;
                             source: LandPage.parts(root.parts, (root.width - 40px) / 1px, 24, 1px / 1phx,
                                 UdmState.material ? UdmState.theme-family : -1, Theme.dark,
-                                root.failed ? UdmState.err : root.tone == 4 ? UdmState.warn : Theme.accent-text, Theme.accent-text);
+                                root.failed ? UdmState.err : root.tone == 4 ? UdmState.warn : Material.words, Material.words);
                             accessible-role: progress-indicator;
                             accessible-label: root.filename-text;
                             accessible-value-minimum: 0;
@@ -386,7 +386,6 @@ export component DetailWindow inherits Window {
                                 : root.percent-value < 0 ? ProgressState.indeterminate
                                 : ProgressState.normal;
                             bar-height: 6px;
-                            glass-droplet: false;
                         } }
                     }
 

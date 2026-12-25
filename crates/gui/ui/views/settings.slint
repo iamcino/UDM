@@ -344,7 +344,7 @@ component ThemeTile inherits Rectangle {
         border-radius: UdmState.radius-control;
         border-width: root.current || fs.has-focus ? 2px : 1px;
         border-color: fs.has-focus && !root.current ? UdmState.accent-ring
-            : root.current ? Theme.accent-text
+            : root.current ? Material.words
             : touch.has-hover ? Theme.label2 : UdmState.field-border;
     }
     if root.current: Rectangle {
@@ -353,7 +353,7 @@ component ThemeTile inherits Rectangle {
         width: 16px;
         height: 16px;
         border-radius: 8px;
-        background: Theme.accent-text;
+        background: Material.words;
         Icon { width: 10px; height: 10px; icon: Fluent.checkmark-filled; color: Theme.window-bg; }
     }
     Text {
@@ -456,7 +456,7 @@ component ModeSegmented {
         width: parent.width;
         height: parent.height;
         radius: Theme.r-control;
-        fill: Theme.glass-track-bg;
+        fill: Theme.control-off;
     }
     if root.items.length > 0 && !Material.drawn: Rectangle {
         property <length> seg-w: (parent.width - 4px) / root.items.length;
@@ -818,16 +818,16 @@ export component SettingsView inherits Rectangle {
                                 title: I18n.tr("Accent color");
                                 note: I18n.tr("Used for main buttons, progress bars and the selection.");
                                 AccentPicker {
-                                    accents: UdmState.accents;
+                                    accents: UdmState.flames;
                                     // Leaving Auto comes with a `picked`.
                                     auto-changed => {
                                         if (AppearanceEvents.auto-accent) { root.appearance-changed(); }
                                     }
                                     picked(c) => {
-                                        root.accent-index = c == UdmState.accents[1] ? 1
-                                            : c == UdmState.accents[2] ? 2
-                                            : c == UdmState.accents[3] ? 3
-                                            : c == UdmState.accents[4] ? 4 : 0;
+                                        root.accent-index = c == UdmState.flames[1] ? 1
+                                            : c == UdmState.flames[2] ? 2
+                                            : c == UdmState.flames[3] ? 3
+                                            : c == UdmState.flames[4] ? 4 : 0;
                                         root.appearance-changed();
                                     }
                                 }

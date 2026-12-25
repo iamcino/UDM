@@ -136,33 +136,15 @@ fn svg(drawing: &Drawing, seed: usize, look: Look, dark: bool, accent: Rgb) -> S
             pen.line(piece, colour, 1.7, "");
             pen.fill(shape, colour, "");
         }
-        // A burnt stick, chipped at its ends, and the piece is what still
-        // burns: brightest in its core.
-        Look::Ember => {
-            let hot = |heat: f32| {
-                let [r, g, b] = crate::ember::flame(accent, heat);
-                format!("#{r:02x}{g:02x}{b:02x}")
-            };
-            let (rim, core) = if dark { (0.42, 0.95) } else { (0.22, 0.55) };
-            let (rim, core) = match own {
-                Some(own) => (own.to_string(), own.to_string()),
-                None => (hot(rim), hot(core)),
-            };
-            let _ = write!(
-                pen.svg,
-                r##"<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="10" y1="18" x2="10" y2="2"><stop offset="0" stop-color="{core}"/><stop offset="1" stop-color="{rim}"/></linearGradient></defs>"##
-            );
-            pen.line(body, pick("#2a2523", "#e6dfd7"), 1.7, "");
-            pen.line(
-                body,
-                pick("#8d837a", "#8b8078"),
-                0.4,
-                r#"stroke-dasharray="2.3 3.1" opacity="0.8""#,
-            );
-            pen.line(piece, &rim, 3.4, r#"opacity="0.28""#);
-            pen.line(piece, "url(#g)", 2.2, "");
-            pen.line(shape, &rim, 1.4, r#"opacity="0.28""#);
-            pen.fill(shape, "url(#g)", "");
+        // A stick of cold coal, and the piece is what glows: evenly right
+        // through, with no rim.
+        Look::Cinder => {
+            let [r, g, b] = crate::cinder::glow(accent, dark);
+            let ember = format!("#{r:02x}{g:02x}{b:02x}");
+            let ember = own.unwrap_or(&ember);
+            pen.line(body, pick("#2a2523", "#e6dfd7"), 1.6, "");
+            pen.line(piece, ember, 2.1, "");
+            pen.fill(shape, ember, "");
         }
         // Cobalt under the glaze, and on the piece the small sharp light that
         // only a hard glaze gives back.
@@ -383,7 +365,7 @@ impl Look {
     /// By the place of a theme in `usagi::config::THEME_NAMES`.
     pub fn of_theme(theme: i32) -> Self {
         match theme {
-            0 => Self::Ember,
+            0 => Self::Cinder,
             1 => Self::Porcelain,
             2 => Self::Glass,
             3 => Self::Paper,
@@ -413,13 +395,16 @@ pub fn dress(
     material: &crate::Material<'_>,
 ) {
     if state.get_material() && !material.get_bound() {
-        crate::ember_kit::bind(material);
+        cino_ui::bind_materials!(material);
     }
     glyphs.on_mark(|size, theme, dark| mark(Look::of_theme(theme), dark, size));
     material.set_touch_sounds(crate::sound::touches());
     let look = Look::of(state);
-    state.set_see_through(look == Look::Glass && crate::kit_frame::backdrop_is_active_glass());
-    let accent = theme.get_accent_text();
+    let through = look == Look::Glass && crate::kit_frame::backdrop_is_active_glass();
+    state.set_see_through(through);
+    material.set_see_through(through);
+    state.invoke_calm(crate::kit_frame::less_motion());
+    let accent = material.get_words();
     let set = images((
         look,
         theme.get_dark(),
@@ -436,7 +421,7 @@ mod tests {
 
     const LOOKS: [Look; 8] = [
         Look::Plain,
-        Look::Ember,
+        Look::Cinder,
         Look::Porcelain,
         Look::Glass,
         Look::Paper,

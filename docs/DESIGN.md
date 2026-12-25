@@ -80,16 +80,15 @@ from its own start.
 
 ### Themes made of a material
 
-Porcelain, Glass, Paper, Ink, Christmas and Tết take their ground and keys from
-the kit's `Material`. Cinder is UDM's own: `src/ember.rs` draws it and
-`src/ember_kit.rs` hands it to the kit as one more kind. `src/land_paint.rs`
-draws the landscape and the progress bars, `src/glyphs.rs` the icons and
+Every theme takes its ground, keys and controls from the kit's `Material`.
+`src/land_paint.rs` draws the landscape and the progress bars (`src/cinder.rs`
+those of Cinder), `src/glyphs.rs` the icons and
 `src/logo.rs` the rabbit. A material shows in how it is made and how
 it answers, not in its colour alone:
 
 | Theme | Landscape | Under the pointer or a press |
 |---|---|---|
-| Cinder | Charcoal that burns from the newest speed back | Glows up at once and cools slowly; a press cracks it open |
+| Cinder | Layers of a banked fire, each evenly as hot as its place in the list says; white ash by day | Warms evenly at once and cools slowly; a press raises the heat |
 | Porcelain | Cobalt waves under the glaze | A ring runs through the glaze |
 | Glass | Clear sheets whose edge mirrors what lies above; drops that bend what is under them (`src/lens.rs`) | A drop follows the pointer, is drawn out by speed and melts into others; a press sends a ripple |
 | Paper | Folded facets that cast shadows | The fold lifts, then settles |
@@ -105,16 +104,19 @@ bulbs come on, or the buds open, with the progress of the running files.
 Nothing moves by itself. Every thing stands where there are no words, checked by a test.
 
 The picture is computed once a second, and at up to 30 frames a second only
-while something moves. Reduced motion shows the last state at once, and
+while something moves. With "Animation effects"
+off in Windows the last state shows at once, and
 Windows contrast themes turn the materials off.
 
 Only Cinder burns in the accent the person chose; the others bring their own
-colour. Orange, the colour of a real fire, is the accent of a new install.
+colour. The five accents are the five colours a fire has: coal (orange, the
+one of a new install), strontium (red, saved as `pink`), copper (green), gas
+(blue) and potassium (violet). The accent of Windows goes to the nearest.
 
-A material also has a sound: the kit's for its six kinds, `src/ember_sound.rs`
-for charcoal. `src/sound.rs` plays them for notices and, if chosen, for presses,
-and only while a UDM window is in front. Otherwise the Windows notification
-makes its own sound, so Do not disturb keeps working.
+A material also has a sound, made by the kit. `src/sound.rs` plays it for
+notices and, if chosen, for presses, and only while a UDM window is in front.
+Otherwise the Windows notification makes its own sound, so Do not disturb keeps
+working.
 
 The icon on the taskbar, in the tray and in notices does not follow the theme:
 it is the paper rabbit, and the knitted one in December. See
