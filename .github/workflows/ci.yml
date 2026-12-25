@@ -40,6 +40,19 @@ jobs:
         run: python3 tools/junk-guard.py
       - name: No internal material tracked
         run: python3 tools/leak-guard.py
+      # Two engine tests that read the whole tree, so any change can break
+      # them. They need nothing but std: rustc builds each in a second.
+      - name: No telemetry, and no lost changelog section
+        env:
+          RUSTUP_TOOLCHAIN: stable
+          CARGO_MANIFEST_DIR: ${{ github.workspace }}/crates/core
+        run: |
+          CARGO_PKG_VERSION="$(python3 -c "import json; print(json.load(open('version.json'))['latestWinVersion']['versionName'])")"
+          export CARGO_PKG_VERSION
+          for name in no_telemetry changelog_sections; do
+            rustc --edition 2021 --test "crates/core/tests/$name.rs" -o "$RUNNER_TEMP/$name"
+            "$RUNNER_TEMP/$name"
+          done
       - name: Documentation links and pictures
         run: python3 tools/docs-check.py
       - name: Guard contract tests
@@ -52,12 +65,11 @@ jobs:
   # --------------------------------------------------------- release tooling
   # Offline mirror automation contract tests: fake GitHub and GitLab clients prove
   # digest refusal, idempotent rerun, repair, rollback, profiles, and scratch cleanup
-  # without network or release credentials. Runs for every public-repo event; the path
-  # filter does not gate this cheap release-adjacent guard.
+  # without network or release credentials.
   release-tooling:
     name: Release tooling tests
     needs: changes
-    if: ${{ !github.event.repository.private && github.event.pull_request.draft != true && (needs.changes.outputs.tooling == 'true' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ needs.changes.outputs.tooling == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -74,6 +86,13 @@ jobs:
         run: python3 tools/test-extension-decoupling.py
       - name: Release build tooling tests
         run: python3 tools/test-release-github-build.py
+      # The installer and the updater must carry the same pinned constant.
+      - name: Update-pin consistency
+        run: python3 tools/check-update-pin.py
+      - name: Installer encoding contract
+        run: python3 tools/check-installer-encoding.py
+      - name: Installer lang override
+        run: python3 tools/test-installer-lang-override.py
       - name: Installer close-running tests
         run: python3 tools/test-installer-close-running.py
       - name: Installer update-existing tests
@@ -90,7 +109,7 @@ jobs:
   extension-tests:
     name: Extension tests (Node)
     needs: changes
-    if: ${{ !github.event.repository.private && github.event.pull_request.draft != true && (needs.changes.outputs.extension == 'true' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ needs.changes.outputs.extension == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -188,213 +207,112 @@ jobs:
           echo "author guard PR range: $BASE..$HEAD (strict identity)"
           python3 tools/assert_main_authors.py --strict-identity "$BASE..$HEAD"
 
-  # ------------------------------------------------------------- path filter
-  # Cost reduction ruling (Cino 2026-12-10 22:56 +07): docs-only diffs must not
-  # burn the Rust battery, and the Slint compile runs only for GUI-relevant
-  # paths. The filter is intentionally small and auditable: one git diff plus
-  # tools/ci-path-filter.py, with no third-party action. A filter failure is red;
-  # an unresolvable push range runs every leg rather than silently skipping it.
+  # -------------------------------------------------------------- what to run
+  # A run builds and tests only what its change can break (Cino 2026-12-25).
+  # The rules are in tools/ci-path-filter.py. A tree that already passed is not
+  # tested again: a later push to a pull request tests what came after the last
+  # pass, and main tests nothing when it lands exactly what the pull request
+  # had. This job is skipped on drafts, which skips every job that needs it.
   changes:
-    name: Changed-path filter
-    if: ${{ !github.event.repository.private }}
+    name: What to run
+    if: ${{ !github.event.repository.private && github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # earlier runs of this workflow
+      actions: read
     outputs:
-      non_docs: ${{ steps.filter.outputs.non_docs }}
-      gui: ${{ steps.filter.outputs.gui }}
-      rust: ${{ steps.filter.outputs.rust }}
-      extension: ${{ steps.filter.outputs.extension }}
-      tooling: ${{ steps.filter.outputs.tooling }}
-      update: ${{ steps.filter.outputs.update }}
+      engine: ${{ steps.plan.outputs.engine }}
+      gui: ${{ steps.plan.outputs.gui }}
+      compile: ${{ steps.plan.outputs.compile }}
+      extension: ${{ steps.plan.outputs.extension }}
+      tooling: ${{ steps.plan.outputs.tooling }}
+      update: ${{ steps.plan.outputs.update }}
+      warm: ${{ steps.plan.outputs.warm }}
     steps:
       - uses: actions/checkout@v4
         with:
+          # history and tags: the ranges are compared with git
           fetch-depth: 0
-      - name: Classify changed paths
-        id: filter
-        shell: bash
+      - name: Rules of the plan
+        run: python3 tools/ci-path-filter.py --self-test
+      - name: Plan
+        id: plan
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            echo "manual dispatch: running all filtered legs"
-            printf 'non_docs=true\n' >> "$GITHUB_OUTPUT"
-            printf 'gui=true\n' >> "$GITHUB_OUTPUT"
-            printf 'rust=true\n' >> "$GITHUB_OUTPUT"
-            printf 'extension=true\n' >> "$GITHUB_OUTPUT"
-            printf 'tooling=true\n' >> "$GITHUB_OUTPUT"
-            printf 'update=true\n' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            echo "diff range: PR base...head $BASE...$HEAD (merge-base form)"
-            git diff --name-only -z "$BASE...$HEAD" > changed-files.z
-          else
-            if [ -z "$BEFORE" ] || printf '%s' "$BEFORE" | grep -Eq '^0+$'; then
-              echo "diff range unavailable on this push; running all filtered legs"
-              printf 'non_docs=true\n' >> "$GITHUB_OUTPUT"
-              printf 'gui=true\n' >> "$GITHUB_OUTPUT"
-            printf 'rust=true\n' >> "$GITHUB_OUTPUT"
-            printf 'extension=true\n' >> "$GITHUB_OUTPUT"
-            printf 'tooling=true\n' >> "$GITHUB_OUTPUT"
-            printf 'update=true\n' >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-              echo "push before-sha $BEFORE is not resolvable; running all filtered legs"
-              printf 'non_docs=true\n' >> "$GITHUB_OUTPUT"
-              printf 'gui=true\n' >> "$GITHUB_OUTPUT"
-            printf 'rust=true\n' >> "$GITHUB_OUTPUT"
-            printf 'extension=true\n' >> "$GITHUB_OUTPUT"
-            printf 'tooling=true\n' >> "$GITHUB_OUTPUT"
-            printf 'update=true\n' >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "diff range: push before..after $BEFORE..$AFTER"
-            git diff --name-only -z "$BEFORE" "$AFTER" > changed-files.z
-          fi
-          python3 tools/ci-path-filter.py changed-files.z "$GITHUB_OUTPUT"
+        run: python3 tools/ci-path-filter.py --plan
 
-  # ------------------------------------------------------------------ tests
-  test:
-    name: Tests (Linux)
+  # ------------------------------------------------------- engine, host, CLI
+  # On Windows only: that is where UDM runs, and the release build no longer
+  # repeats these tests. The heavy measurement tests are left out here (list in
+  # tools/release-core.py); battery-nightly.yml runs them.
+  engine:
+    name: Engine tests (Windows)
     needs: changes
-    # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror.
-    # Docs-only diffs skip this leg; the defect-covering subset still runs for every non-docs diff.
-    if: ${{ !github.event.repository.private && github.event.pull_request.draft != true && needs.changes.outputs.rust == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      # U2 REV1 sec. 2.1/2.5: installer pin and binary pin must be the same
-      # compiled constant; the check needs only Python 3, no toolchain.
-      - name: Update-pin consistency
-        run: python3 tools/check-update-pin.py
-      # Installer VI UTF-8 contract (2026-12-16): BOM + strict UTF-8 + real
-      # VI strings + build.py /INPUTCHARSET UTF8. Cheap, Python 3 only.
-      - name: Installer encoding contract
-        run: python3 tools/check-installer-encoding.py
-      # Installer UI language override (test lane): build-time define +
-      # build.py validation. Cheap, Python 3 only.
-      - name: Installer lang override
-        run: python3 tools/test-installer-lang-override.py
-      - name: Install GUI system libraries
-        run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
-      # --no-default-features: use the checked-in crates/gui/src/slint_generated.rs
-      # instead of compiling the .slint sources (faster; identical runtime code).
-      # Battery shape (owner ruling 2026-12-08): per-push runs the
-      # defect-covering subset; the full battery runs nightly
-      # (battery-nightly.yml, moved to GitHub in the 2026-12-10 one-host
-      # step 2a) and at land gates.
-      # f86f79 L1: transport_s1/s2/s3 bulk is #[ignore]d in source and runs in full at
-      # battery-nightly.yml + the pre-release gate leg; only the s2 freeze regression
-      # test stays per-push.
-      # Own step so a failure here unambiguously means the guard tripped;
-      # workspace failures below must never read as telemetry failures.
-      - name: No-telemetry guard
-        run: cargo test -p usagi --test no_telemetry --locked
-      # Exit 143 / silent 30-minute hang (2026-12-18..19), measured with
-      # tools/ci-resource-watch.sh: cargo compiles udm-gui's binary and its
-      # unit-test harness (both from src/main.rs) at the same time. Each rustc
-      # peaks at 7-9 GB, so the pair fills the runner's 16 GB RAM and 3 GB swap
-      # and the runner is shut down (exit 143) or stalls until the timeout.
-      # This step builds only the unit-test harnesses (--lib --bins), so
-      # udm-gui's harness compiles without its binary next to it; the next
-      # step then builds the binary and the integration tests and reuses the
-      # rest. Both steps must keep the same package and feature flags, or
-      # cargo recompiles udm-gui and the two copies overlap again.
-      - name: Build unit-test harnesses
-        run: tools/ci-resource-watch.sh cargo test --workspace --locked --no-default-features --no-run --lib --bins
-      - name: Tests (workspace)
-        run: tools/ci-resource-watch.sh cargo test --workspace --locked --no-default-features -- --skip unlimited_file_override_obeys_app_cap --skip windowed_workloads_survive_full_attempt_exposure --skip live_cap_edits_integrate_piecewise_rate --skip queue_membership_and_pause_wake_budget_sleepers --skip cancel_while_asleep_and_after_grant --skip stalled_origin_fails_while_throttled_tasks_complete --skip resume_and_retry_keep_hashes_under_cap --skip zero_ready_workers_do_not_spin --skip tiny_real_limit_progresses --skip composed_caps_charge_each_scope_once --skip real_segmented_measurement_battery
-      # No separate cargo check leg: cargo test already compiles every lib/bin/test
-      # target in this workspace, and cargo metadata verifies there are no bench or
-      # example targets to cover (the crates/gui/examples directory contains only
-      # .slint assets, not Cargo example targets).
-
-  # ------------------------------------------------- Slint source compile
-  slint-compile:
-    name: Slint source compile check (Linux)
-    needs: changes
-    # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror.
-    # Runs only when the diff touches crates/gui/**, any *.slint file, Cargo.toml, or Cargo.lock.
-    # A filtered-out run is reported as skipped by Actions, never as a fake-green success.
-    if: ${{ !github.event.repository.private && github.event.pull_request.draft != true && needs.changes.outputs.rust == 'true' && needs.changes.outputs.gui == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Install GUI system libraries
-        run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
-      # The test job above uses the checked-in slint_generated.rs
-      # (--no-default-features). This job compiles the real .slint sources,
-      # so a broken .slint edit fails in CI instead of at the next manual
-      # Windows regeneration (keeps the Windows QA pass short).
-      - name: Compile .slint sources
-        run: cargo check -p udm-gui --locked
-
-  # ------------------------------------------------- native Windows compile
-  windows-msvc:
-    name: Windows compile check (MSVC)
-    needs: changes
-    # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror.
-    # This is the unique per-push cfg(windows) compile evidence. NSIS, the outage drill,
-    # and packaging run in the update-journey job below and in release.yml.
-    if: ${{ !github.event.repository.private && github.event.pull_request.draft != true && needs.changes.outputs.rust == 'true' }}
+    if: ${{ needs.changes.outputs.engine != '' || needs.changes.outputs.warm == 'true' }}
     runs-on: windows-latest
-    timeout-minutes: 75
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Compile the workspace for Windows
+      - name: Build only, to leave a cache for pull requests
+        if: ${{ needs.changes.outputs.engine == '' }}
+        run: cargo test --workspace --exclude udm-gui --locked --no-default-features --no-run
+      - name: Tests
+        if: ${{ needs.changes.outputs.engine != '' }}
         shell: pwsh
-        run: cargo check --workspace --locked
-      # The 2026-12-15 release first exposed a CRLF-sensitive GUI test on Windows.
-      # Same split as "Tests (Linux)": build udm-gui's unit-test harness
-      # first (--bins; udm-gui has no lib target), so it never compiles next
-      # to the udm-gui binary that the test step then builds. Each of the two
-      # rustc runs takes 7-9 GB; together they nearly fill the 16 GB runner.
-      # Keep the package and feature flags identical to the next step.
-      - name: Build GUI test harness on Windows
-        if: ${{ needs.changes.outputs.gui == 'true' }}
-        shell: pwsh
-        run: cargo test -p udm-gui --locked --no-default-features --no-run --bins
-      - name: Test GUI on Windows
-        if: ${{ needs.changes.outputs.gui == 'true' }}
-        shell: pwsh
-        run: cargo test -p udm-gui --locked --no-default-features
-      # The release job runs every test on Windows, and a tag is a bad place to
-      # learn of a failure (0.12.0: playlists checked out with CRLF). Same
-      # trigger as the update journey: version bumps, packaging, this file.
-      - name: Test engine, host and CLI on Windows (as the release does)
-        if: ${{ needs.changes.outputs.update == 'true' }}
-        shell: pwsh
+        env:
+          ENGINE: ${{ needs.changes.outputs.engine }}
         run: |
           $names = python -c "import runpy; print(*runpy.run_path('tools/release-core.py')['RELEASE_TEST_SKIPS'], sep='\n')"
           if ($LASTEXITCODE -ne 0 -or -not $names) { throw "release test skips unreadable" }
           $skips = @($names | ForEach-Object { '--skip'; $_ })
-          cargo test --workspace --exclude udm-gui --locked --no-default-features --no-fail-fast -- @skips
+          $what = $env:ENGINE.Split(' ')
+          cargo test @what --locked --no-default-features --no-fail-fast -- @skips
+
+  # ------------------------------------------------------------------- app
+  windows-msvc:
+    name: App (Windows)
+    needs: changes
+    if: ${{ needs.changes.outputs.gui == 'true' || needs.changes.outputs.compile == 'true' || needs.changes.outputs.warm == 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # Also compiles the real .slint sources; the tests below use the
+      # checked-in crates/gui/src/slint_generated.rs, which is faster.
+      - name: Compile the workspace
+        if: ${{ needs.changes.outputs.compile == 'true' || needs.changes.outputs.warm == 'true' }}
+        run: cargo check --workspace --locked
+      # The app and its unit tests take 7-9 GB of rustc each. Building the
+      # tests first keeps the two from compiling side by side, which filled the
+      # 16 GB runner. Keep the flags identical to the next step.
+      - name: Build the app's tests
+        if: ${{ needs.changes.outputs.gui == 'true' || needs.changes.outputs.warm == 'true' }}
+        run: cargo test -p udm-gui --locked --no-default-features --no-run --bins
+      - name: Test the app
+        if: ${{ needs.changes.outputs.gui == 'true' }}
+        run: cargo test -p udm-gui --locked --no-default-features
 
   # ------------------------------------------- automated update journey
   # Previous published release -> candidate setup: settings/queue sentinel,
-  # native host manifest, launch, and a negative verifier case. Runs on
-  # version-bump/packaging/updater diffs and workflow_dispatch (path filter
-  # outputs.update), not on every ordinary PR. The /D leg comes last: it
+  # native host manifest, launch, and a negative verifier case. Runs when the
+  # installer or the updater changed, and on a version bump only if they did
+  # since the last release (outputs.update). The /D leg comes last: it
   # leaves the data folder behind, and the journey wants a clean machine.
   update-journey:
     name: Automated update journey (previous release -> candidate)
     needs: changes
-    if: ${{ !github.event.repository.private && github.event.pull_request.draft != true && (needs.changes.outputs.update == 'true' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ needs.changes.outputs.update == 'true' }}
     runs-on: windows-latest
     timeout-minutes: 90
     steps:

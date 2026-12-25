@@ -36,7 +36,8 @@ def check(text: str, name: str) -> list[str]:
         for needle, why in (
             ("ready_for_review", "draft PRs need a ready_for_review rerun"),
             ("pull_request.draft != true", "expensive legs must skip draft PRs"),
-            ("outputs.rust", "Rust battery must gate on rust paths"),
+            ("outputs.engine", "engine tests must gate on engine paths"),
+            ("outputs.gui", "app tests must gate on app paths"),
             ("outputs.extension", "extension tests must gate on extension paths"),
             ("outputs.tooling", "tooling tests must gate on tooling paths"),
             ("outputs.update", "update journey must gate on update paths"),

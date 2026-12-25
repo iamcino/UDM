@@ -199,15 +199,20 @@ commits and tags.
   asset names are case-insensitive), signs the GitLab listing under the GitLab
   job identity and publishes the same binaries on GitLab with the
   `UDM-setup.exe` permalink. Nothing is built or signed twice.
-- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs the reduced
-  per-push set: Linux tests, a path-filtered Slint source check, a Windows MSVC
-  compile check, and on main pushes the author guard
-  (`tools/assert_main_authors.py` over the pushed range). On version-bump,
-  packaging, updater, or journey-tooling diffs it also runs the automated
+- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) builds and tests
+  only what a change can break; `tools/ci-path-filter.py` holds the rules and
+  each run prints its plan in the job `What to run`. Engine, host and CLI
+  changes run those tests on Windows (a change to one test file runs that
+  file). App changes run the app's tests. The installer and updater run the
   update journey (`update-journey`: previous published release -> candidate)
-  and the installer `/D` leg on a freshly packaged setup. The full
-  measurement battery lives in `.github/workflows/battery-nightly.yml` for
-  nightly and manual land-gate runs.
+  and the installer `/D` leg on a freshly packaged setup. A version bump runs
+  the journey only if the installer or the updater changed since the last
+  release. Files that already passed are not tested again: not by a later push
+  to the pull request, not by main when it lands the same tree, and not by the
+  release build of that tree. Every run has the author guard and the leak
+  guard. The full measurement battery lives in
+  `.github/workflows/battery-nightly.yml`; a night without an engine change is
+  skipped.
 
 Upgrade evidence for an ordinary release is the automated update journey
 (previous published release -> candidate setup): settings and queue/task
