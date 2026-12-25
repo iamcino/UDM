@@ -251,6 +251,8 @@ fn exe_icon(dip: u32) -> Option<slint::winit_030::winit::window::Icon> {
 /// Same hook as `cino_ui::windows::select_backend` plus the UDM window
 /// class, which `first_frame` (installed here, on the UI thread, before
 /// any window exists) paints in the theme color at the first show.
+///
+/// The graphics card draws, except on a PC named by [`safe_renderer`].
 pub fn select_backend() {
     #[cfg(windows)]
     {
@@ -258,16 +260,74 @@ pub fn select_backend() {
             CornerPreference, WindowAttributesExtWindows,
         };
         crate::first_frame::install();
-        let _ = slint::BackendSelector::new()
-            .with_winit_window_attributes_hook(|attrs| {
+        let asked = std::env::var("SLINT_BACKEND").unwrap_or_default();
+        CPU_DRAWS.store(
+            asked.contains("software"),
+            std::sync::atomic::Ordering::Relaxed,
+        );
+        let backend = || {
+            slint::BackendSelector::new().with_winit_window_attributes_hook(|attrs| {
                 attrs
                     .with_corner_preference(CornerPreference::Round)
                     .with_class_name(crate::first_frame::WINDOW_CLASS)
                     .with_window_icon(exe_icon(TITLE_ICON_DIP))
                     .with_taskbar_icon(exe_icon(TASKBAR_ICON_DIP))
             })
-            .select();
+        };
+        if let Some(name) = safe_renderer() {
+            match backend().renderer_name(name.into()).select() {
+                Ok(()) => {
+                    CPU_DRAWS.store(true, std::sync::atomic::Ordering::Relaxed);
+                    tracing::info!("the CPU draws: windows stay empty on this graphics card");
+                    return;
+                }
+                Err(error) => tracing::warn!(%error, "cannot draw on the CPU"),
+            }
+        }
+        let _ = backend().select();
     }
+}
+
+#[cfg(windows)]
+static CPU_DRAWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The renderer this PC needs, or `None` to leave the choice to Slint.
+///
+/// Where a screen runs on the graphics of AMD's Phoenix and Hawk Point
+/// processors (Radeon 740M, 760M, 780M) FemtoVG windows stay empty and no error
+/// says so, seen on a Ryzen 7 7840HS. Other AMD graphics are fine. Whoever sets
+/// `SLINT_BACKEND` gets what they name.
+#[cfg(windows)]
+fn safe_renderer() -> Option<&'static str> {
+    use windows_sys::Win32::Graphics::Gdi::{
+        EnumDisplayDevicesW, DISPLAY_DEVICEW, DISPLAY_DEVICE_ATTACHED_TO_DESKTOP,
+    };
+    if std::env::var_os("SLINT_BACKEND").is_some() {
+        return None;
+    }
+    (0..)
+        .map_while(|index| {
+            // SAFETY: plain numbers and arrays, for which zero is valid.
+            let mut device: DISPLAY_DEVICEW = unsafe { std::mem::zeroed() };
+            device.cb = std::mem::size_of::<DISPLAY_DEVICEW>() as u32;
+            // SAFETY: `device` is a local whose size is set.
+            let found = unsafe { EnumDisplayDevicesW(std::ptr::null(), index, &mut device, 0) };
+            (found != 0).then_some(device)
+        })
+        .filter(|device| device.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP != 0)
+        .any(|device| leaves_windows_empty(&String::from_utf16_lossy(&device.DeviceID)))
+        .then_some("software")
+}
+
+/// Phoenix 1 and 2, Hawk Point 1 and 2, by PCI id: some drivers say only
+/// "AMD Radeon(TM) Graphics".
+#[cfg(any(windows, test))]
+fn leaves_windows_empty(device_id: &str) -> bool {
+    let id = device_id.to_ascii_uppercase();
+    id.contains("VEN_1002")
+        && ["DEV_15BF", "DEV_15C8", "DEV_1900", "DEV_1901"]
+            .iter()
+            .any(|chip| id.contains(chip))
 }
 
 /// The theme that shows what is behind the window: Glass.
@@ -278,8 +338,8 @@ fn glassy(family: i32) -> bool {
 
 #[cfg(windows)]
 fn backdrop_for(family: i32) -> cino_ui::windows::BackdropMode {
-    use cino_ui::windows::{should_reduce_transparency, BackdropMode};
-    if should_reduce_transparency() || !glassy(family) {
+    use cino_ui::windows::BackdropMode;
+    if reduced_transparency() || !glassy(family) {
         BackdropMode::None
     } else {
         BackdropMode::ClearGlass
@@ -304,11 +364,13 @@ pub fn backdrop_is_active_glass() -> bool {
     }
 }
 
-/// Returns whether the OS currently requests reduced transparency.
+/// Whether windows are solid: Windows is set that way, or the CPU draws, whose
+/// windows have no alpha and would be black behind the glass.
 pub fn reduced_transparency() -> bool {
     #[cfg(windows)]
     {
-        cino_ui::windows::should_reduce_transparency()
+        CPU_DRAWS.load(std::sync::atomic::Ordering::Relaxed)
+            || cino_ui::windows::should_reduce_transparency()
     }
     #[cfg(not(windows))]
     {
@@ -330,9 +392,9 @@ pub fn apply_backdrop(
 ) -> (bool, bool) {
     #[cfg(windows)]
     {
-        use cino_ui::windows::{set_window_backdrop, should_reduce_transparency, BackdropMode};
+        use cino_ui::windows::{set_window_backdrop, BackdropMode};
 
-        let reduce = should_reduce_transparency();
+        let reduce = reduced_transparency();
         let glass = !reduce && glassy(family);
         let mode = if glass {
             BackdropMode::ClearGlass
@@ -491,5 +553,27 @@ mod icon_tests {
         let sizes = |dip| [96, 120, 144, 192].map(|dpi| icon_px(dip, dpi));
         assert_eq!(sizes(TITLE_ICON_DIP), [16, 20, 24, 32]);
         assert_eq!(sizes(TASKBAR_ICON_DIP), [24, 30, 36, 48]);
+    }
+}
+
+#[cfg(test)]
+mod renderer_tests {
+    use super::leaves_windows_empty;
+
+    #[test]
+    fn only_the_graphics_seen_to_fail_leave_the_gpu() {
+        for id in [
+            r"PCI\VEN_1002&DEV_15BF&SUBSYS_00000000&REV_C1",
+            r"pci\ven_1002&dev_1900&subsys_00000000&rev_b3",
+        ] {
+            assert!(leaves_windows_empty(id), "{id}");
+        }
+        for id in [
+            r"PCI\VEN_1002&DEV_150E&SUBSYS_00000000&REV_C1",
+            r"PCI\VEN_10DE&DEV_15BF&SUBSYS_00000000&REV_A1",
+            "",
+        ] {
+            assert!(!leaves_windows_empty(id), "{id}");
+        }
     }
 }
