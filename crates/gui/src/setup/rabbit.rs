@@ -41,12 +41,19 @@ pub fn mark() -> Mark {
             bar((672.0, 214.0), (780.0, 226.0), 40.0, clear),
             bar((520.0, 656.0), (520.0, 666.0), 104.0, cloud),
         ],
-        // One path for all places of the rabbit, so it leaves out the lowest feet
-        // and the highest ears.
-        flow: vec![[128.0, 224.0], [128.0, 82.0]],
+        flow: vec![at(512.0, 850.0), at(512.0, 130.0)],
         paint: Some(Arc::new(picture)),
-        hat: Some(placed(Scene::Christmas, [58.0, 19.5, 0.56])),
-        snow: Some(placed(Scene::Christmas, [76.0, 36.0, 0.5])),
+        adapt: Some(Arc::new(|scene, mark| {
+            let to = |x, y, size| placed(scene, [x, y, size]);
+            for point in &mut mark.flow {
+                let [x, y, _] = to(point[0], point[1], 1.0);
+                *point = [x, y];
+            }
+            // On the upright ear, and on the fold of the other one.
+            mark.hat = Some(to(58.0, 19.5, 0.56));
+            mark.snow = Some(to(76.0, 36.0, 0.5));
+        })),
+        ..Mark::default()
     }
 }
 

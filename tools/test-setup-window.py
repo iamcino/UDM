@@ -45,7 +45,8 @@ def contract():
     for call in ("Call ShowSetupWindow", "Call un.ShowSetupWindow"):
         before = nsi[:nsi.find(call)].rstrip()
         check(before.endswith("${IfNot} ${Silent}"), "a silent run shows no window: " + call)
-    check('renderer_name("software".into())' in program, "the CPU draws the window")
+    check("kit_frame::select_renderer" in program,
+          "the window has the CPU to fall back on where the graphics card cannot draw")
     check("tools/test-setup-window.py -Setup" in CI_YML.read_text(encoding="utf-8"),
           "CI runs this on the built setup")
 

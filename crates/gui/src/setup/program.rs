@@ -25,18 +25,15 @@ pub fn run(order: Order) -> i32 {
     show(order).unwrap_or(NO_WINDOW)
 }
 
-/// The CPU draws this window, never the graphics card: where a driver leaves
-/// windows empty, there would be no way to install.
 fn select_backend() -> Result<(), slint::PlatformError> {
     use slint::winit_030::winit::platform::windows::{
         CornerPreference, WindowAttributesExtWindows,
     };
-    slint::BackendSelector::new()
-        .renderer_name("software".into())
-        .with_winit_window_attributes_hook(|attrs| {
+    crate::kit_frame::select_renderer(|| {
+        slint::BackendSelector::new().with_winit_window_attributes_hook(|attrs| {
             crate::kit_frame::with_icons(attrs.with_corner_preference(CornerPreference::Round))
         })
-        .select()
+    })
 }
 
 fn show(order: Order) -> Result<i32, slint::PlatformError> {
