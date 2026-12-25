@@ -57,6 +57,7 @@ Mỗi tệp đang tải là một dải trong phong cảnh, dày theo tốc đ�
 </tr>
 <tr>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-christmas-dark-vi.png"><img src="docs/screenshots/theme-christmas-light-vi.png" alt="Noel"></picture><br><b>Noel</b></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-tet-dark-vi.png"><img src="docs/screenshots/theme-tet-light-vi.png" alt="Tết"></picture><br><b>Tết</b></td>
 </tr>
 </table>
 

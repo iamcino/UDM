@@ -20,6 +20,14 @@ pub enum Prop {
     Gift(u8),
     Cane,
     Hat,
+    // Tết, drawn by `tet`.
+    /// A peach tree in its pot.
+    Peach,
+    /// Bánh chưng, with its number.
+    Cake(u8),
+    Drum,
+    /// The bamboo pole of the new year.
+    Pole,
 }
 
 const RED: Rgb = [0xcf, 0x2f, 0x28];
@@ -156,6 +164,10 @@ pub fn width(prop: Prop) -> f32 {
         Prop::Gift(_) => 28.0,
         Prop::Cane => 18.0,
         Prop::Hat => 40.0,
+        Prop::Peach => 54.0,
+        Prop::Cake(_) => 28.0,
+        Prop::Drum => 38.0,
+        Prop::Pole => 26.0,
     }
 }
 
@@ -172,12 +184,35 @@ const fn stands(prop: Prop, x: f32, size: f32) -> Stands {
     Stands { prop, x, size }
 }
 
+/// The things of one season, by the part they play.
+#[derive(Clone, Copy)]
+pub struct Cast {
+    pub tree: Prop,
+    pub figure: Prop,
+    pub post: Prop,
+    /// One for every finished file, by its number.
+    pub gift: fn(u8) -> Prop,
+}
+
+pub const CHRISTMAS: Cast = Cast {
+    tree: Prop::Tree,
+    figure: Prop::Snowman,
+    post: Prop::Cane,
+    gift: Prop::Gift,
+};
+pub const TET: Cast = Cast {
+    tree: Prop::Peach,
+    figure: Prop::Drum,
+    post: Prop::Pole,
+    gift: Prop::Cake,
+};
+
 /// Presents that fit under the tree.
 const GIFTS: usize = 5;
 
 /// On the landscape: between the speed and the link field. Every finished
 /// file is a present under the tree.
-pub fn on_the_landscape(width: f32, height: f32, gifts: usize) -> Vec<Stands> {
+pub fn on_the_landscape(cast: Cast, width: f32, height: f32, gifts: usize) -> Vec<Stands> {
     let size = (height / 264.0).clamp(0.5, 1.0);
     let right = width - 34.0 - (width * 0.42).clamp(380.0, 520.0);
     let left = 236.0;
@@ -187,47 +222,47 @@ pub fn on_the_landscape(width: f32, height: f32, gifts: usize) -> Vec<Stands> {
     let tree = right - 30.0 * size;
     let mut out = Vec::new();
     if right - left > 330.0 {
-        out.push(stands(Prop::Snowman, left + 34.0, size));
-        out.push(stands(Prop::Cane, left + 74.0, size * 0.85));
+        out.push(stands(cast.figure, left + 34.0, size));
+        out.push(stands(cast.post, left + 74.0, size * 0.85));
     }
-    out.push(stands(Prop::Tree, tree, size));
-    under(&mut out, tree - 34.0 * size, size * 0.8, gifts, left);
+    out.push(stands(cast.tree, tree, size));
+    under(&mut out, cast, tree - 34.0 * size, size * 0.8, gifts, left);
     out
 }
 
 /// In the small picture a theme is chosen by.
-pub fn in_a_small_picture(width: f32) -> Vec<Stands> {
+pub fn in_a_small_picture(cast: Cast, width: f32) -> Vec<Stands> {
     vec![
-        stands(Prop::Tree, width * 0.40, 0.75),
-        stands(Prop::Gift(0), width * 0.27, 0.7),
-        stands(Prop::Snowman, width * 0.15, 0.75),
+        stands(cast.tree, width * 0.40, 0.75),
+        stands((cast.gift)(0), width * 0.27, 0.7),
+        stands(cast.figure, width * 0.15, 0.75),
     ]
 }
 
 /// On an empty page, over its whole width.
-pub fn on_the_empty_page(width: f32, gifts: usize) -> Vec<Stands> {
+pub fn on_the_empty_page(cast: Cast, width: f32, gifts: usize) -> Vec<Stands> {
     let tree = width * 0.70;
     let mut out = vec![
-        stands(Prop::Tree, width * 0.10, 0.9),
-        stands(Prop::Tree, width * 0.165, 0.65),
-        stands(Prop::Snowman, width * 0.30, 1.1),
-        stands(Prop::Cane, width * 0.355, 0.95),
-        stands(Prop::Tree, width * 0.93, 0.8),
-        stands(Prop::Tree, tree, 1.35),
-        stands(Prop::Cane, tree + 58.0, 0.95),
+        stands(cast.tree, width * 0.10, 0.9),
+        stands(cast.tree, width * 0.165, 0.65),
+        stands(cast.figure, width * 0.30, 1.1),
+        stands(cast.post, width * 0.355, 0.95),
+        stands(cast.tree, width * 0.93, 0.8),
+        stands(cast.tree, tree, 1.35),
+        stands(cast.post, tree + 58.0, 0.95),
     ];
     // There is always something under this one.
-    under(&mut out, tree - 48.0, 1.0, gifts.max(3), width * 0.42);
+    under(&mut out, cast, tree - 48.0, 1.0, gifts.max(3), width * 0.42);
     out
 }
 
-fn under(out: &mut Vec<Stands>, from: f32, size: f32, gifts: usize, stop: f32) {
+fn under(out: &mut Vec<Stands>, cast: Cast, from: f32, size: f32, gifts: usize, stop: f32) {
     let mut x = from;
     for n in 0..gifts.min(GIFTS) {
         // Not all of one size.
         let size = size * [1.0, 0.8, 0.92, 0.72, 0.86][n];
         if x - 14.0 > stop {
-            out.push(stands(Prop::Gift(n as u8), x, size));
+            out.push(stands((cast.gift)(n as u8), x, size));
         }
         x -= 28.0 * size;
     }
@@ -263,6 +298,7 @@ pub fn draw(out: &mut Pixmap, prop: Prop, x: f32, y: f32, scale: f32) -> Option<
         Prop::Gift(n) => gift(&mut b, n),
         Prop::Cane => cane(&mut b),
         Prop::Hat => hat(&mut b),
+        Prop::Peach | Prop::Cake(_) | Prop::Drum | Prop::Pole => None,
     }
 }
 
@@ -485,7 +521,10 @@ mod tests {
         for width in [640.0, 760.0, 900.0, 1120.0, 1600.0, 2560.0] {
             let field = width - 24.0 - f32::clamp(width * 0.42, 380.0, 520.0);
             for gifts in [0, 2, 9] {
-                for s in on_the_landscape(width, 264.0, gifts) {
+                for s in [CHRISTMAS, TET]
+                    .into_iter()
+                    .flat_map(|cast| on_the_landscape(cast, width, 264.0, gifts))
+                {
                     let half = super::width(s.prop) * s.size / 2.0;
                     assert!(s.x - half > 200.0, "{width}: {s:?} on the speed");
                     assert!(s.x + half < field, "{width}: {s:?} under the field");
@@ -497,7 +536,7 @@ mod tests {
     #[test]
     fn a_finished_file_is_a_present() {
         let count = |gifts| {
-            on_the_landscape(1400.0, 264.0, gifts)
+            on_the_landscape(CHRISTMAS, 1400.0, 264.0, gifts)
                 .iter()
                 .filter(|s| matches!(s.prop, Prop::Gift(_)))
                 .count()

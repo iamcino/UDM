@@ -80,7 +80,7 @@ from its own start.
 
 ### Themes made of a material
 
-Porcelain, Glass, Paper, Ink and Christmas take their ground and keys from
+Porcelain, Glass, Paper, Ink, Christmas and Tết take their ground and keys from
 the kit's `Material`. Cinder is UDM's own: `src/ember.rs` draws it and
 `src/ember_kit.rs` hands it to the kit as one more kind. `src/land_paint.rs`
 draws the landscape and the progress bars, `src/glyphs.rs` the icons and
@@ -95,11 +95,14 @@ it answers, not in its colour alone:
 | Paper | Folded facets that cast shadows | The fold lifts, then settles |
 | Ink | Brushed ridges with a wash below | Ink spreads and dries |
 | Christmas | Rows of stitches with reindeer, firs and snowflakes knitted in | The wool gives and springs back |
+| Tết | Coats of lacquer: cinnabar, gold leaf, eggshell, amber, each with a gold edge | The coat is polished away and the ones below come out in rings, then it closes |
 
-Christmas also has things of felt (`src/props.rs`) and a string of lights
-(`src/noel.rs`). They show something true: each finished file is a present under
-the tree, and the bulbs come on with the progress of the running files. Nothing
-moves by itself. Every thing stands where there are no words, checked by a test.
+The two themes of a season also have things that stand on the landscape
+(`src/props.rs`). Christmas has felt and a string of lights (`src/noel.rs`), Tết
+has inlay and a bough of yellow apricot (`src/tet.rs`). They show something
+true: each finished file is a present under the tree, or a bánh chưng, and the
+bulbs come on, or the buds open, with the progress of the running files.
+Nothing moves by itself. Every thing stands where there are no words, checked by a test.
 
 The picture is computed once a second, and at up to 30 frames a second only
 while something moves. Reduced motion shows the last state at once, and
@@ -108,7 +111,7 @@ Windows contrast themes turn the materials off.
 Only Cinder burns in the accent the person chose; the others bring their own
 colour. Orange, the colour of a real fire, is the accent of a new install.
 
-A material also has a sound: the kit's for its five kinds, `src/ember_sound.rs`
+A material also has a sound: the kit's for its six kinds, `src/ember_sound.rs`
 for charcoal. `src/sound.rs` plays them for notices and, if chosen, for presses,
 and only while a UDM window is in front. Otherwise the Windows notification
 makes its own sound, so Do not disturb keeps working.

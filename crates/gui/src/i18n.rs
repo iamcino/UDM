@@ -249,6 +249,7 @@ pub fn vi(key: &str) -> &str {
         "Paper" => "Giấy",
         "Ink" => "Mực",
         "Christmas" => "Noel",
+        "Tết" => "Tết",
         "Color mode" => "Chế độ màu",
         "Dark" => "Tối",
         "Light" => "Sáng",

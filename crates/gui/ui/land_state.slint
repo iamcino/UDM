@@ -40,7 +40,7 @@ export global LandPage {
     // (width, height, pixels per logical pixel, dark, presents), and a hat for
     // the speed (side, pixels per logical pixel).
     in property <int> gifts;
-    pure callback lights(float, float, bool, float) -> image;
-    pure callback evening(float, float, float, bool, int) -> image;
-    pure callback hat(float, float) -> image;
+    pure callback lights(int, float, float, bool, float) -> image;
+    pure callback evening(int, float, float, float, bool, int) -> image;
+    pure callback hat(int, float, float, bool) -> image;
 }
