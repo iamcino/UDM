@@ -13,7 +13,7 @@ use tiny_skia::{
     Transform,
 };
 
-use crate::{ember, glyphs::Look, noel, props};
+use crate::{ember, glyphs::Look, lens, noel, props};
 
 type Rgb = [u8; 3];
 
@@ -42,6 +42,8 @@ pub struct Scene<'a> {
     pub time: f32,
     /// Presses: place in pixels, band and age in seconds.
     pub hits: Vec<(f32, f32, usize, f32)>,
+    /// Drops of glass that lie on the landscape.
+    pub drops: Vec<lens::Drop>,
 }
 
 /// Seconds after which nothing of a press is left. Glaze and wool take their
@@ -51,7 +53,8 @@ pub fn hit_life(look: Look) -> f32 {
         Look::Plain => 1.0,
         Look::Ember => 1.6,
         Look::Porcelain => 1.6,
-        Look::Glass | Look::Paper => 0.6,
+        Look::Glass => 0.9,
+        Look::Paper => 0.6,
         Look::Ink => 2.4,
         Look::Wool => 1.7,
     }
@@ -340,6 +343,13 @@ pub fn draw(scene: &Scene) -> Option<Pixmap> {
             Look::Plain | Look::Wool => plain(&mut sheet, band, back),
         }
     }
+    if scene.look == Look::Glass {
+        lens::drops(&mut pixmap, &scene.drops, scene.scale, scene.dark);
+        for (x, y, _, age) in &scene.hits {
+            let t = (age / hit_life(Look::Glass)).min(1.0);
+            lens::ripple(&mut pixmap, (*x, *y), t, scene.scale);
+        }
+    }
     Some(pixmap)
 }
 
@@ -577,13 +587,19 @@ fn curl(s: &mut Sheet, x: f32, y: f32, radius: f32, colour: Rgb, alpha: f32) {
     s.stroke(path.finish(), &plain_paint(rgba(colour, alpha)), 1.6, None);
 }
 
-/// An almost empty face: the light is in the cut edge and follows the lamp in
-/// the hand.
+/// An almost empty face: the light is in the rounded edge, which mirrors what
+/// lies above it, and follows the lamp in the hand.
 fn glass(s: &mut Sheet, band: usize, back: f32) {
     let scene = s.scene;
     let (dark, hot) = (scene.dark, scene.hot[band]);
     let own = shades(Look::Glass, dark)[scene.slots[band].min(4)];
     let Some(shape) = s.area(band) else { return };
+    // What is behind this sheet, for its edge to mirror.
+    let tops = &scene.tops[band];
+    let (high, low) = (tops.iter()).fold((f32::MAX, 0.0f32), |(a, b), y| (a.min(*y), b.max(*y)));
+    let room = 130.0 * scene.scale;
+    let whole = (0.0, scene.width as f32);
+    let under = lens::Under::of(s.pixmap, whole, (high - room, low + 2.0));
     let keep = 1.0 - 0.35 * back;
     let (full, faint) = if dark { (0.78, 0.33) } else { (0.75, 0.28) };
     let face = along(
@@ -598,57 +614,24 @@ fn glass(s: &mut Sheet, band: usize, back: f32) {
     if s.thin(band) {
         return;
     }
-    let inside = s.mask(&shape);
-    let inside = inside.as_ref();
+    if let Some(under) = &under {
+        let floor = band.checked_sub(1).map(|front| &scene.tops[front][..]);
+        lens::edge(s.pixmap, under, &scene.tops[band], scene.scale, floor);
+    }
     let (x, y, on) = s.lamp;
-    let inner = s.edge(band, 4.0, 0.0, s.w);
-    let paint = plain_paint(rgba(WHITE, if dark { 0.13 } else { 0.4 }));
-    s.stroke(inner, &paint, 9.0, inside);
     if on > 0.01 {
+        let inside = s.mask(&shape);
         let light = around(
             x,
             y,
             190.0,
             &[
-                (0.0, rgba(WHITE, if dark { 0.34 } else { 0.5 } * on)),
+                (0.0, rgba(WHITE, if dark { 0.2 } else { 0.32 } * on)),
                 (1.0, rgba(WHITE, 0.0)),
             ],
         );
-        s.wash_over(&light, (x - 190.0, x + 190.0), inside);
+        s.wash_over(&light, (x - 190.0, x + 190.0), inside.as_ref());
     }
-    for (x, y, _, age) in s.hits.clone() {
-        let t = age / 0.55;
-        if t < 1.0 {
-            let radius = 30.0 + t * 420.0;
-            let ring = around(
-                x,
-                y,
-                radius,
-                &[
-                    (((radius - 70.0) / radius).max(0.0), rgba(WHITE, 0.0)),
-                    ((radius - 21.0) / radius, rgba(WHITE, 0.75 * (1.0 - t))),
-                    (1.0, rgba(WHITE, 0.0)),
-                ],
-            );
-            s.wash_over(&ring, (x - radius, x + radius), inside);
-        }
-    }
-    // The cut edge splits light, there and nowhere else.
-    let rest = s.w * 0.72;
-    let at = rest + (x - rest) * on;
-    let split = along(
-        (at - 230.0, 0.0),
-        (at + 230.0, 0.0),
-        &[
-            (0.0, rgba(hex(0xff9ad5), 0.0)),
-            (0.3, rgba(hex(0xff9ad5), 0.75)),
-            (0.5, rgba(hex(0xffe58a), 0.75)),
-            (0.7, rgba(hex(0x8affd8), 0.75)),
-            (1.0, rgba(hex(0x8affd8), 0.0)),
-        ],
-    );
-    let edge = s.edge(band, 3.2, 0.0, s.w);
-    s.stroke(edge, &split, 3.5, inside);
 
     let edge = s.edge(band, 0.7, 0.0, s.w);
     let rim = if dark { hex(0xe8fbff) } else { WHITE };
@@ -1410,6 +1393,7 @@ mod tests {
             stir: 0.0,
             time: 0.0,
             hits: Vec::new(),
+            drops: Vec::new(),
         }
     }
 

@@ -17,7 +17,7 @@ use usagi::store::records::TaskState;
 use crate::glyphs::Look;
 use crate::land_paint::{self, Scene};
 use crate::state::Gui;
-use crate::{noel, props};
+use crate::{lens, noel, props};
 
 /// Points across the picture, one a second.
 const POINTS: usize = 61;
@@ -84,6 +84,66 @@ pub struct Hit {
     at: Instant,
 }
 
+/// A drop hangs on the pointer by a spring, so it lags, is drawn out by its
+/// own speed and swings a little when it stops. Its size is on a spring too.
+#[derive(Clone, Copy, Default)]
+struct Lens {
+    at: (f32, f32),
+    speed: (f32, f32),
+    size: f32,
+    swell: f32,
+}
+
+impl Lens {
+    /// True while it still moves. Lengths are in pixels.
+    fn advance(&mut self, dt: f32, pointer: Option<(f32, f32)>, scale: f32) -> bool {
+        let want = if pointer.is_some() { 1.0 } else { 0.0 };
+        if let (Some(to), true) = (pointer, self.size <= 0.0) {
+            // It comes out of the glass where the pointer is.
+            (self.at, self.speed) = (to, (0.0, 0.0));
+        }
+        let to = pointer.unwrap_or(self.at);
+        const STEPS: usize = 8;
+        let dt = dt / STEPS as f32;
+        for _ in 0..STEPS {
+            self.speed.0 += ((to.0 - self.at.0) * 420.0 - self.speed.0 * 28.0) * dt;
+            self.speed.1 += ((to.1 - self.at.1) * 420.0 - self.speed.1 * 28.0) * dt;
+            self.at.0 += self.speed.0 * dt;
+            self.at.1 += self.speed.1 * dt;
+            self.swell += ((want - self.size) * 380.0 - self.swell * 19.0) * dt;
+            self.size += self.swell * dt;
+        }
+        let off = (to.0 - self.at.0).abs() + (to.1 - self.at.1).abs();
+        let still = off < 0.3 * scale && self.speed.0.hypot(self.speed.1) < 4.0 * scale;
+        let full = (want - self.size).abs() < 0.004 && self.swell.abs() < 0.1;
+        if (still && full) || (want == 0.0 && self.size <= 0.02) {
+            self.rest(pointer);
+            return false;
+        }
+        true
+    }
+
+    /// The last state at once.
+    fn rest(&mut self, pointer: Option<(f32, f32)>) {
+        *self = Self {
+            at: pointer.unwrap_or(self.at),
+            size: if pointer.is_some() { 1.0 } else { 0.0 },
+            ..Default::default()
+        };
+    }
+
+    fn drop(&self, scale: f32) -> lens::Drop {
+        let speed = self.speed.0.hypot(self.speed.1) / scale;
+        let pull = (speed / 3600.0).min(0.35) / speed.max(1.0) / scale;
+        lens::Drop {
+            x: self.at.0,
+            y: self.at.1,
+            radius: 42.0 * scale * self.size.clamp(0.0, 1.3),
+            pull: (self.speed.0 * pull, self.speed.1 * pull),
+        }
+    }
+}
+
 pub struct Land {
     bands: Vec<Band>,
     sampled: Option<Instant>,
@@ -95,6 +155,8 @@ pub struct Land {
     /// picture, fading to 0 after it leaves.
     lamp: (f32, f32, f32),
     row: Option<u64>,
+    /// The drop of glass that follows the pointer in the Glass theme.
+    drop: Lens,
     hits: Vec<Hit>,
     painted: Option<Style>,
     /// Finished files, which are presents at Christmas.
@@ -119,6 +181,7 @@ impl Default for Land {
             pointer: None,
             lamp: (0.0, 0.0, 0.0),
             row: None,
+            drop: Lens::default(),
             hits: Vec::new(),
             painted: None,
             gifts: 0,
@@ -293,6 +356,9 @@ impl Land {
         } else {
             busy = true;
         }
+        if look == Look::Glass {
+            busy |= self.drop.advance(dt, self.pointer, self.scale);
+        }
         // What was stirred settles; it does not swell on by itself.
         self.stir *= (-dt * 1.6).exp();
         if self.stir < 0.02 {
@@ -451,6 +517,8 @@ fn paint(g: &Rc<Gui>, ui: &crate::AppWindow) {
         }
         land.hits.clear();
         land.stir = 0.0;
+        let pointer = land.pointer;
+        land.drop.rest(pointer);
     }
 
     land.painted = Some(style);
@@ -516,7 +584,38 @@ fn picture(
             .iter()
             .map(|h| (h.x, h.y, h.band, age(h.at)))
             .collect(),
+        drops: match style.look {
+            Look::Glass if !land.bare => drops(land, tops, age),
+            _ => Vec::new(),
+        },
     })
+}
+
+/// A bead on every running file, where it is now, as big as the file is fast.
+/// It swells and is gone when the file is done. And the drop at the pointer.
+fn drops(land: &Land, tops: &[Vec<f32>], age: impl Fn(Instant) -> f32) -> Vec<lens::Drop> {
+    let scale = land.scale;
+    let x = land.size.0 as f32 - 34.0 * scale;
+    let column = x.max(0.0) as usize;
+    let mut floor = land.size.1 as f32;
+    let mut out = Vec::new();
+    for (band, top) in land.bands.iter().zip(tops) {
+        let y = top[column.min(top.len() - 1)];
+        let thick = (floor - y) / scale;
+        floor = y;
+        let burst = band.finished.map_or(1.0, |at| (age(at) / FINISH).min(1.0));
+        let grown = 1.0 + 0.5 * (burst * std::f32::consts::PI).sin();
+        // A thread of a band carries nothing.
+        let there = ((thick - 1.0) / 5.0).clamp(0.0, 1.0);
+        out.push(lens::Drop {
+            x,
+            y,
+            radius: (6.0 + thick * 0.09).min(13.0) * grown * there * scale,
+            pull: (0.0, 0.0),
+        });
+    }
+    out.push(land.drop.drop(scale));
+    out
 }
 
 /// A minute of sample figures, for the pictures of the main window.
@@ -687,6 +786,7 @@ fn evening(size: (f32, f32), scale: f32, dark: bool, gifts: usize) -> Option<sli
         stir: 0.0,
         time: 0.0,
         hits: Vec::new(),
+        drops: Vec::new(),
     };
     land_paint::draw(&scene).map(image)
 }
@@ -823,6 +923,8 @@ pub fn wire(ui: &crate::AppWindow, gui: &Rc<Gui>) {
             let Some((band, _)) = land.under(&tops, x, y) else {
                 return;
             };
+            // Pressed flat, the drop springs back.
+            land.drop.swell -= 9.0;
             land.hits.push(Hit {
                 x,
                 y,
@@ -975,6 +1077,33 @@ mod tests {
             assert!(frames < 90, "never rests");
         }
         assert_eq!((land.bands[0].hot, land.lamp.2), (1.0, 1.0));
+    }
+
+    #[test]
+    fn the_drop_lags_stretches_and_comes_to_rest() {
+        let mut lens = Lens::default();
+        let frame = |lens: &mut Lens, to| lens.advance(0.016, to, 1.0);
+        while frame(&mut lens, Some((100.0, 60.0))) {}
+        assert_eq!((lens.at, lens.size), ((100.0, 60.0), 1.0));
+
+        for _ in 0..4 {
+            assert!(frame(&mut lens, Some((400.0, 60.0))));
+        }
+        assert!(lens.at.0 > 100.0 && lens.at.0 < 400.0, "{:?}", lens.at);
+        let drop = lens.drop(1.0);
+        assert!(drop.pull.0 > 0.05 && drop.pull.1 == 0.0, "{drop:?}");
+
+        lens.swell -= 9.0;
+        let mut frames = 0;
+        while frame(&mut lens, Some((400.0, 60.0))) {
+            frames += 1;
+            assert!(frames < 120, "never rests");
+        }
+        while frame(&mut lens, None) {
+            frames += 1;
+            assert!(frames < 200, "never leaves");
+        }
+        assert_eq!(lens.drop(1.0).radius, 0.0);
     }
 
     #[test]

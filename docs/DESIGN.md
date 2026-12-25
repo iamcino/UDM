@@ -91,7 +91,7 @@ it answers, not in its colour alone:
 |---|---|---|
 | Cinder | Charcoal that burns from the newest speed back | Glows up at once and cools slowly; a press cracks it open |
 | Porcelain | Cobalt waves under the glaze | A ring runs through the glaze |
-| Glass | Clear sheets, colour only at the cut edge | Lights up from the touch |
+| Glass | Clear sheets whose edge mirrors what lies above; drops that bend what is under them (`src/lens.rs`) | A drop follows the pointer, is drawn out by speed and melts into others; a press sends a ripple |
 | Paper | Folded facets that cast shadows | The fold lifts, then settles |
 | Ink | Brushed ridges with a wash below | Ink spreads and dries |
 | Christmas | Rows of stitches with reindeer, firs and snowflakes knitted in | The wool gives and springs back |
