@@ -103,7 +103,7 @@ function transport(nativeRequest) {
     }
     assert.strictEqual(T.normalize({ theme: "neon" }).theme, "auto");
     assert.strictEqual(T.normalize({}).theme, "auto");
-    for (const material of ["porcelain", "glass", "paper", "ink", "christmas"]) {
+    for (const material of ["porcelain", "glass", "paper", "ink", "christmas", "tet"]) {
       // The app also names the nearest theme of released extensions.
       assert.strictEqual(T.normalize({ theme_name: "cinder", material }).family, material);
     }
@@ -319,7 +319,7 @@ function transport(nativeRequest) {
       return (high + 0.05) / (low + 0.05);
     };
     let pairs = 0;
-    for (const family of ["cinder", "porcelain", "glass", "paper", "ink", "christmas"]) {
+    for (const family of ["cinder", "porcelain", "glass", "paper", "ink", "christmas", "tet"]) {
       for (const mode of ["light", "dark"]) {
         for (const accent of family === "cinder" ? ["blue", "green", "orange", "pink", "purple"] : ["orange"]) {
           const on = { family, mode, accent };
@@ -347,7 +347,7 @@ function transport(nativeRequest) {
         }
       }
     }
-    assert.strictEqual(pairs, 120);
+    assert.strictEqual(pairs, 132);
   });
 
   console.log(`\n${passed} tests passed`);
