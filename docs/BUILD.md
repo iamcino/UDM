@@ -203,7 +203,8 @@ commits and tags.
   only what a change can break; `tools/ci-path-filter.py` holds the rules and
   each run prints its plan in the job `What to run`. Engine, host and CLI
   changes run those tests on Windows (a change to one test file runs that
-  file). App changes run the app's tests. The installer and updater run the
+  file). App changes run the app's tests, and so do engine and host changes,
+  because the app is built on them. The installer and updater run the
   update journey (`update-journey`: previous published release -> candidate)
   and the installer `/D` leg on a freshly packaged setup. A version bump runs
   the journey only if the installer or the updater changed since the last

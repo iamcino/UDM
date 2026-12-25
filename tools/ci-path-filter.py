@@ -19,10 +19,10 @@ Two questions, in this order.
    engine     cargo arguments for the engine, host and CLI tests. A change to
               one test file runs that file, a change to host or cli runs that
               crate, anything else in the engine runs all three.
-   gui        the app's tests
-   compile    type check of the whole workspace, real .slint sources included.
-              Not needed when only plain .rs files of the app changed: its
-              tests compile those.
+   gui        the app's tests. The app is built on the engine and the host, so
+              a change to their code runs them too.
+   compile    type check with the real .slint sources. Only for a change to
+              those or to the build: the tests compile everything else.
    extension  the extension's tests
    tooling    tests of the release and installer scripts
    update     package a setup and update the last release with it
@@ -130,8 +130,8 @@ def classify(paths, bump_update=False):
                 plan["compile"] = True
         elif re.match(r"crates/(core|host|cli)/", path):
             engine.append(path)
-            if not re.match(r"crates/\w+/tests/", path):
-                plan["compile"] = True
+            if re.match(r"crates/(core|host)/(?!tests/)", path):
+                plan["gui"] = True
         else:
             # Dependencies, toolchain, a new crate or an unknown path.
             engine.append("crates/core/" + path)
@@ -334,17 +334,18 @@ def self_test():
         ("app screens", ["crates/gui/ui/app.slint"], "", "gui compile"),
         ("app build script", ["crates/gui/build.rs"], "", "gui compile"),
         ("app picture", ["assets/icons/a.svg"], "", "gui compile"),
-        ("engine code", ["crates/core/src/lib.rs"], ENGINE_ALL, "compile"),
+        ("engine code", ["crates/core/src/lib.rs"], ENGINE_ALL, "gui"),
         ("engine test data", ["crates/core/tests/common/mod.rs"], ENGINE_ALL, ""),
         ("shared vectors", [CAPTURE_VECTORS], ENGINE_ALL, "extension"),
         ("one engine test", ["crates/core/tests/media.rs"], "-p usagi --test media", ""),
         ("two engine tests", ["crates/core/tests/media.rs", "crates/cli/tests/queue.rs"],
          "-p udm-cli -p usagi --test media --test queue", ""),
-        ("host code", ["crates/host/src/main.rs"], "-p udm-host", "compile"),
+        ("host code", ["crates/host/src/main.rs"], "-p udm-host", "gui"),
+        ("command line", ["crates/cli/src/main.rs"], "-p udm-cli", ""),
         ("host code, engine test", ["crates/host/src/main.rs", "crates/core/tests/media.rs"],
-         "-p udm-host -p usagi", "compile"),
+         "-p udm-host -p usagi", "gui"),
         ("odd test name", ["crates/core/tests/$(x).rs"], ENGINE_ALL, ""),
-        ("updater", ["crates/core/src/updater.rs"], ENGINE_ALL, "compile tooling update"),
+        ("updater", ["crates/core/src/updater.rs"], ENGINE_ALL, "gui tooling update"),
         ("installer", ["packaging/windows/installer.nsi"], "", "tooling update"),
         ("journey", ["tools/test-update-journey.py"], "", "tooling update"),
         ("dependencies", ["Cargo.lock"], ENGINE_ALL, "gui compile"),
