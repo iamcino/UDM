@@ -162,6 +162,8 @@ struct Live {
     last: Instant,
     painting: Option<(Made, Receiver<Option<Scene>>)>,
     scene: Option<(Made, Scene)>,
+    /// Could not be painted. The words go on without a picture.
+    lost: Option<Made>,
     thumbs: Option<(bool, Receiver<Vec<Buffer>>)>,
     thumbs_dark: Option<bool>,
     frame: Option<Pixmap>,
@@ -186,6 +188,7 @@ impl Stage {
                 last: Instant::now(),
                 painting: None,
                 scene: None,
+                lost: None,
                 thumbs: None,
                 thumbs_dark: None,
                 frame: None,
@@ -324,7 +327,7 @@ impl Inner {
             .director
             .get_or_insert_with(|| Director::new(wish.state));
         // Nothing moves before there is something to see.
-        if on_show.is_some() {
+        if on_show.is_some() || live.lost.is_some() {
             let sounds = ui.global::<SetupStage>().get_sounds();
             let moved = director.step(dt, &wish, |cue| {
                 if sounds {
@@ -388,13 +391,14 @@ impl Live {
                 }
                 Ok(None) | Err(TryRecvError::Disconnected) => {
                     tracing::warn!(scene = ?what, "the setup scene was not painted");
+                    self.lost = Some(*what);
                     self.painting = None;
                 }
                 Err(TryRecvError::Empty) => {}
             }
         }
         let has = self.scene.as_ref().is_some_and(|(what, _)| *what == made);
-        if !has && self.painting.is_none() {
+        if !has && self.lost != Some(made) && self.painting.is_none() {
             self.painting = Some((made, on_thread(move || paint(made))));
         }
         if let Some((dark, ready)) = &self.thumbs {
