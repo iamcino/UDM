@@ -1,6 +1,6 @@
 import { Glyphs } from "glyphs.slint";
 import { UdmMark } from "brand.slint";
-import { Icon, IconData, Theme } from "@cino-ui";
+import { Material, Icon, IconData, Theme } from "@cino-ui";
 import { WindowGround } from "widgets.slint";
 import { TaskRow } from "model.slint";
 import { UdmState } from "state.slint";
@@ -296,7 +296,7 @@ export component PopupWindow inherits Window {
                                                     width: 100%;
                                                     height: 6px;
                                                     image-fit: ImageFit.fill;
-                                                    source: LandPage.bar(self.width / 1px, 6, 1px / 1phx, row.percent, max(0, row.band - 1), UdmState.theme-family, Theme.dark, Theme.accent-text);
+                                                    source: LandPage.bar(self.width / 1px, 6, 1px / 1phx, row.percent, max(0, row.band - 1), UdmState.theme-family, Theme.dark, Material.words);
                                                 }
                                                 if !UdmState.material: Rectangle {
                                                     y: 5px; height: 4px; border-radius: 2px;

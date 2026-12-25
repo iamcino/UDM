@@ -61,9 +61,7 @@ mod first_frame;
 mod flicker_tests;
 #[cfg(test)]
 mod grow_render_tests;
-mod ember;
-mod ember_kit;
-mod ember_sound;
+mod cinder;
 mod glyphs;
 mod i18n;
 mod integration_boot;
@@ -304,6 +302,9 @@ fn main() {
         }
     };
     tracing::info!("window created");
+    // The drop of liquid glass under a pressed key. Only the Glass theme on a
+    // graphics card has it.
+    let _drops = cino_ui::bind_drops!(ui, Drops);
 
     // Without a window manager (headless CI, Xvfb, bare X11) winit ignores the
     // preferred/min size declared in app.slint and falls back to a small

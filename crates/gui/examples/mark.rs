@@ -11,7 +11,7 @@ fn main() {
         panic!("mark <look> <light|dark> <pixels> <file>");
     };
     let look = match look.as_str() {
-        "cinder" => logo::Look::Ember,
+        "cinder" => logo::Look::Cinder,
         "porcelain" => logo::Look::Porcelain,
         "glass" => logo::Look::Glass,
         "paper" => logo::Look::Paper,

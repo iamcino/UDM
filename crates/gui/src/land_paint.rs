@@ -13,7 +13,7 @@ use tiny_skia::{
     Transform,
 };
 
-use crate::{ember, glyphs::Look, lens, noel, props, tet};
+use crate::{cinder, glyphs::Look, lens, noel, props, tet};
 
 type Rgb = [u8; 3];
 
@@ -51,7 +51,7 @@ pub struct Scene<'a> {
 pub fn hit_life(look: Look) -> f32 {
     match look {
         Look::Plain => 1.0,
-        Look::Ember => 1.6,
+        Look::Cinder => 1.2,
         Look::Porcelain => 1.6,
         Look::Glass => 0.9,
         Look::Paper => 0.6,
@@ -83,7 +83,7 @@ fn shades(look: Look, dark: bool) -> [Rgb; 5] {
         (Look::Paper, true) => [0xc46832, 0x8c4826, 0x582f1e, 0xa8582c, 0x42261a],
         (Look::Wool, false) => [0xc92a24, 0x2f7d5c, 0xe0b252, 0x7c9cab, 0xd8cdb8],
         (Look::Wool, true) => [0xc8322b, 0x3c8a68, 0xd9ab4f, 0x5f8494, 0xcfc6b2],
-        (Look::Plain | Look::Ember | Look::Ink | Look::Lacquer, _) => [0; 5],
+        (Look::Plain | Look::Cinder | Look::Ink | Look::Lacquer, _) => [0; 5],
     };
     set.map(hex)
 }
@@ -120,7 +120,7 @@ pub fn colour(slot: usize, look: Look, dark: bool, accent: Rgb) -> Rgb {
             };
             mix(accent, paper, steps[slot])
         }
-        Look::Ember => ember::colour(slot, dark, accent),
+        Look::Cinder => cinder::colour(slot, dark, accent),
         Look::Lacquer => tet::Stuff::of_slot(slot).colour(dark),
         Look::Ink => {
             let (ink, paper) = ink(dark);
@@ -340,7 +340,7 @@ pub fn draw(scene: &Scene) -> Option<Pixmap> {
         // How far the other bands step back.
         let back = any * (1.0 - scene.hot[band]);
         match scene.look {
-            Look::Ember => coals(&mut sheet, band, back),
+            Look::Cinder => coals(&mut sheet, band, back),
             Look::Porcelain => porcelain(&mut sheet, band),
             Look::Glass => glass(&mut sheet, band, back),
             Look::Paper => paper(&mut sheet, band),
@@ -391,21 +391,21 @@ fn plain(s: &mut Sheet, band: usize, back: f32) {
     }
 }
 
-/// Coals under a breath: they glow up around the pointer, and a press breaks
-/// the crust and throws sparks.
+/// Layers of a banked fire, each with the heat of its file. A hand warms them
+/// evenly, a press raises the heat and it cools again.
 fn coals(s: &mut Sheet, band: usize, back: f32) {
     let scene = s.scene;
     if s.thin(band) && s.hits_on(band).is_empty() {
         return;
     }
-    let life = hit_life(Look::Ember);
+    let life = hit_life(Look::Cinder);
     let hits: Vec<_> = (scene.hits.iter())
         .filter(|hit| hit.2 == band)
         .map(|hit| (hit.0, hit.1, (hit.3 / life).min(1.0)))
         .collect();
-    ember::band(
+    cinder::band(
         s.pixmap,
-        &ember::Band {
+        &cinder::Band {
             top: &scene.tops[band],
             front: band.checked_sub(1).map(|front| &scene.tops[front][..]),
             scale: scene.scale,
@@ -416,20 +416,9 @@ fn coals(s: &mut Sheet, band: usize, back: f32) {
             back,
             finished: scene.finished[band],
             lamp: scene.lamp,
-            flicker: scene.time * scene.stir,
             hits,
         },
     );
-    // Sparks fly in front of everything.
-    if band == 0 {
-        for (x, y, _, age) in s.hits.clone() {
-            for spark in ember::sparks(x, y, age) {
-                let shade = ember::flame(scene.accent, spark.heat);
-                let dot = PathBuilder::from_circle(spark.x, spark.y, spark.size);
-                s.fill(dot, &plain_paint(rgba(shade, spark.strength)), None);
-            }
-        }
-    }
 }
 
 /// Waves painted in cobalt under a hard glaze. The pointer pushes a swell, a
@@ -1333,8 +1322,8 @@ pub struct Bar {
 
 pub fn bar(b: &Bar) -> Option<Pixmap> {
     let mut pixmap = Pixmap::new(b.width, b.height)?;
-    if b.look == Look::Ember {
-        ember::stick(&mut pixmap, b.scale, b.dark, b.colour, b.done, b.rests);
+    if b.look == Look::Cinder {
+        cinder::bed(&mut pixmap, b.scale, b.dark, b.colour, b.done, b.rests);
         return Some(pixmap);
     }
     let (w, h) = (b.width as f32 / b.scale, b.height as f32 / b.scale);
@@ -1507,7 +1496,7 @@ pub fn bar(b: &Bar) -> Option<Pixmap> {
                 }
             }
         }
-        Look::Plain | Look::Ember => {
+        Look::Plain | Look::Cinder => {
             fill(pill(0.0, 0.0, w, h), quiet(0.12));
             if reach > 0.5 {
                 fill(
@@ -1563,7 +1552,7 @@ mod tests {
 
     const LOOKS: [Look; 8] = [
         Look::Plain,
-        Look::Ember,
+        Look::Cinder,
         Look::Porcelain,
         Look::Glass,
         Look::Paper,

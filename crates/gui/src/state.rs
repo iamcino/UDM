@@ -10389,8 +10389,11 @@ mod completion_open_tests {
         events.set_auto_language(true);
         events.set_auto_accent(true);
         f.ui.invoke_appearance_changed();
-        let blue = slint::Color::from_rgb_u8(9, 105, 218);
-        assert_eq!((f.ui.get_language_index(), accent()), (1, blue));
+        // Cinder burns in the flame nearest to the colour of Windows.
+        let material = f.ui.global::<crate::Material>();
+        let blue = accent();
+        assert_eq!((f.ui.get_language_index(), material.get_burning()), (1, 3));
+        assert_eq!(blue, material.invoke_flame_fill(3));
         let saved = f.g.engine.settings();
         assert_eq!(
             (saved.language.as_str(), saved.accent.as_str()),
@@ -10400,8 +10403,8 @@ mod completion_open_tests {
         // Windows changes both while UDM runs.
         crate::look::set_os_look(&f.ui, look(true, [113, 65, 187]));
         f.ui.invoke_os_look_changed();
-        let purple = slint::Color::from_rgb_u8(113, 65, 187);
-        assert_eq!((f.ui.get_language_index(), accent()), (0, purple));
+        let violet = material.invoke_flame_fill(4);
+        assert_eq!((f.ui.get_language_index(), accent()), (0, violet));
         assert_eq!(f.g.engine.settings().language, "auto");
 
         // Back to a choice of one's own.

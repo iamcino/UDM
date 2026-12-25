@@ -31,6 +31,8 @@ export component LandHero inherits Rectangle {
     function measure() {
         LandPage.sized(root.width / 1px, root.tall / 1px, 1px / 1phx);
     }
+    property <bool> calm: Motion.reduced;
+    changed calm => { LandPage.calm = root.calm; }
     init => { LandPage.calm = Motion.reduced; root.measure(); }
     changed width => { root.measure(); }
     changed tall => { root.measure(); }

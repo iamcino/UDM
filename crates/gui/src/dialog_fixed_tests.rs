@@ -387,153 +387,18 @@ fn section_labels_are_readable_size_and_contrast() {
         )
     }
 
-    fn find_balanced_split(s: &str) -> Option<usize> {
-        let mut depth = 0usize;
-        let chars: Vec<char> = s.chars().collect();
-        let mut i = 0;
-        while i < chars.len() {
-            match chars[i] {
-                '(' => depth += 1,
-                ')' => {
-                    if depth > 0 {
-                        depth -= 1;
-                    } else if i + 4 < chars.len()
-                        && chars[i..].starts_with(&[')', ' ', ':', ' ', '('])
-                    {
-                        return Some(i);
-                    }
-                }
-                _ => {}
-            }
-            i += 1;
-        }
-        None
-    }
-
-    const FALLBACK_PAIR: (Rgba, Rgba) = ((0xff, 0xff, 0xff, 255), (0xff, 0xff, 0xff, 255));
-
-    fn first_colour_opt(text: &str) -> Option<Rgba> {
-        let s = text.trim().trim_start_matches('#');
-        if !(s.len() >= 6 && s.len() <= 8) || !s.chars().all(|c| c.is_ascii_hexdigit()) {
-            return None;
-        }
-        macro_rules! ch {
-            ($i:expr) => {
-                u8::from_str_radix(&s[$i..$i + 2], 16).ok()?
-            };
-        }
-        let alpha = if s.len() == 8 { ch!(6) } else { 255 };
-        Some((ch!(0), ch!(2), ch!(4), alpha))
-    }
-
-    fn extract_dark_light(expr: &str) -> (Rgba, Rgba) {
-        // Nested ternary in cinder branch; fall back to known Cinder values.
-        if let Some(start) = expr.find("dark ? ") {
-            let rest = &expr[start + "dark ? ".len()..];
-            let (dark_part, light_part) = match rest.split_once(':') {
-                Some(p) => p,
-                None => return FALLBACK_PAIR,
-            };
-            match (
-                first_colour_opt(dark_part.trim()),
-                first_colour_opt(light_part.trim()),
-            ) {
-                (Some(d), Some(l)) => return (d, l),
-                _ => {}
-            }
-        }
-        if let Some(q) = expr.find(" ? ") {
-            let after_q = &expr[q + 3..];
-            if let Some(c) = find_last_hex_colon(after_q) {
-                let dark_part = after_q[..c].trim();
-                let light_part = after_q[c + 1..].trim();
-                if let (Some(d), Some(l)) =
-                    (first_colour_opt(dark_part), first_colour_opt(light_part))
-                {
-                    return (d, l);
-                }
-            }
-        }
-        // cinder-mica-card vs cinder-card \u{2192} dark=#2b2b2b, light=#ffffff
-        if expr.contains("cinder-mica-card") && expr.contains("cinder-card") {
-            return ((0x2b, 0x2b, 0x2b, 255), (0xff, 0xff, 0xff, 255));
-        }
-        if expr.contains("cinder-base") || expr.contains("transparent : cinder") {
-            return ((0x20, 0x20, 0x20, 255), (0xf3, 0xf3, 0xf3, 255));
-        }
-        if let Some(h) = find_first_hex_literal(expr) {
-            if let Some(col) = h {
-                return (col, col);
-            }
-        }
-        FALLBACK_PAIR
-    }
-
-    fn find_first_hex_literal(expr: &str) -> Option<Option<Rgba>> {
-        for w in expr.split(|c: char| !c.is_ascii_alphanumeric() && c != '#') {
-            if w.starts_with('#') {
-                return first_colour_opt(w).map(Some);
-            }
-        }
-        None
-    }
-
-    fn find_last_hex_colon(s: &str) -> Option<usize> {
-        let chars: Vec<char> = s.chars().collect();
-        let mut i = chars.len().saturating_sub(1);
-        while i > 0 {
-            if chars[i] == ':' && i + 2 < chars.len() && chars[i + 1] == '#' {
-                return Some(i);
-            }
-            if chars[i] != ' ' && chars[i] != '\t' && chars[i] != '\n' {
-                i -= 1;
-                continue;
-            }
-            break;
-        }
-        None
-    }
-
+    /// The dark and light value of a colour of the kit, through the private
+    /// name it may stand for.
     fn theme_pair(source: &str, name: &str) -> (Rgba, Rgba) {
-        // Kit 0.7 branches Liquid Glass first (`glass ? ... : (...)`).
-        // UDM ships Cinder only at this head (Theme.family is never set and
-        // theme-families is ["Cinder"]), so the oracle extracts the Cinder
-        // branch from every token regardless of format. When glass is wired,
-        // extend this oracle to composite both families.
-        let name_at = source
+        let at = source
             .find(&format!("property <color> {name}:"))
             .unwrap_or_else(|| panic!("missing Theme.{name}"));
-        let rest = &source[name_at..];
-        let expr = &rest[..rest.find(';').unwrap()];
-
-        // Detect the new 0.7.1 `glass ? A : B` structure.
-        if expr.contains("glass") && expr.len() > 6 {
-            let glass_pos = expr.find("glass").unwrap();
-            let after_glass = expr[glass_pos + 5..].trim_start();
-            // Check for "? " after "glass" (ternary start).
-            let q_found = after_glass.find('?');
-            let has_ternary =
-                q_found == Some(0) && after_glass.len() > 1 && after_glass.as_bytes()[1] == b' ';
-            if has_ternary {
-                let body = after_glass[2..].trim_start_matches('(').trim_start();
-                let split_pos = find_balanced_split(body);
-                if let Some(split) = split_pos {
-                    let cinder_raw = body[(split + 3)..].trim_start().trim_end_matches(')');
-                    return extract_dark_light(cinder_raw);
-                }
-            }
-            // Fallback: try extracting from entire glass-body.
-            let inner = after_glass.trim_start_matches('(').trim_start();
-            return extract_dark_light(inner);
-        }
-
-        // Old format: `dark ? <hex> : <hex>`
-        let start = expr
-            .find("dark ? ")
-            .unwrap_or_else(|| panic!("missing Cinder branch for Theme.{name}: {expr}"))
-            + "dark ? ".len();
-        let (dark_part, light_part) = expr[start..].split_once(':').unwrap();
-        (first_colour(dark_part), first_colour(light_part))
+        let expr = source[at..].split(';').next().unwrap();
+        let Some((_, pair)) = expr.split_once("dark ? ") else {
+            return theme_pair(source, expr.rsplit(':').next().unwrap().trim());
+        };
+        let (dark, light) = pair.split_once(':').unwrap();
+        (first_colour(dark), first_colour(light))
     }
 
     fn over(fg: Rgba, bg: (u8, u8, u8)) -> (u8, u8, u8) {
