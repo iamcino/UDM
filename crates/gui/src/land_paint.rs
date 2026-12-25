@@ -13,7 +13,7 @@ use tiny_skia::{
     Transform,
 };
 
-use crate::{ember, glyphs::Look, lens, noel, props};
+use crate::{ember, glyphs::Look, lens, noel, props, tet};
 
 type Rgb = [u8; 3];
 
@@ -27,7 +27,7 @@ pub struct Scene<'a> {
     pub accent: Rgb,
     /// Upper edge of each band for each pixel column, the lowest band first.
     pub tops: &'a [Vec<f32>],
-    /// Christmas things that stand on the knitting.
+    /// Things of the season that stand on the crest.
     pub props: Vec<props::Stands>,
     /// Colour number of each band.
     pub slots: Vec<usize>,
@@ -57,6 +57,7 @@ pub fn hit_life(look: Look) -> f32 {
         Look::Paper => 0.6,
         Look::Ink => 2.4,
         Look::Wool => 1.7,
+        Look::Lacquer => 1.8,
     }
 }
 
@@ -82,7 +83,7 @@ fn shades(look: Look, dark: bool) -> [Rgb; 5] {
         (Look::Paper, true) => [0xc46832, 0x8c4826, 0x582f1e, 0xa8582c, 0x42261a],
         (Look::Wool, false) => [0xc92a24, 0x2f7d5c, 0xe0b252, 0x7c9cab, 0xd8cdb8],
         (Look::Wool, true) => [0xc8322b, 0x3c8a68, 0xd9ab4f, 0x5f8494, 0xcfc6b2],
-        (Look::Plain | Look::Ember | Look::Ink, _) => [0; 5],
+        (Look::Plain | Look::Ember | Look::Ink | Look::Lacquer, _) => [0; 5],
     };
     set.map(hex)
 }
@@ -120,6 +121,7 @@ pub fn colour(slot: usize, look: Look, dark: bool, accent: Rgb) -> Rgb {
             mix(accent, paper, steps[slot])
         }
         Look::Ember => ember::colour(slot, dark, accent),
+        Look::Lacquer => tet::Stuff::of_slot(slot).colour(dark),
         Look::Ink => {
             let (ink, paper) = ink(dark);
             mix(paper, ink, wash(slot, dark))
@@ -330,6 +332,9 @@ pub fn draw(scene: &Scene) -> Option<Pixmap> {
         wool(&mut sheet);
         return Some(pixmap);
     }
+    if scene.look == Look::Lacquer {
+        things(&mut sheet);
+    }
     let any = scene.hot.iter().copied().fold(0.0, f32::max);
     for band in (0..scene.tops.len()).rev() {
         // How far the other bands step back.
@@ -340,8 +345,12 @@ pub fn draw(scene: &Scene) -> Option<Pixmap> {
             Look::Glass => glass(&mut sheet, band, back),
             Look::Paper => paper(&mut sheet, band),
             Look::Ink => ink_wash(&mut sheet, band, back),
+            Look::Lacquer => lacquer(&mut sheet, band, back),
             Look::Plain | Look::Wool => plain(&mut sheet, band, back),
         }
+    }
+    if scene.look == Look::Lacquer {
+        polish(&mut sheet);
     }
     if scene.look == Look::Glass {
         lens::drops(&mut pixmap, &scene.drops, scene.scale, scene.dark);
@@ -1013,6 +1022,157 @@ fn s_lamp(scene: &Scene) -> (f32, f32, f32) {
     (x / scene.scale, y / scene.scale, on)
 }
 
+/// The things of Tết stand on the upper crest, a little into it: the coats in
+/// front are painted later.
+fn things(s: &mut Sheet) {
+    let scene = s.scene;
+    let Some(crest) = scene.tops.len().checked_sub(1) else {
+        return;
+    };
+    for thing in &scene.props {
+        let half = props::width(thing.prop) * thing.size * 0.4;
+        let ground = [-half, -half / 2.0, 0.0, half / 2.0, half]
+            .map(|off| s.top(crest, (thing.x + off).clamp(0.0, s.w)))
+            .into_iter()
+            .fold(0.0, f32::max);
+        let at = |v: f32| v * scene.scale;
+        let foot = at(ground + 2.0);
+        tet::thing(
+            s.pixmap,
+            thing.prop,
+            at(thing.x),
+            foot,
+            at(thing.size),
+            scene.dark,
+        );
+    }
+}
+
+/// One coat of lacquer, ground flat. Under the hand the upper coats are
+/// polished away; a press sends a ring of gold leaf through it.
+fn lacquer(s: &mut Sheet, band: usize, back: f32) {
+    let scene = s.scene;
+    let (Some(shape), Some(stuffs)) = (s.area(band), tet::Stuffs::get(scene.scale, scene.dark))
+    else {
+        return;
+    };
+    let stuff = tet::Stuff::of_slot(scene.slots[band]);
+    let coat = |stuff, alpha| stuffs.paint(stuff, alpha, scene.scale);
+    s.fill(Some(shape.clone()), &coat(stuff, 1.0), None);
+    // The other bands lie under one more coat while one is picked out.
+    if back > 0.01 {
+        let shade = if scene.dark {
+            hex(0x170c0a)
+        } else {
+            hex(0xf3ecdd)
+        };
+        s.fill(
+            Some(shape.clone()),
+            &plain_paint(rgba(shade, 0.42 * back)),
+            None,
+        );
+    }
+    let (x, y, on) = s.lamp;
+    let hot = on * scene.hot[band];
+    let hits = s.hits_on(band);
+    let finished = scene.finished[band];
+    // Cutting out the band takes time, and at rest nothing needs it.
+    let inside = match hot > 0.02 || !hits.is_empty() || finished < 1.0 {
+        true => s.mask(&shape),
+        false => None,
+    };
+    if hot > 0.02 {
+        for (share, below) in tet::rings(stuff) {
+            // The lower coat needs more rubbing than the upper one.
+            let reach = 58.0 * (share - (1.0 - hot) * 0.75);
+            if reach > 2.0 {
+                let spot = tet::spot(x, y, reach, band as u32);
+                s.fill(spot, &coat(below, (hot * 2.0).min(1.0)), inside.as_ref());
+            }
+        }
+        let glow = around(
+            x,
+            y,
+            90.0,
+            &[(0.0, rgba(WHITE, 0.22 * hot)), (1.0, rgba(WHITE, 0.0))],
+        );
+        s.wash_over(&glow, (x - 90.0, x + 90.0), inside.as_ref());
+    }
+    for (x, y, age) in hits {
+        let t = age / hit_life(Look::Lacquer);
+        let left = (1.0 - t).max(0.0);
+        for (late, wide, ring) in [
+            (0.0, 15.0, tet::Stuff::Gold),
+            (15.0, 7.0, tet::rings(stuff)[0].1),
+        ] {
+            let reach = 10.0 + 190.0 * t.sqrt() - late;
+            if reach > wide {
+                let path = tet::spot(x, y, reach, band as u32 + 3);
+                s.stroke(path, &coat(ring, left), wide * left.sqrt(), inside.as_ref());
+            }
+        }
+    }
+    if finished < 1.0 {
+        // Gold leaf is laid from the left, square by square, then worn off.
+        let paint = coat(tet::Stuff::Gold, ((1.0 - finished) * 2.2).min(1.0));
+        let laid = s.w * (finished * 2.2).min(1.0);
+        let mut squares = PathBuilder::new();
+        let side = 32.0;
+        for i in 0..(s.w / side).ceil() as i32 {
+            for j in 0..(s.h / side).ceil() as i32 {
+                let (left, top) = (i as f32 * side, j as f32 * side);
+                let early = ((i * 7 + j * 13) % 5) as f32 * 14.0;
+                if left + early <= laid {
+                    if let Some(square) = Rect::from_xywh(left, top, side, side) {
+                        squares.push_rect(square);
+                    }
+                }
+            }
+        }
+        s.fill(squares.finish(), &paint, inside.as_ref());
+    }
+    // The ground edge of a coat: gold rubbed into it, cinnabar below.
+    let w = s.w;
+    if !s.thin(band) {
+        let low = if stuff == tet::Stuff::Cinnabar {
+            hex(0x3b1811)
+        } else {
+            hex(0xa82a1b)
+        };
+        let edge = s.edge(band, 2.3, 0.0, w);
+        s.stroke(edge, &plain_paint(rgba(low, 0.8)), 1.5, None);
+        let edge = s.edge(band, 0.7, 0.0, w);
+        let gold = if stuff == tet::Stuff::Gold {
+            hex(0xfbe3a4)
+        } else {
+            hex(0xe9bb5c)
+        };
+        s.stroke(edge, &plain_paint(rgba(gold, 1.0)), 1.5, None);
+    }
+}
+
+/// One lamp mirrored in the whole polished surface: a wide slanted window.
+fn polish(s: &mut Sheet) {
+    let (dark, far, wide) = (s.scene.dark, s.w * 0.30, s.w * 0.22);
+    let crest = s.scene.tops.len().checked_sub(1);
+    let Some(shape) = crest.and_then(|band| s.area(band)) else {
+        return;
+    };
+    let light = if dark { 0.09 } else { 0.13 };
+    let warm = hex(0xffe9c4);
+    let window = along(
+        (far, 0.0),
+        (far + wide, s.h * 0.5),
+        &[
+            (0.0, rgba(warm, 0.0)),
+            (0.30, rgba(warm, light)),
+            (0.62, rgba(warm, light * 0.8)),
+            (1.0, rgba(warm, 0.0)),
+        ],
+    );
+    s.fill(Some(shape), &window, None);
+}
+
 const STITCH: (f32, f32) = (8.0, 7.2);
 
 /// The shaded side of a yarn.
@@ -1290,6 +1450,41 @@ pub fn bar(b: &Bar) -> Option<Pixmap> {
                 plain_paint(rgba(WHITE, 0.55)),
             );
         }
+        Look::Lacquer => {
+            // A groove in black lacquer; the coat in it is polished as far as
+            // the file has come, and its edge still shows the rings.
+            let groove = if b.dark { hex(0x3a1a12) } else { hex(0xc6b18c) };
+            fill(pill(0.0, 0.0, w, h), plain_paint(rgba(groove, 1.0)));
+            if reach > 0.5 {
+                let full = reach.max(h.min(w).min(10.0));
+                fill(
+                    pill(0.0, 0.0, full, h),
+                    plain_paint(rgba(hex(0xe6b657), 1.0)),
+                );
+                let ring = (h * 0.8).min(6.0);
+                if full > ring * 2.0 && done < 1.0 {
+                    fill(
+                        pill(0.0, 0.0, full - ring * 0.5, h),
+                        plain_paint(rgba(hex(0x7d2014), 1.0)),
+                    );
+                    fill(
+                        pill(0.0, 0.0, full - ring, h),
+                        plain_paint(rgba(b.colour, 1.0)),
+                    );
+                } else {
+                    fill(pill(0.0, 0.0, full, h), plain_paint(rgba(b.colour, 1.0)));
+                }
+                fill(
+                    pill(
+                        1.5,
+                        h * 0.16,
+                        (full - ring - 3.0).max(1.0),
+                        (h * 0.16).max(0.7),
+                    ),
+                    plain_paint(rgba(WHITE, 0.45)),
+                );
+            }
+        }
         Look::Porcelain => {
             // Cobalt under the glaze of a round rod, with one sharp highlight.
             let clay = if b.dark { hex(0x2b3140) } else { hex(0xe6ebf4) };
@@ -1366,7 +1561,7 @@ pub fn parts(b: &Bar, parts: &[(u32, u32)]) -> Option<Pixmap> {
 mod tests {
     use super::*;
 
-    const LOOKS: [Look; 7] = [
+    const LOOKS: [Look; 8] = [
         Look::Plain,
         Look::Ember,
         Look::Porcelain,
@@ -1374,6 +1569,7 @@ mod tests {
         Look::Paper,
         Look::Ink,
         Look::Wool,
+        Look::Lacquer,
     ];
 
     fn scene(look: Look, dark: bool, tops: &[Vec<f32>]) -> Scene<'_> {

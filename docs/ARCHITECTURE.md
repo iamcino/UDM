@@ -200,5 +200,5 @@ queue-level retry policy is a library module with no caller in the download
 loop. Torrents are
 absent. Streams (HLS, DASH) are resolved by the engine's `media` module and
 saved as one file; see [Engine](ENGINE.md#streams-hls-and-dash). The authenticated updater is built into the app and
-the CLI. N2 dual-stack (IPv4/IPv6 selection) and N3 multi-family transfers
-are not built.
+the CLI. Downloads use IPv4 and IPv6 paths together when both answer
+and no proxy routes the address; otherwise the ordinary path runs.

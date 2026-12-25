@@ -133,13 +133,13 @@ export component LandHero inherits Rectangle {
         }
     }
 
-    if LandPage.open && UdmState.material && UdmState.theme-family == 5: Image {
+    if LandPage.open && UdmState.material && UdmState.theme-family >= 5: Image {
         x: 18px;
         y: -3px;
         width: 48px;
         height: 48px;
         image-fit: ImageFit.fill;
-        source: LandPage.hat(self.width / 1px, 1px / 1phx);
+        source: LandPage.hat(UdmState.theme-family, self.width / 1px, 1px / 1phx, Theme.dark);
     }
 
     controls := VerticalLayout {

@@ -1240,9 +1240,15 @@ async fn transfer(
     *cell.allocation_epochs.lock() = epochs;
     if ctx.settings.dual_stack_paths || experiment.is_some() {
         let settings = ctx.state.net.settings();
-        let eligible = !ctx.settings.use_system_proxy
-            && !ctx.settings.own_proxy.on
-            && !settings.use_system_proxy
+        // Family paths connect directly, so an address the proxy rules
+        // intercept stays on the ordinary proxied path. Proxy support
+        // being on is not enough to refuse them: most addresses are
+        // routed direct, and those get both families.
+        let eligible = !ctx.state.net.is_proxied(&plan.request_url)
+            && Url::parse(&plan.request_url)
+                .ok()
+                .and_then(|url| url.host_str().map(str::to_owned))
+                .is_some_and(|host| host.parse::<std::net::IpAddr>().is_err())
             && ctx.state.net.effective_pref(plan.pref) != TransportPref::Http3Only
             && plan.bound.is_some()
             && plan.total.is_some();

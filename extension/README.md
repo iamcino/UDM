@@ -39,7 +39,7 @@ adds them there. Cookies are not part of it, so a file that needs a sign-in is
 better clicked on the page. Needs an app whose `hello` lists `links`; an older
 one gets nothing and the page says to update.
 
-**Themes.** `theme.css` holds the app's six materials; `theme.js` picks one
+**Themes.** `theme.css` holds the app's seven materials; `theme.js` picks one
 from the `material` key of the app's appearance and tells a pressed key where
 it was touched. An app without that key gets charcoal or glass.
 

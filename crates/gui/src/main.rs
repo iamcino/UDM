@@ -110,6 +110,7 @@ mod sound;
 mod state;
 mod task_actions;
 mod taskbar;
+mod tet;
 mod toast;
 mod tray;
 #[cfg(test)]

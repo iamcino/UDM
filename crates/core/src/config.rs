@@ -103,6 +103,7 @@ pub const THEME_NAMES: &[&str] = &[
     "paper",
     "ink",
     "christmas",
+    "tet",
 ];
 
 /// What the extension shows for a theme it does not know: the plain theme in
@@ -115,6 +116,7 @@ fn for_extension<'a>(theme_name: &'a str, accent: &'a str) -> (&'a str, &'a str)
         "paper" => ("cinder", "orange"),
         "ink" => ("cinder", "purple"),
         "christmas" => ("cinder", "pink"),
+        "tet" => ("cinder", "orange"),
         _ => (theme_name, accent),
     }
 }
@@ -224,8 +226,19 @@ pub struct Settings {
     pub transport_pref: TransportPref,
     /// Enable the QUIC/HTTP3 stack at all.
     pub http3_enabled: bool,
-    /// Opt-in direct Http12 family paths; inactive while H3 is eligible (S2).
+    /// Direct IPv4 and IPv6 family paths for one transfer (Happy Eyeballs
+    /// across both families). On by default from 0.14; a transfer uses it
+    /// only when the address is not routed through a proxy, the file is
+    /// bound to one representation, and both families answer the probe.
+    /// Otherwise the ordinary single-path transfer runs unchanged.
     pub dual_stack_paths: bool,
+    /// True once the person has set `dual_stack_paths` themselves (the CLI
+    /// is the only switch). Absent from settings written before 0.14,
+    /// whose stored `false` was the old factory default rather than a
+    /// choice: loading those turns the paths on once and records the
+    /// choice, so a later opt-out sticks.
+    #[serde(default)]
+    pub dual_stack_paths_chosen: bool,
     /// Remember `Alt-Svc: h3` advertisements and reuse them.
     pub learn_alt_svc: bool,
     /// Seconds a cached `Alt-Svc` entry stays usable at most.
@@ -376,7 +389,8 @@ impl Default for Settings {
             categories: None,
             transport_pref: TransportPref::Auto,
             http3_enabled: true,
-            dual_stack_paths: false,
+            dual_stack_paths: true,
+            dual_stack_paths_chosen: true,
             learn_alt_svc: true,
             alt_svc_max_age_secs: 24 * 3600,
             use_system_proxy: true,
@@ -543,6 +557,7 @@ impl Settings {
         let mut out: Vec<(String, String)> = match json {
             serde_json::Value::Object(map) => map
                 .into_iter()
+                .filter(|(k, _)| k != "dual_stack_paths_chosen")
                 .map(|(k, v)| {
                     let s = match v {
                         serde_json::Value::String(s) => s,
@@ -628,6 +643,7 @@ impl Settings {
             "dual_stack_paths" => {
                 self.dual_stack_paths = parse_bool(value)
                     .ok_or_else(|| Error::Other(format!("`{value}` is not true/false")))?;
+                self.dual_stack_paths_chosen = true;
             }
             "categories" => {
                 // The whole rule set as JSON (same shape as stored). It is
@@ -665,6 +681,14 @@ impl Settings {
 
     pub fn from_json(json: &[u8]) -> Result<Settings> {
         let mut s: Settings = serde_json::from_slice(json)?;
+        if !s.dual_stack_paths_chosen {
+            // Settings written before 0.14 carry the old factory `false`
+            // for the family paths; that was never a person's choice.
+            // Turn them on once, as 0.14 ships them, and record it so an
+            // explicit opt-out after the upgrade is kept.
+            s.dual_stack_paths = true;
+            s.dual_stack_paths_chosen = true;
+        }
         s.sanitize();
         Ok(s)
     }
@@ -990,6 +1014,22 @@ mod tests {
         let saved = serde_json::to_string(&s).unwrap();
         assert!(saved.contains("\"integration_lease_secs\""));
         assert!(!saved.contains("handoff_lease_secs"));
+    }
+
+    #[test]
+    fn dual_stack_paths_on_by_default_and_old_factory_false_migrates_on() {
+        assert!(Settings::default().dual_stack_paths);
+        // Settings written before 0.14 stored the old factory false and
+        // have no chosen marker: loading turns the family paths on.
+        let old = Settings::from_json(br#"{"dual_stack_paths":false}"#).unwrap();
+        assert!(old.dual_stack_paths);
+        assert!(old.dual_stack_paths_chosen);
+        // An explicit opt-out after the upgrade sticks across a reload.
+        let mut opted_out = old;
+        opted_out.apply_pair("dual_stack_paths", "false").unwrap();
+        let reloaded = Settings::from_json(&opted_out.to_json().unwrap()).unwrap();
+        assert!(!reloaded.dual_stack_paths);
+        assert!(reloaded.dual_stack_paths_chosen);
     }
 
     #[test]

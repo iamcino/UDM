@@ -386,9 +386,9 @@ component ThemeTile inherits Rectangle {
 component ThemeTiles inherits Rectangle {
     in property <int> current;
     callback picked(int);
-    property <[string]> names: [I18n.tr("Cinder"), I18n.tr("Porcelain"), I18n.tr("Glass"), I18n.tr("Paper"), I18n.tr("Ink"), I18n.tr("Christmas")];
+    property <[string]> names: [I18n.tr("Cinder"), I18n.tr("Porcelain"), I18n.tr("Glass"), I18n.tr("Paper"), I18n.tr("Ink"), I18n.tr("Christmas"), I18n.tr("Tết")];
     property <length> gap: 10px;
-    property <int> across: 3;
+    property <int> across: 4;
     property <length> tile-w: (root.width - 32px - (root.across - 1) * root.gap) / root.across;
     property <length> tile-h: 58px + 26px * UdmState.text-scale;
     property <int> refocus: -1;

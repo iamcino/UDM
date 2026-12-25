@@ -44,7 +44,7 @@ ICO_SIZES = [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 128, 256]
 EXTENSION_SIZES = [16, 32, 48, 64, 128]
 # The rabbit in the extension's own pages: 48 px at 200%.
 THEME_SIZE = 96
-THEMES = ["cinder", "porcelain", "glass", "paper", "ink", "christmas"]
+THEMES = ["cinder", "porcelain", "glass", "paper", "ink", "christmas", "tet"]
 
 # The tile of each rabbit: top, bottom, border.
 TILES = {

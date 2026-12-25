@@ -464,7 +464,7 @@ struct Inner {
     h3_paused: RwLock<std::collections::HashMap<String, std::time::Instant>>,
     /// The system proxy, read when the HTTP/1.1-2 clients are built so both
     /// agree. `None` when the user turned the system proxy off.
-    system_proxy: RwLock<Option<Matcher>>,
+    system_proxy: RwLock<Option<Arc<Matcher>>>,
 }
 
 /// Holds the segment tail flush after the response body has been dropped.
@@ -563,7 +563,7 @@ impl NetStack {
         } else {
             None
         };
-        let system_proxy = proxy_matcher(&net_settings);
+        let system_proxy = proxy_matcher(&net_settings).map(Arc::new);
         Ok(NetStack {
             inner: Arc::new(Inner {
                 h2_experiment: RwLock::new(None),
@@ -637,6 +637,7 @@ impl NetStack {
             .h3_target(&parsed, self.effective_pref(pref))
             .and_then(|entry| self.inner.h3.read().clone().map(|pool| (pool, entry)));
         let settings = self.settings();
+        let proxy_guard = self.inner.system_proxy.read().clone();
         let roots = self.inner.test_roots.read();
         let roots: Vec<_> = roots.iter().map(Vec::as_slice).collect();
         // Two builds, hence two connectors and pools. Clones below retain only
@@ -646,18 +647,18 @@ impl NetStack {
                 family: Family::V4,
                 h3,
                 client: if budgeted {
-                    Http12Client::family_no_read_timeout(&settings, &roots, Family::V4)?
+                    Http12Client::family_no_read_timeout(&settings, &roots, Family::V4, proxy_guard.clone())?
                 } else {
-                    Http12Client::family(&settings, &roots, Family::V4)?
+                    Http12Client::family(&settings, &roots, Family::V4, proxy_guard.clone())?
                 },
             },
             FamilyRoute {
                 family: Family::V6,
                 h3: None,
                 client: if budgeted {
-                    Http12Client::family_no_read_timeout(&settings, &roots, Family::V6)?
+                    Http12Client::family_no_read_timeout(&settings, &roots, Family::V6, proxy_guard.clone())?
                 } else {
-                    Http12Client::family(&settings, &roots, Family::V6)?
+                    Http12Client::family(&settings, &roots, Family::V6, proxy_guard)?
                 },
             },
         ]))
@@ -761,7 +762,7 @@ impl NetStack {
         self.inner.http.write().rebuild(&next)?;
         self.inner.http_no_read_timeout.write().rebuild(&next)?;
         self.inner.test_roots.write().clear();
-        *self.inner.system_proxy.write() = proxy_matcher(&next);
+        *self.inner.system_proxy.write() = proxy_matcher(&next).map(Arc::new);
         {
             let mut slot = self.inner.h3.write();
             if next.http3_enabled && slot.is_none() {
@@ -1336,6 +1337,15 @@ impl NetStack {
         }
     }
 
+    /// True when the proxy rules route this address through a proxy: the
+    /// person's own proxy for everything but the local network, or a
+    /// system proxy that intercepts this address. Family paths connect
+    /// directly, so they are admitted only where this is false, even
+    /// while proxy support is on for ordinary requests.
+    pub(crate) fn is_proxied(&self, url: &str) -> bool {
+        Url::parse(url).is_ok_and(|url| self.is_system_proxied(&url))
+    }
+
     fn is_system_proxied(&self, url: &Url) -> bool {
         let Ok(uri) = url.as_str().parse::<http::Uri>() else {
             return false;
@@ -1704,12 +1714,12 @@ mod tests {
     #[test]
     fn a_system_proxy_keeps_quic_off_except_when_forced() {
         let stack = stack();
-        *stack.inner.system_proxy.write() = Some(
+        *stack.inner.system_proxy.write() = Some(Arc::new(
             Matcher::builder()
                 .all("http://proxy.example:3128")
                 .no("direct.example")
                 .build(),
-        );
+        ));
         let target = |url: &str, pref| stack.h3_target(&Url::parse(url).unwrap(), pref).is_some();
         let proxied = "https://cdn.example/file.bin";
         assert!(!target(proxied, TransportPref::PreferHttp3));

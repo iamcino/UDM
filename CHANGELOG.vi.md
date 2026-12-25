@@ -15,6 +15,7 @@ Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG
 - Thêm giới hạn tốc độ thứ hai cho khung giờ bạn chọn, proxy HTTP hoặc SOCKS5 riêng, và thư mục, số kết nối, đăng nhập cho từng trang web.
 - UDM giải nén được file ZIP, 7z, RAR và TAR đã tải xong vào một thư mục bên cạnh. Tính năng này tắt sẵn, bạn bật trong Cài đặt.
 - Mục **Mức ghi nhật ký** trong Cài đặt nay có tác dụng, và nhật ký ghi lý do mỗi lần UDM đóng.
+- Tải xuống dùng cả IPv4 và IPv6 khi cả hai đều tới được máy chủ, để một họ địa chỉ chậm không kéo chậm cả file. Địa chỉ đi qua proxy vẫn đi qua proxy.
 - Với tiện ích trình duyệt 0.12.0, bạn chọn được nhiều liên kết trên một trang và gửi sang UDM cùng lúc.
 
 ## 0.13.0

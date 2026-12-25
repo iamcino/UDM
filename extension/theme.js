@@ -3,7 +3,7 @@
 
 const KEY = "udmAppearance";
 const ACCENTS = new Set(["blue", "green", "orange", "pink", "purple"]);
-const MATERIALS = new Set(["porcelain", "glass", "paper", "ink", "christmas"]);
+const MATERIALS = new Set(["porcelain", "glass", "paper", "ink", "christmas", "tet"]);
 const DEFAULT = { theme: "auto", theme_name: "cinder", frosted: false, accent: "orange" };
 
 function isPlainObject(value) {

@@ -288,6 +288,54 @@
   --mark: #ffa294;
 }
 
+/* Tết: lacquer over cinnabar over gold leaf, ground flat. The edge of a piece
+ * shows its coats. */
+:root[data-family="tet"][data-mode] {
+  --dust: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='211' height='157' fill='%23f2c566' fill-opacity='.55'%3E%3Ccircle cx='161' cy='67' r='.7'/%3E%3Ccircle cx='205' cy='137' r='.5'/%3E%3Ccircle cx='121' cy='65' r='.5'/%3E%3Ccircle cx='42' cy='30' r='.7'/%3E%3Ccircle cx='122' cy='65' r='.9'/%3E%3Ccircle cx='141' cy='28' r='.6'/%3E%3Ccircle cx='5' cy='57' r='.9'/%3E%3Ccircle cx='73' cy='48' r='.9'/%3E%3Ccircle cx='42' cy='20' r='.6'/%3E%3Ccircle cx='160' cy='115' r='.6'/%3E%3Ccircle cx='35' cy='2' r='.5'/%3E%3Ccircle cx='55' cy='57' r='.6'/%3E%3Ccircle cx='44' cy='76' r='.7'/%3E%3Ccircle cx='52' cy='140' r='.6'/%3E%3Ccircle cx='48' cy='52' r='.9'/%3E%3Ccircle cx='78' cy='7' r='.7'/%3E%3Ccircle cx='108' cy='44' r='.6'/%3E%3Ccircle cx='69' cy='18' r='.7'/%3E%3Ccircle cx='79' cy='152' r='.5'/%3E%3Ccircle cx='154' cy='88' r='.5'/%3E%3Ccircle cx='81' cy='92' r='.7'/%3E%3Ccircle cx='125' cy='82' r='.6'/%3E%3Ccircle cx='125' cy='122' r='.6'/%3E%3Ccircle cx='16' cy='67' r='.5'/%3E%3Ccircle cx='193' cy='93' r='.9'/%3E%3Ccircle cx='6' cy='142' r='.9'/%3E%3C/svg%3E");
+  --bg: #f3ecdd;
+  --ground: linear-gradient(#f7f1e4, #ece2cd);
+  --card: #fffaee;
+  --card-hover: #fbf1dc;
+  --text: #2b0f08;
+  --muted: #6a4130;
+  --hair: #7a26182e;
+  --edge: #a8321d4d;
+  --accent: #a5190f;
+  --accent-text: #9a1a0e;
+  --on-accent: #fff1d8;
+  --track: #6a413080;
+  --idle-soft: #7a261814;
+  --radius: 8px;
+  --key-radius: 7px;
+  --key: linear-gradient(#fffdf6, #f8efdc);
+  --key-shadow: inset 0 0 0 1px #3d160d, inset 0 0 0 2px #dda63c, 0 1px 3px #3d160d40;
+  --main: var(--dust), linear-gradient(115deg, #b3261a, #8f150c);
+  --main-shadow: inset 0 0 0 1px #3d160d, inset 0 0 0 2px #e6b657, 0 1px 3px #3d160d59;
+  --line: #4a1c10;
+  --mark: #b3261a;
+}
+:root[data-family="tet"][data-mode="dark"] {
+  --bg: #170c0a;
+  --ground: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='211' height='157' fill='%23e2a745' fill-opacity='.32'%3E%3Ccircle cx='161' cy='67' r='.7'/%3E%3Ccircle cx='205' cy='137' r='.5'/%3E%3Ccircle cx='121' cy='65' r='.5'/%3E%3Ccircle cx='42' cy='30' r='.7'/%3E%3Ccircle cx='122' cy='65' r='.9'/%3E%3Ccircle cx='141' cy='28' r='.6'/%3E%3Ccircle cx='5' cy='57' r='.9'/%3E%3Ccircle cx='73' cy='48' r='.9'/%3E%3Ccircle cx='42' cy='20' r='.6'/%3E%3Ccircle cx='160' cy='115' r='.6'/%3E%3Ccircle cx='35' cy='2' r='.5'/%3E%3Ccircle cx='55' cy='57' r='.6'/%3E%3Ccircle cx='44' cy='76' r='.7'/%3E%3Ccircle cx='52' cy='140' r='.6'/%3E%3Ccircle cx='48' cy='52' r='.9'/%3E%3Ccircle cx='78' cy='7' r='.7'/%3E%3Ccircle cx='108' cy='44' r='.6'/%3E%3Ccircle cx='69' cy='18' r='.7'/%3E%3Ccircle cx='79' cy='152' r='.5'/%3E%3Ccircle cx='154' cy='88' r='.5'/%3E%3Ccircle cx='81' cy='92' r='.7'/%3E%3Ccircle cx='125' cy='82' r='.6'/%3E%3Ccircle cx='125' cy='122' r='.6'/%3E%3Ccircle cx='16' cy='67' r='.5'/%3E%3Ccircle cx='193' cy='93' r='.9'/%3E%3Ccircle cx='6' cy='142' r='.9'/%3E%3C/svg%3E"), linear-gradient(#1b0e0b, #2a0f0a);
+  --card: #241210;
+  --card-hover: #311815;
+  --text: #ffeccb;
+  --muted: #d9b78d;
+  --hair: #e6b65738;
+  --edge: #a8321d8c;
+  --accent: #e2a745;
+  --accent-text: #f2bd62;
+  --on-accent: #2c0d04;
+  --track: #d9b78d73;
+  --idle-soft: #ffeccb17;
+  --key: linear-gradient(#321914, #26110d);
+  --key-shadow: inset 0 0 0 1px #0d0504, inset 0 0 0 2px #a8321d, 0 1px 3px #00000080;
+  --main: linear-gradient(115deg, #edb95a, #d49a38);
+  --main-shadow: inset 0 0 0 1px #5a2314, inset 0 0 0 2px #ffe3a0, 0 1px 3px #00000080;
+  --line: #f2c878;
+  --mark: #f0684a;
+}
+
 body { background: var(--ground), var(--bg); background-attachment: fixed; color: var(--text); }
 :root[data-theme-pending] body { visibility: hidden; }
 .card { background: var(--card); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--edge); }
@@ -361,6 +409,15 @@ body { background: var(--ground), var(--bg); background-attachment: fixed; color
 /* Wool gives and springs back. */
 :root[data-family="christmas"] .key { transition: transform .38s cubic-bezier(.3, 2.2, .5, 1); }
 :root[data-family="christmas"] .key:not(:disabled):active { transform: scale(1.03, .92); transition-duration: .08s; }
+/* Lacquer does not move. The touch polishes it, and the coats below come out
+ * in rings: gold, then cinnabar. */
+:root[data-family="tet"] .key { transition: none; }
+:root[data-family="tet"] .key::before {
+  background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), #b3261a59 calc(var(--reach) * .55), #e6b657 calc(var(--reach) * .75), #7a2618 calc(var(--reach) * .9), transparent var(--reach));
+  opacity: .42; transition: --reach .42s cubic-bezier(.2, .7, .3, 1);
+}
+:root[data-family="tet"] .key:not(:disabled):hover::before { --reach: 26px; }
+:root[data-family="tet"] .key:not(:disabled):active::before { --reach: 150px; }
 
 /* Switches and check boxes are made of the same. */
 .switch {
@@ -379,6 +436,8 @@ body { background: var(--ground), var(--bg); background-attachment: fixed; color
 :root[data-family="paper"] .switch, :root[data-family="paper"] .switch::after { border-radius: 3px; }
 :root[data-family="ink"] .switch { filter: url(#brush); }
 :root[data-family="christmas"] .switch::after { transition: left .38s cubic-bezier(.3, 1.8, .5, 1); }
+:root[data-family="tet"] .switch, :root[data-family="tet"] .switch::after { border-radius: 5px; }
+:root[data-family="tet"] .switch:checked { box-shadow: inset 0 0 0 1px #e6b657; }
 .check {
   appearance: none; -webkit-appearance: none; margin: 0; flex: none; cursor: pointer; display: grid; place-items: center;
   width: 18px; height: 18px; border-radius: min(5px, var(--key-radius)); box-shadow: inset 0 0 0 1.5px var(--track);
@@ -401,6 +460,8 @@ body { background: var(--ground), var(--bg); background-attachment: fixed; color
 :root[data-family="ink"][data-mode="dark"] .logo { background-image: url("icons/theme/ink-dark.webp"); }
 :root[data-family="christmas"][data-mode="light"] .logo { background-image: url("icons/theme/christmas-light.webp"); }
 :root[data-family="christmas"][data-mode="dark"] .logo { background-image: url("icons/theme/christmas-dark.webp"); }
+:root[data-family="tet"][data-mode="light"] .logo { background-image: url("icons/theme/tet-light.webp"); }
+:root[data-family="tet"][data-mode="dark"] .logo { background-image: url("icons/theme/tet-dark.webp"); }
 
 @media (prefers-reduced-motion: reduce) {
   .key, .key::before, .switch, .switch::after { transition: none !important; }

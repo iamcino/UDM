@@ -28,6 +28,8 @@ pub enum Look {
     Paper,
     Ink,
     Wool,
+    /// Sơn mài, for Tết.
+    Lacquer,
 }
 
 type V = [f32; 3];
@@ -361,6 +363,7 @@ pub fn draw(look: Look, dark: bool, size: u32) -> Option<Pixmap> {
         Look::Paper => paper(&rabbit(), dark),
         Look::Ink => ink(&rabbit(), dark),
         Look::Wool => wool(&rabbit(), dark),
+        Look::Lacquer => lacquer(&rabbit(), dark),
     }?;
     let mut out = Pixmap::new(size, size)?;
     let row = large.width() as usize * 4;
@@ -954,6 +957,103 @@ fn ink(r: &Rabbit, dark: bool) -> Option<Pixmap> {
     })
 }
 
+/// Inlaid: cinnabar polished to a shine, ears of gold leaf, a tail of crushed
+/// eggshell, and the coats showing along the ground edge.
+fn lacquer(r: &Rabbit, dark: bool) -> Option<Pixmap> {
+    let small = r.small;
+    let wide = r.unit * 1.5;
+    let gold = hex(0xe3ae4e);
+    let black = hex(if dark { 0x5a2314 } else { 0x2c0f09 });
+    r.paint(130.0, |s| {
+        let alpha = r.cover(s.whole);
+        if alpha <= 0.0 {
+            return (black, 0.0);
+        }
+        // Thick coats are deep, thin ones glow.
+        let depth =
+            noise(s.x / 120.0, s.y / 120.0, 4) * 0.7 + noise(s.x / 44.0, s.y / 44.0, 5) * 0.3;
+        let mut c = mix(hex(0x8d160d), hex(0xd63a22), ease(0.22, 0.78, depth));
+        let [nx, ny, nz] = s.normal;
+        let lit = -0.50 * nx - 0.60 * ny + 0.62 * nz;
+        c = mix(c, hex(0x5c0d07), ease(0.35, -0.35, lit) * 0.6);
+        if !small {
+            // Dust of gold in the clear coat, thicker towards the feet.
+            let (i, j) = ((s.x / 21.0).floor(), (s.y / 21.0).floor());
+            let own = |seed: u32| hash(i as i32, j as i32, seed);
+            if own(11) < 0.10 + 0.22 * ease(520.0, 860.0, s.y) {
+                let (dx, dy) = (
+                    s.x - (i + 0.3 + 0.4 * own(12)) * 21.0,
+                    s.y - (j + 0.3 + 0.4 * own(13)) * 21.0,
+                );
+                c = mix(
+                    c,
+                    gold,
+                    soft(dx.hypot(dy) - 2.0 - 2.4 * own(14), wide) * 0.85,
+                );
+            }
+        }
+        // Gold leaf in the ears, laid in squares.
+        let square = 0.90 + 0.16 * hash((s.x / 46.0) as i32, (s.y / 46.0) as i32, 21);
+        c = mix(
+            c,
+            gold.map(|v| (v * square).min(1.0)),
+            soft(s.ears - if small { 8.0 } else { 2.0 }, wide),
+        );
+        // Eggshell in the tail, black lacquer in its cracks.
+        let egg = if small {
+            hex(0xf6ead0)
+        } else {
+            shell(s.x, s.y, hex(0xf4e7cb), hex(0x7a4326))
+        };
+        c = mix(c, egg, soft(s.tail, wide));
+        // The seam between body and limbs, and the ground edge: gold in black.
+        let (edge, line) = if small { (15.0, 13.0) } else { (9.0, 4.6) };
+        if s.whole < -20.0 {
+            c = mix(
+                c,
+                gold,
+                soft(s.seam * 0.5 - if small { 5.0 } else { 3.2 }, wide) * 0.95,
+            );
+        }
+        c = mix(c, gold, soft((s.tail - 2.0).abs() - line * 0.7, wide));
+        c = mix(c, gold, soft((s.whole + edge).abs() - line, wide));
+        c = mix(c, black, soft(-(s.whole + edge - line), wide));
+        if !small {
+            // One lamp in the polish: long, narrow and sharp.
+            let (dx, dy) = (s.x - 408.0, s.y - 520.0);
+            let (wx, wy) = (dx * 0.97 + dy * 0.24, dy * 0.97 - dx * 0.24);
+            let bend = wx - wy * wy * 0.0016;
+            c = mix(
+                c,
+                WHITE,
+                soft((bend.abs() - 9.0).max(wy.abs() - 74.0), 9.0) * 0.62,
+            );
+        }
+        (c, alpha)
+    })
+}
+
+/// Pieces of eggshell with the coat below in the cracks between them.
+fn shell(x: f32, y: f32, egg: V, crack: V) -> V {
+    let (x, y) = (x / 34.0, y / 34.0);
+    let (i, j) = (x.floor() as i32, y.floor() as i32);
+    let (mut near, mut next, mut own) = (9.0f32, 9.0f32, 0.0);
+    for b in j - 1..=j + 1 {
+        for a in i - 1..=i + 1 {
+            let dx = a as f32 + 0.1 + 0.8 * hash(a, b, 91) - x;
+            let dy = b as f32 + 0.1 + 0.8 * hash(a, b, 92) - y;
+            let far = dx.hypot(dy);
+            if far < near {
+                (next, near, own) = (near, far, hash(a, b, 93));
+            } else if far < next {
+                next = far;
+            }
+        }
+    }
+    let egg = egg.map(|v| (v * (0.95 + 0.08 * own)).min(1.0));
+    mix(egg, crack, ease(0.17, 0.06, next - near) * 0.75)
+}
+
 /// Knitted, with a band around it and a pompom.
 fn wool(r: &Rabbit, dark: bool) -> Option<Pixmap> {
     let n = r.n as u32;
@@ -1040,13 +1140,14 @@ fn wool(r: &Rabbit, dark: bool) -> Option<Pixmap> {
 mod tests {
     use super::*;
 
-    const LOOKS: [Look; 6] = [
+    const LOOKS: [Look; 7] = [
         Look::Ember,
         Look::Porcelain,
         Look::Glass,
         Look::Paper,
         Look::Ink,
         Look::Wool,
+        Look::Lacquer,
     ];
 
     #[test]

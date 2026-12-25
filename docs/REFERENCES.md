@@ -124,5 +124,6 @@ Use [Operations](OPERATIONS.md) for day-to-day work and
 read [Architecture](ARCHITECTURE.md), [Engine](ENGINE.md), [Design](DESIGN.md)
 and [Build](BUILD.md) in the order relevant to your work.
 
-N2 dual-stack (IPv4/IPv6 selection) and N3 multi-family transfers (splitting
-one download across address families) are design-only, not built. N2/N3 implementation remains measurement-gated.
+Downloads split across IPv4 and IPv6 paths by default when both
+families answer and no proxy routes the address; see
+[Engine](ENGINE.md#3-choose-a-transport).

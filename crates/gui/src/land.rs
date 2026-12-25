@@ -17,7 +17,7 @@ use usagi::store::records::TaskState;
 use crate::glyphs::Look;
 use crate::land_paint::{self, Scene};
 use crate::state::Gui;
-use crate::{lens, noel, props};
+use crate::{lens, noel, props, tet};
 
 /// Points across the picture, one a second.
 const POINTS: usize = 61;
@@ -545,6 +545,14 @@ fn paint(g: &Rc<Gui>, ui: &crate::AppWindow) {
     }
 }
 
+/// Who stands on the landscape in a theme of a season.
+fn cast(look: Look) -> props::Cast {
+    match look {
+        Look::Lacquer => props::TET,
+        _ => props::CHRISTMAS,
+    }
+}
+
 fn picture(
     land: &Land,
     tops: &[Vec<f32>],
@@ -561,12 +569,15 @@ fn picture(
         accent: style.accent,
         tops,
         props: match style.look {
-            Look::Wool if land.bare => props::in_a_small_picture(land.size.0 as f32 / land.scale),
-            Look::Wool => props::on_the_landscape(
-                land.size.0 as f32 / land.scale,
-                land.size.1 as f32 / land.scale,
-                land.gifts,
-            ),
+            Look::Wool | Look::Lacquer => {
+                let (width, height) = (land.size.0 as f32, land.size.1 as f32);
+                let (width, height) = (width / land.scale, height / land.scale);
+                let cast = cast(style.look);
+                match land.bare {
+                    true => props::in_a_small_picture(cast, width),
+                    false => props::on_the_landscape(cast, width, height, land.gifts),
+                }
+            }
             _ => Vec::new(),
         },
         slots: land.bands.iter().map(|b| b.slot).collect(),
@@ -747,6 +758,7 @@ fn sample(theme: i32, size: (f32, f32), scale: f32, dark: bool, accent: [u8; 3])
         3 => [0xf3e9d6, 0x261c12],
         4 => [0xf5f2ea, 0x18181b],
         5 => [0xf6efe4, 0x10261f],
+        6 => [0xf3ecdd, 0x170c0a],
         _ => [0xf5f2ed, 0x191614],
     };
     let [_, r, g, b] = ground[usize::from(dark)].to_be_bytes();
@@ -765,8 +777,14 @@ fn sample(theme: i32, size: (f32, f32), scale: f32, dark: bool, accent: [u8; 3])
     image(out)
 }
 
-/// A knitted winter evening, for a page with nothing on it.
-fn evening(size: (f32, f32), scale: f32, dark: bool, gifts: usize) -> Option<slint::Image> {
+/// An evening of the season, for a page with nothing on it.
+fn evening(
+    look: Look,
+    size: (f32, f32),
+    scale: f32,
+    dark: bool,
+    gifts: usize,
+) -> Option<slint::Image> {
     let pixels = |v: f32| (v * scale).round().max(1.0) as u32;
     let (width, height) = (pixels(size.0), pixels(size.1));
     let tops = noel::hills(width, height, scale);
@@ -774,11 +792,11 @@ fn evening(size: (f32, f32), scale: f32, dark: bool, gifts: usize) -> Option<sli
         width,
         height,
         scale,
-        look: Look::Wool,
+        look,
         dark,
         accent: [0; 3],
         tops: &tops,
-        props: props::on_the_empty_page(size.0, gifts),
+        props: props::on_the_empty_page(cast(look), size.0, gifts),
         slots: vec![0, 1],
         hot: vec![0.0; 2],
         finished: vec![1.0; 2],
@@ -862,16 +880,24 @@ pub fn wire_pictures(page: &crate::LandPage<'_>) {
     page.on_sample(|theme, width, height, scale, dark, accent| {
         sample(theme, (width, height), scale, dark, rgb(accent))
     });
-    page.on_lights(|width, scale, dark, share| {
-        noel::lights(width, scale, dark, share)
-            .map(image)
-            .unwrap_or_default()
+    page.on_lights(|theme, width, scale, dark, share| {
+        let picture = match Look::of_theme(theme) {
+            Look::Lacquer => tet::bough(width, scale, dark, share),
+            _ => noel::lights(width, scale, dark, share),
+        };
+        picture.map(image).unwrap_or_default()
     });
-    page.on_evening(|width, height, scale, dark, gifts| {
+    page.on_evening(|theme, width, height, scale, dark, gifts| {
         let gifts = usize::try_from(gifts).unwrap_or(0);
-        evening((width, height), scale, dark, gifts).unwrap_or_default()
+        evening(Look::of_theme(theme), (width, height), scale, dark, gifts).unwrap_or_default()
     });
-    page.on_hat(|side, scale| props::hat_alone(side, scale).map(image).unwrap_or_default());
+    page.on_hat(|theme, side, scale, dark| {
+        let picture = match Look::of_theme(theme) {
+            Look::Lacquer => tet::flower(side, scale, dark),
+            _ => props::hat_alone(side, scale),
+        };
+        picture.map(image).unwrap_or_default()
+    });
 }
 
 pub fn wire(ui: &crate::AppWindow, gui: &Rc<Gui>) {

@@ -54,6 +54,8 @@ use http::Method;
 use reqwest::redirect::Policy;
 use reqwest::{Client, RequestBuilder, Response};
 
+use hyper_util::client::proxy::matcher::Matcher;
+
 use crate::error::{Error, Result};
 use crate::net::stack::{NetSettings, RequestSpec};
 use crate::net::ACCEPT_ENCODING_IDENTITY;
@@ -63,6 +65,10 @@ use crate::net::ACCEPT_ENCODING_IDENTITY;
 pub struct Http12Client {
     client: Client,
     family: Option<Family>,
+    /// Family clients connect directly, so they must never follow a
+    /// redirect to an address the proxy rules would intercept: that hop
+    /// belongs to the ordinary proxied path, not to a family path.
+    proxy_guard: Option<Arc<Matcher>>,
     h2_only: bool,
     read_timeout: bool,
     redirect_limit: u32,
@@ -81,33 +87,39 @@ impl Http12Client {
     /// wall-clock read timeout would count that deliberate wait as a stall, so
     /// this variant leaves the engine's per-chunk timeout as the only guard.
     pub(crate) fn new_no_read_timeout(settings: &NetSettings) -> Result<Self> {
-        Self::build_protocol(settings, &[], None, false, false)
+        Self::build_protocol(settings, &[], None, None, false, false)
     }
 
-    pub(crate) fn family(settings: &NetSettings, roots: &[&[u8]], family: Family) -> Result<Self> {
-        Self::family_impl(settings, roots, family, true)
+    pub(crate) fn family(
+        settings: &NetSettings,
+        roots: &[&[u8]],
+        family: Family,
+        proxy_guard: Option<Arc<Matcher>>,
+    ) -> Result<Self> {
+        Self::family_impl(settings, roots, family, proxy_guard, true)
     }
 
     pub(crate) fn family_no_read_timeout(
         settings: &NetSettings,
         roots: &[&[u8]],
         family: Family,
+        proxy_guard: Option<Arc<Matcher>>,
     ) -> Result<Self> {
-        Self::family_impl(settings, roots, family, false)
+        Self::family_impl(settings, roots, family, proxy_guard, false)
     }
 
     fn family_impl(
         settings: &NetSettings,
         roots: &[&[u8]],
         family: Family,
+        proxy_guard: Option<Arc<Matcher>>,
         read_timeout: bool,
     ) -> Result<Self> {
-        if settings.use_system_proxy {
-            return Err(Error::Unsupported(
-                "family paths ineligible with proxy support enabled".into(),
-            ));
-        }
-        Self::build_protocol(settings, roots, Some(family), false, read_timeout)
+        // Eligibility is per address, decided by the caller with the same
+        // proxy rules the guard carries: an address no proxy intercepts
+        // may use family paths even while proxy support is on, and the
+        // guard stops a redirect from leaving that ground.
+        Self::build_protocol(settings, roots, Some(family), proxy_guard, false, read_timeout)
     }
 
     /// S3 local experiment: each call builds an independent H2-only pool.
@@ -139,7 +151,7 @@ impl Http12Client {
                 "H2 experiment ineligible with proxy".into(),
             ));
         }
-        Self::build_protocol(settings, roots, Some(family), true, read_timeout)
+        Self::build_protocol(settings, roots, Some(family), None, true, read_timeout)
     }
 
     /// Rebuild with new settings (called when the user edits them).
@@ -147,7 +159,7 @@ impl Http12Client {
     /// A root installed by [`Self::install_extra_root_der`] is not kept.
     /// Settings changes go back to the operating-system trust store alone.
     pub fn rebuild(&mut self, settings: &NetSettings) -> Result<()> {
-        *self = Self::build_protocol(settings, &[], None, self.h2_only, self.read_timeout)?;
+        *self = Self::build_protocol(settings, &[], None, None, self.h2_only, self.read_timeout)?;
         Ok(())
     }
 
@@ -156,7 +168,7 @@ impl Http12Client {
     /// Production never calls this. It does not write the OS trust store.
     /// The QUIC pool is a separate client and is not changed here.
     pub fn install_extra_root_der(&mut self, settings: &NetSettings, der: &[u8]) -> Result<()> {
-        *self = Self::build_protocol(settings, &[der], None, self.h2_only, self.read_timeout)?;
+        *self = Self::build_protocol(settings, &[der], None, None, self.h2_only, self.read_timeout)?;
         Ok(())
     }
 
@@ -165,13 +177,14 @@ impl Http12Client {
         extra_roots: &[&[u8]],
         family: Option<Family>,
     ) -> Result<Self> {
-        Self::build_protocol(settings, extra_roots, family, false, true)
+        Self::build_protocol(settings, extra_roots, family, None, false, true)
     }
 
     fn build_protocol(
         settings: &NetSettings,
         extra_roots: &[&[u8]],
         family: Option<Family>,
+        proxy_guard: Option<Arc<Matcher>>,
         h2_only: bool,
         read_timeout: bool,
     ) -> Result<Self> {
@@ -215,7 +228,13 @@ impl Http12Client {
                 })
                 .redirect(Policy::none());
         }
-        if let Some(own) = &settings.own_proxy {
+        if family.is_some() {
+            // A family client is direct by construction. The caller only
+            // admits addresses no proxy intercepts, and the guard refuses
+            // a redirect onto proxied ground, so no proxy is configured
+            // here even while proxy support is on for ordinary requests.
+            builder = builder.no_proxy();
+        } else if let Some(own) = &settings.own_proxy {
             builder = builder.proxy(own.client_proxy()?);
         } else if !settings.use_system_proxy {
             builder = builder.no_proxy();
@@ -237,6 +256,7 @@ impl Http12Client {
         Ok(Http12Client {
             client,
             family,
+            proxy_guard,
             h2_only,
             read_timeout,
             redirect_limit: settings.max_redirects,
@@ -287,6 +307,17 @@ impl Http12Client {
             if !matches!(next.scheme(), "http" | "https") || hop == self.redirect_limit {
                 return Err(Error::InvalidResponse(
                     "family redirect limit or scheme".into(),
+                ));
+            }
+            if self.family.is_some()
+                && self.proxy_guard.as_ref().is_some_and(|guard| {
+                    next.as_str()
+                        .parse::<http::Uri>()
+                        .is_ok_and(|uri| guard.intercept(&uri).is_some())
+                })
+            {
+                return Err(Error::Connect(
+                    "redirect routed through a proxy; family paths ineligible".into(),
                 ));
             }
             // A redirect from https to http must not draw the password out
@@ -415,10 +446,53 @@ mod tests {
         assert!(Family::V6.accepts(Some(v6)));
         assert!(!Family::V6.accepts(Some(v4)));
         assert!(!Family::V4.accepts(Some(v6)));
+        // Proxy support being on no longer refuses a family client by
+        // itself: eligibility is per address, and the guard carries the
+        // proxy rules the caller admitted the address under.
         let mut settings = settings();
         settings.use_system_proxy = true;
-        assert!(Http12Client::family(&settings, &[], Family::V4).is_err());
-        assert!(Http12Client::family(&settings, &[], Family::V6).is_err());
+        let guard = Arc::new(
+            Matcher::builder()
+                .all("http://proxy.invalid:3128")
+                .no("localhost,127.0.0.1,::1")
+                .build(),
+        );
+        assert!(Http12Client::family(&settings, &[], Family::V4, Some(guard.clone())).is_ok());
+        assert!(Http12Client::family(&settings, &[], Family::V6, Some(guard)).is_ok());
+    }
+
+    #[tokio::test]
+    async fn family_redirect_onto_proxied_ground_is_refused() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let job = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut request = vec![0; 4096];
+            let _ = stream.read(&mut request).await.unwrap();
+            let response = format!(
+                "HTTP/1.1 302 Found\r\nLocation: http://example.com:{port}/final\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            stream.write_all(response.as_bytes()).await.unwrap();
+        });
+        let mut settings = settings();
+        settings.use_system_proxy = true;
+        // The first address is admitted (no proxy intercepts localhost),
+        // the redirect target is intercepted, so the family path refuses
+        // it instead of connecting directly around the proxy.
+        let guard = Arc::new(
+            Matcher::builder()
+                .all("http://proxy.invalid:3128")
+                .no("localhost,127.0.0.1,::1")
+                .build(),
+        );
+        let client = Http12Client::family(&settings, &[], Family::V4, Some(guard)).unwrap();
+        let err = client
+            .send(&RequestSpec::get(&format!("http://127.0.0.1:{port}/redirect")))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, Error::Connect(_)), "{err:?}");
+        job.await.unwrap();
     }
 
     #[tokio::test]
@@ -447,7 +521,7 @@ mod tests {
             });
             let mut settings = settings();
             settings.use_system_proxy = false;
-            let client = Http12Client::family(&settings, &[], family).unwrap();
+            let client = Http12Client::family(&settings, &[], family, None).unwrap();
             let response = client
                 .send(&RequestSpec::get(&format!(
                     "http://localhost:{port}/redirect"
