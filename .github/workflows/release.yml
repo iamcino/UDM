@@ -35,6 +35,8 @@ permissions:
   contents: write
   # OIDC token for the Sigstore keyless signature over SHA256SUMS.txt (DEC D1)
   id-token: write
+  # did CI already pass on this tree?
+  actions: read
 
 jobs:
   build:
@@ -70,6 +72,17 @@ jobs:
           git merge-base --is-ancestor $commit origin/main
           if ($LASTEXITCODE -ne 0) { throw "tag commit $commit is not on main" }
           Write-Host "$env:TAG -> $commit, on origin/main"
+      # The tests ran on Windows for every change that went into this tree. Run
+      # them again only when CI has no passed run for exactly these files.
+      - name: Did CI pass on this tree?
+        id: ci
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if python tools/ci-path-filter.py --tested "$(git rev-parse "$TAG^{commit}")"; then
+            echo "tested=true" >> "$GITHUB_OUTPUT"
+          fi
       # Cheap notes preflight before toolchain/NSIS/cosign/build: parse and
       # compose this tag's bilingual changelog section in seconds. Without
       # it, a bad category title (0.9.0: "Đã sửa" for "Sửa lỗi", run
@@ -103,6 +116,8 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
+          # the progress bar makes this download take minutes
+          $ProgressPreference = 'SilentlyContinue'
           $cosignSha = '0a5abb35f16b18266d6f3991cb69f8933c4449c1eafb475ae57bde554b273ddf'
           $cosignDir = Join-Path $env:RUNNER_TEMP 'cosign'
           $cosign = Join-Path $cosignDir 'cosign.exe'
@@ -118,6 +133,7 @@ jobs:
         env:
           UDM_SIGN_PFX_BASE64: ${{ secrets.UDM_SIGN_PFX_BASE64 }}
           UDM_SIGN_PFX_PASSWORD: ${{ secrets.UDM_SIGN_PFX_PASSWORD }}
+          TESTED: ${{ steps.ci.outputs.tested }}
         run: |
           if (-not $env:UDM_SIGN_PFX_BASE64 -or -not $env:UDM_SIGN_PFX_PASSWORD) {
             throw 'UDM_SIGN_PFX_BASE64 / UDM_SIGN_PFX_PASSWORD are not available in the release Environment'
@@ -127,6 +143,7 @@ jobs:
           try {
             $buildArgs = @('./tools/release-github-build.py', '-Ref', $env:TAG, '-PfxPath', $pfx)
             if ($env:DRY_RUN -eq 'true') { $buildArgs += '-DryRun' }
+            if ($env:TESTED -eq 'true') { $buildArgs += '-SkipTests' }
             python @buildArgs
           } finally {
             Remove-Item $pfx -Force -ErrorAction SilentlyContinue

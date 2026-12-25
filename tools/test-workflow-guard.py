@@ -31,12 +31,13 @@ for bad, needle in [
     assert any(needle in e for e in errs), (needle, errs)
 CI_GOOD = (
     GOOD
-    + "# ready_for_review pull_request.draft != true outputs.rust "
+    + "# ready_for_review pull_request.draft != true outputs.engine outputs.gui "
     "outputs.extension outputs.tooling outputs.update Automated update journey\n"
 )
 assert wg.check(CI_GOOD, "ci.yml") == []
 for bad, needle in [
-    (CI_GOOD.replace("outputs.rust", "outputs.non_docs"), "rust paths"),
+    (CI_GOOD.replace("outputs.engine", "outputs.non_docs"), "engine paths"),
+    (CI_GOOD.replace("outputs.gui", "outputs.non_docs"), "app paths"),
     (CI_GOOD.replace("pull_request.draft != true", "true"), "draft"),
     (CI_GOOD.replace("outputs.update", "outputs.tooling"), "update paths"),
     (CI_GOOD.replace("Automated update journey", "update job"), "update-journey job"),
@@ -45,4 +46,4 @@ for bad, needle in [
     assert any(needle in e for e in errs), (needle, errs)
 assert any("stale branch" in e for e in wg.check(GOOD + "# cino/zed-store-prep\n", "extension-store.yml"))
 assert any("never cancel" in e for e in wg.check(GOOD, "release.yml"))
-print("workflow-guard tests ok - 11 cases")
+print("workflow-guard tests ok - 12 cases")

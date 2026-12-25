@@ -39,18 +39,16 @@ def main():
     check("a bullet is missing", crlf, lf + "- Third bullet.\n", False)
     check("empty stored body", "", lf, False)
 
-    # The release test pass skips exactly the tests the Linux CI leg skips
-    # (the b3 measurement battery, run nightly by battery-nightly.yml).
-    import re
+    # CI and the release skip the same tests (the b3 measurement battery, run
+    # nightly by battery-nightly.yml): CI has no list of its own.
     root = Path(__file__).resolve().parent.parent
     spec = importlib.util.spec_from_file_location("release_core", root / "tools" / "release-core.py")
     core = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(core)
     ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    line = next(l for l in ci.splitlines() if "cargo test --workspace" in l and "--skip" in l)
-    ci_skips = re.findall(r"--skip (\S+)", line)
-    same = sorted(ci_skips) == sorted(core.RELEASE_TEST_SKIPS) and len(ci_skips) > 0
-    print(f"{'PASS' if same else 'FAIL'}: release test skips match ci.yml ({len(ci_skips)} tests)")
+    own = [name for name in core.RELEASE_TEST_SKIPS if name in ci]
+    same = "['RELEASE_TEST_SKIPS']" in ci and not own and len(core.RELEASE_TEST_SKIPS) > 0
+    print(f"{'PASS' if same else 'FAIL'}: ci.yml reads the release test skips ({len(core.RELEASE_TEST_SKIPS)} tests)")
     if not same:
         failures.append("release test skips match ci.yml")
 

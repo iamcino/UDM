@@ -17,8 +17,8 @@ import zipfile
 
 
 # Long-running throughput tests the release test pass leaves to
-# battery-nightly.yml. Must match the --skip list of the Linux test leg in
-# .github/workflows/ci.yml (tools/test-release-github-build.py checks it).
+# battery-nightly.yml. .github/workflows/ci.yml reads this list for its engine
+# tests (tools/test-release-github-build.py checks that it does).
 RELEASE_TEST_SKIPS = (
     "unlimited_file_override_obeys_app_cap",
     "windowed_workloads_survive_full_attempt_exposure",
