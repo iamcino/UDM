@@ -178,3 +178,41 @@ fn udm_font_sizes_multiply_by_text_scale() {
         "representative body font-size must multiply by text-scale or use Theme.fs-*"
     );
 }
+
+/// The standard of the kit: no text under 12px, nothing heavier than 600, and
+/// every animation takes its time from `Motion`, which Windows can turn off.
+#[test]
+fn slint_sources_keep_to_the_type_and_motion_standard() {
+    fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path.extension().is_some_and(|e| e == "slint") {
+                out.push(path);
+            }
+        }
+    }
+    let number = |text: &str, key: &str| -> Option<f32> {
+        let rest = text.split(key).nth(1)?.trim_start();
+        let end = rest.find(|c: char| !c.is_ascii_digit() && c != '.')?;
+        rest[..end].parse().ok()
+    };
+    let mut files = Vec::new();
+    walk(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ui"),
+        &mut files,
+    );
+    assert!(files.len() > 10);
+    for path in files {
+        for (i, line) in std::fs::read_to_string(&path).unwrap().lines().enumerate() {
+            let at = format!("{}:{}: {line}", path.display(), i + 1);
+            assert!(number(line, "font-size:").is_none_or(|n| n >= 12.0), "{at}");
+            assert!(
+                number(line, "font-weight:").is_none_or(|n| n <= 600.0),
+                "{at}"
+            );
+            assert!(number(line, "duration:").is_none(), "{at}");
+        }
+    }
+}

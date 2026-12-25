@@ -1,6 +1,6 @@
 import { Glyphs } from "../glyphs.slint";
 import { QueuePage } from "../queue_state.slint";
-import { Cino, Icon, IconData, ProgressBar, ProgressState } from "@cino-ui";
+import { Motion, Cino, Icon, IconData, ProgressBar, ProgressState } from "@cino-ui";
 import { I18n } from "../i18n.slint";
 // The two list pages. Downloading: the speed landscape, the files on their way
 // and what finished today. Completed: every finished file by day, with the
@@ -66,23 +66,25 @@ component ColumnHeader inherits Rectangle {
     width: root.column-width;
     height: 34px;
     visible: root.column-width > 0px;
-    background: handle.has-hover || handle.pressed || body.has-hover ? UdmState.well : Theme.group;
-    animate background { duration: 120ms; easing: ease-out; }
+    background: handle.has-hover || handle.pressed || body.has-hover ? UdmState.well
+        : UdmState.material ? transparent : Theme.group;
+    animate background { duration: Motion.fast; easing: ease-out; }
     clip: true;
     label-text := Text {
         x: UdmState.cell-inset; width: parent.width - 2 * UdmState.cell-inset; height: 100%;
-        text: root.label; color: Theme.label2; font-size: 11px * UdmState.text-scale;
+        text: root.label; color: Theme.label2; font-size: 12px * UdmState.text-scale;
         font-weight: 600; vertical-alignment: center; overflow: elide;
         horizontal-alignment: root.text-align;
     }
-    if root.sort-dir != 0: Text {
+    if root.sort-dir != 0: Icon {
         x: root.text-align == TextHorizontalAlignment.right
             ? max(0px, parent.width - UdmState.cell-inset - label-text.preferred-width - 14px)
             : min(parent.width - 14px, UdmState.cell-inset + label-text.preferred-width + 4px);
-        width: 10px; height: 100%;
-        text: root.sort-dir == 1 ? "▲" : "▼";
-        color: UdmState.accent-hi; font-size: 8px * UdmState.text-scale;
-        vertical-alignment: center; horizontal-alignment: center;
+        y: (parent.height - self.height) / 2;
+        width: 10px;
+        height: 10px;
+        icon: root.sort-dir == 1 ? Glyphs.chevron-up : Glyphs.chevron-down;
+        color: UdmState.accent-hi;
     }
     Rectangle {
         x: parent.width - 1px; width: 1px; height: 100%;
@@ -137,7 +139,7 @@ component StatusPill inherits Rectangle {
         height: 100%;
         text: root.text;
         color: root.hue;
-        font-size: 11px * UdmState.text-scale;
+        font-size: 12px * UdmState.text-scale;
         font-weight: 600;
         vertical-alignment: center;
         overflow: elide;
@@ -236,7 +238,7 @@ component RowCard inherits Rectangle {
             width: 100%; height: 100%;
             background: Theme.label.with-alpha(0.05);
             opacity: root.row-hot ? 1 : 0;
-            animate opacity { duration: 120ms; easing: ease-out; }
+            animate opacity { duration: Motion.fast; easing: ease-out; }
         }
         if root.data.selected: Rectangle {
             x: 3px; y: 14px; width: 3px; height: max(0px, parent.height - 28px);
@@ -453,7 +455,7 @@ component RowCard inherits Rectangle {
                         text: root.meta;
                         font-family: UdmState.numeric-family;
                         color: Theme.label2;
-                        font-size: 11px * UdmState.text-scale;
+                        font-size: 12px * UdmState.text-scale;
                         vertical-alignment: center;
                         overflow: elide;
                     }
@@ -467,7 +469,7 @@ component RowCard inherits Rectangle {
                         height: 100%;
                         text: root.data.error-text;
                         color: UdmState.err;
-                        font-size: 11px * UdmState.text-scale;
+                        font-size: 12px * UdmState.text-scale;
                         vertical-alignment: center;
                         overflow: elide;
                     }
@@ -542,7 +544,7 @@ component RowCard inherits Rectangle {
                     min-width: 0px;
                     text: I18n.tr(root.data.state-label);
                     color: root.state-hue;
-                    font-size: 11px * UdmState.text-scale;
+                    font-size: 12px * UdmState.text-scale;
                     font-weight: 600;
                     vertical-alignment: center;
                     overflow: elide;
@@ -563,7 +565,7 @@ component RowCard inherits Rectangle {
                     text: round(min(max(root.data.percent, 0), 1) * 100) + "%";
                     font-family: UdmState.numeric-family;
                     color: Theme.label2;
-                    font-size: 11px * UdmState.text-scale;
+                    font-size: 12px * UdmState.text-scale;
                     vertical-alignment: center;
                 }
             }
@@ -1088,7 +1090,7 @@ export component DownloadsView inherits Rectangle {
                     height: 100%;
                     text: I18n.tr("Actions");
                     color: Theme.label2;
-                    font-size: 11px * UdmState.text-scale;
+                    font-size: 12px * UdmState.text-scale;
                     font-weight: 600;
                     vertical-alignment: center;
                     horizontal-alignment: ColumnAlign.actions;

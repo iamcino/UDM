@@ -208,13 +208,13 @@ component CategoryEditDialog inherits Rectangle {
                     if root.fallthrough: Text {
                         text: I18n.tr("Other is the fallthrough for files that match no category. It has no suffixes and cannot be removed.");
                         color: UdmState.text-faint;
-                        font-size: 11px * UdmState.text-scale;
+                        font-size: 12px * UdmState.text-scale;
                         wrap: word-wrap;
                     }
                     if root.error != "": Text {
                         text: root.error;
                         color: UdmState.warn;
-                        font-size: 11px * UdmState.text-scale;
+                        font-size: 12px * UdmState.text-scale;
                         wrap: word-wrap;
                     }
                 }
@@ -302,7 +302,7 @@ export component SetRow inherits Rectangle {
             alignment: center;
             spacing: 2px;
             Text { text: root.title; color: Theme.label; font-size: 12.5px * UdmState.text-scale; wrap: word-wrap; }
-            if root.note != "": Text { text: root.note; color: root.note-color; font-size: 11px * UdmState.text-scale; wrap: word-wrap; }
+            if root.note != "": Text { text: root.note; color: root.note-color; font-size: 12px * UdmState.text-scale; wrap: word-wrap; }
         }
         VerticalLayout {
             alignment: center;
@@ -1438,7 +1438,7 @@ export component SettingsView inherits Rectangle {
                         Text {
                             text: I18n.tr("If Chrome shows a Save As dialog before UDM receives the download, you can turn off 'Ask where to save each file before downloading' in Chrome's Downloads settings. UDM does not read or change this setting.");
                             color: Theme.label2;
-                            font-size: 11.5px * UdmState.text-scale;
+                            font-size: 12px * UdmState.text-scale;
                             wrap: word-wrap;
                         }
                     }

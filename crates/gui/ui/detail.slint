@@ -311,7 +311,7 @@ export component DetailWindow inherits Window {
                                 text: root.filename-text == "" ? I18n.tr("Waiting for recovery") : root.filename-text;
                                 color: Theme.label;
                                 font-size: 16px * UdmState.text-scale;
-                                font-weight: 700;
+                                font-weight: 600;
                                 overflow: elide;
                                 // UX-TEXT-02: full filename disclosure without resizing.
                                 Tooltip { text: @markdown("\{root.filename-text}"); }
@@ -354,7 +354,7 @@ export component DetailWindow inherits Window {
                                     : root.tone == 1 ? UdmState.accent-hi
                                     : Theme.label;
                                 font-size: 12.5px * UdmState.text-scale;
-                                font-weight: 700;
+                                font-weight: 600;
                             }
                             Text {
                                 text: root.eta-text == "" || root.eta-text == "\u{2014}" ? "" : I18n.tr("Remaining") + " " + root.eta-text;

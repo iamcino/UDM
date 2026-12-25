@@ -58,7 +58,7 @@ component FileRow inherits Rectangle {
             Text {
                 text: root.file.detail;
                 color: root.file.state == "failed" ? UdmState.err : Theme.label2;
-                font-size: 11px * UdmState.text-scale;
+                font-size: 12px * UdmState.text-scale;
                 overflow: elide;
             }
         }

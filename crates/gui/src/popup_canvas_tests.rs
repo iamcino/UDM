@@ -190,7 +190,7 @@ fn download_speed_uses_the_lime_speed_tint() {
     let at = src.find("text: row.speed-text;").unwrap();
     let block = &src[at..at + 420];
     assert!(block.contains("color: UdmState.speed;"));
-    assert!(block.contains("font-weight: 700;"));
+    assert!(block.contains("font-weight: 600;"));
 }
 
 #[test]
@@ -199,7 +199,7 @@ fn header_total_speed_uses_the_lime_speed_tint() {
     let at = src.find("text: root.total-speed;").unwrap();
     let block = &src[at..at + 300];
     assert!(block.contains("color: UdmState.speed;"));
-    assert!(block.contains("font-weight: 700;"));
+    assert!(block.contains("font-weight: 600;"));
 }
 
 #[test]
