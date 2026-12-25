@@ -16,7 +16,7 @@ const LAST_LOOK: Duration = Duration::from_millis(3200);
 
 pub struct UpdateWindow {
     ui: SetupWindow,
-    _stage: cino_ui::scene::stage::Stage,
+    _stage: super::stage::Stage,
     _frame: slint::Timer,
 }
 

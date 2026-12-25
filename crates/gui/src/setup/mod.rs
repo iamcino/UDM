@@ -4,17 +4,18 @@
 //! UDM.exe with one of the switches below to ask the person and to show how it
 //! goes; the window then runs the installer again, silently ([`program`]). An
 //! update from inside UDM shows the same window ([`update`]) and never runs the
-//! installer. The rabbit that both of them build is in [`rabbit`].
+//! installer. What both of them show is painted by [`scene`] and moved by [`stage`].
 
-mod rabbit;
+mod scene;
 mod shell;
+mod stage;
 pub mod update;
 
 use std::path::PathBuf;
 
 use slint::ComponentHandle as _;
 
-use crate::{Lang, Material, SetupStage, SetupWindow, Theme, UdmState};
+use crate::{Lang, Material, SetupWindow, Theme, UdmState};
 
 #[cfg(windows)]
 mod program;
@@ -152,7 +153,7 @@ fn dress(
     dark: bool,
     vietnamese: bool,
     offer_season: bool,
-) -> cino_ui::scene::stage::Stage {
+) -> stage::Stage {
     cino_ui::bind_materials!(ui.global::<Material>());
     let material = ui.global::<Material>();
     let accent = ui.global::<Theme>().get_accent();
@@ -166,11 +167,11 @@ fn dress(
     }
     ui.set_season(season.is_some());
     ui.set_material(material.get_kind());
-    cino_ui::bind_setup!(ui, SetupStage, rabbit::mark())
+    stage::Stage::new(ui)
 }
 
 /// The size of the window in ui/setup.slint.
-const SIZE: (f32, f32) = (760.0, 500.0);
+const SIZE: (f32, f32) = (scene::WIDTH, scene::HEIGHT);
 
 /// The window carries its own buttons and says itself where it is dragged.
 fn frame(ui: &SetupWindow) -> slint::Timer {
