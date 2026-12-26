@@ -29,7 +29,7 @@ fn select_backend() -> Result<(), slint::PlatformError> {
     use slint::winit_030::winit::platform::windows::{
         CornerPreference, WindowAttributesExtWindows,
     };
-    crate::kit_frame::select_renderer(|| {
+    crate::kit_frame::select_renderer(false, || {
         slint::BackendSelector::new().with_winit_window_attributes_hook(|attrs| {
             crate::kit_frame::with_icons(attrs.with_corner_preference(CornerPreference::Round))
         })

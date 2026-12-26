@@ -262,14 +262,16 @@ pub fn with_icons(
 /// Same hook as `cino_ui::windows::select_backend` plus the UDM window
 /// class, which `first_frame` (installed here, on the UI thread, before
 /// any window exists) paints in the theme color at the first show.
-pub fn select_backend() {
+///
+/// `on_cpu` is the person's choice to go without the graphics card.
+pub fn select_backend(on_cpu: bool) {
     #[cfg(windows)]
     {
         use slint::winit_030::winit::platform::windows::{
             CornerPreference, WindowAttributesExtWindows,
         };
         crate::first_frame::install();
-        let selected = select_renderer(|| {
+        let selected = select_renderer(on_cpu, || {
             slint::BackendSelector::new().with_winit_window_attributes_hook(|attrs| {
                 with_icons(attrs.with_corner_preference(CornerPreference::Round))
                     .with_class_name(crate::first_frame::WINDOW_CLASS)
@@ -293,6 +295,7 @@ static CPU_DRAWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 /// empty window. Whoever sets `SLINT_BACKEND` gets what they name.
 #[cfg(windows)]
 pub fn select_renderer(
+    on_cpu: bool,
     backend: impl Fn() -> slint::BackendSelector,
 ) -> Result<(), slint::PlatformError> {
     use std::sync::atomic::Ordering;
@@ -300,7 +303,9 @@ pub fn select_renderer(
         CPU_DRAWS.store(asked.contains("software"), Ordering::Relaxed);
         return backend().select();
     }
-    if let Some(card) = cino_ui::windows::graphics() {
+    if on_cpu {
+        tracing::info!("the graphics card is not used, as set");
+    } else if let Some(card) = cino_ui::windows::graphics() {
         match backend().require_wgpu_30(card).select() {
             Ok(()) => return Ok(()),
             Err(error) => tracing::warn!(%error, "the graphics card cannot draw"),
@@ -341,6 +346,19 @@ pub fn backdrop_is_active_glass() -> bool {
     #[cfg(not(windows))]
     {
         false
+    }
+}
+
+/// Whether this PC has a graphics card to go without: `asked` is the setting.
+pub fn has_card(asked: bool) -> bool {
+    #[cfg(windows)]
+    {
+        asked || !CPU_DRAWS.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = asked;
+        true
     }
 }
 

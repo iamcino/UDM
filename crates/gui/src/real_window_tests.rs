@@ -118,7 +118,7 @@ fn print_window(hwnd: HWND) -> (Vec<u8>, u32, u32) {
 fn real_window_frames() {
     let dir = PathBuf::from(std::env::var_os("UDM_REAL_WINDOW_DIR").expect("UDM_REAL_WINDOW_DIR"));
     std::fs::create_dir_all(&dir).unwrap();
-    crate::kit_frame::select_backend();
+    crate::kit_frame::select_backend(false);
     let ui = AppWindow::new().unwrap();
     fill(&ui, 0, 0, samples());
     ui.set_chrome_active(true);

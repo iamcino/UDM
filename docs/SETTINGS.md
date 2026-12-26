@@ -17,6 +17,7 @@ Settings save as soon as you change them; there is no Save button. They stay on 
 | Open hidden in the tray | Off | |
 | When you close the window | Keep in tray | UDM keeps downloading. Choose Quit if you prefer. |
 | Minimizing also goes to the tray | Off | |
+| Save memory | Off | UDM draws without the graphics card, so it needs far less memory. Motion is less smooth and Glass is not see-through. Counts from the next start. Not shown on a PC without a graphics card, where UDM does this anyway. |
 | Show a Windows notification | On | When a download finishes or fails for good. Click it to open the file or its folder. |
 | Open the file | Off | When a download finishes. |
 | Extract archives | Off | ZIP, 7z, RAR and TAR, into a folder next to the archive, which stays. See below. |

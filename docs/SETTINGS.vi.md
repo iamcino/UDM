@@ -17,6 +17,7 @@ Cài đặt tự lưu ngay khi bạn thay đổi, không có nút Lưu. Tất c�
 | Mở ẩn trong khay hệ thống | Tắt | |
 | Khi đóng cửa sổ | Thu vào khay | UDM vẫn tải tiếp. Chọn thoát hẳn nếu muốn. |
 | Thu nhỏ cũng vào khay | Tắt | |
+| Tiết kiệm bộ nhớ | Tắt | UDM vẽ không dùng card đồ họa nên cần ít bộ nhớ hơn nhiều. Chuyển động kém mượt hơn và theme Kính không trong. Áp dụng từ lần mở sau. Máy không có card đồ họa thì UDM đã làm vậy sẵn nên không hiện mục này. |
 | Hiện thông báo của Windows | Bật | Khi tải xong hoặc lỗi hẳn. Bấm vào thông báo để mở tệp hoặc thư mục. |
 | Tự mở tệp | Tắt | Khi tải xong. |
 | Tự giải nén | Tắt | ZIP, 7z, RAR và TAR, vào thư mục cạnh tệp nén. Tệp nén vẫn còn. Xem bên dưới. |
