@@ -1,4 +1,5 @@
 name: Trial, memory in the tray
+concurrency: { group: trial, cancel-in-progress: true }
 on:
   push:
     branches: ['claude/trial-tray-*']

@@ -52,6 +52,7 @@ pub fn bring_back(g: &std::rc::Rc<crate::state::Gui>, ui: &crate::AppWindow) {
             return;
         }
         let hwnd = crate::win32_theme::hwnd_of(ui.window());
+        crate::kit_frame::dress_again(ui.window());
         // Slint makes it where the old one was, which for a maximized or a
         // minimized window is not the place to go back to.
         if maximized || crate::win32_theme::at_iconic_rect(hwnd) {

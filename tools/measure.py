@@ -14,7 +14,7 @@ def windows(pid):
     @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
     def each(h, _):
         c = ctypes.create_unicode_buffer(64); u.GetClassNameW(h, c, 64); q = w.DWORD(); u.GetWindowThreadProcessId(h, ctypes.byref(q))
-        if q.value == pid and c.value == "UDM.Window": out.append((h, bool(u.IsWindowVisible(h)), bool(u.IsZoomed(h))))
+        if q.value == pid and c.value in ("UDM.Window", "Window Class"): out.append((h, bool(u.IsWindowVisible(h)), bool(u.IsZoomed(h))))
         return True
     u.EnumWindows(each, 0); return out
 def until(f, s=30):

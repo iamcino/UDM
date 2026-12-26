@@ -256,6 +256,23 @@ pub fn with_icons(
         .with_taskbar_icon(exe_icon(TASKBAR_ICON_DIP))
 }
 
+/// What [`select_backend`] gives every window, for the main window when Slint has
+/// made it anew: that one comes without.
+pub fn dress_again(window: &slint::Window) {
+    #[cfg(windows)]
+    {
+        use slint::winit_030::winit::platform::windows::{CornerPreference, WindowExtWindows as _};
+        use slint::winit_030::WinitWindowAccessor as _;
+        window.with_winit_window(|w| {
+            w.set_corner_preference(CornerPreference::Round);
+            w.set_window_icon(exe_icon(TITLE_ICON_DIP));
+            w.set_taskbar_icon(exe_icon(TASKBAR_ICON_DIP));
+        });
+    }
+    #[cfg(not(windows))]
+    let _ = window;
+}
+
 /// Select the winit backend with the round corner preference at HWND
 /// creation. Must run before the first Slint component is created.
 ///

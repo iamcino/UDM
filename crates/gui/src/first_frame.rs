@@ -28,6 +28,11 @@ use std::cell::Cell;
 #[cfg(windows)]
 pub const WINDOW_CLASS: &str = "UDM.Window";
 
+/// The class winit gives a window without one: the main window when it comes back
+/// from the tray, because Slint makes it anew without the backend hook.
+#[cfg(windows)]
+const REMADE_CLASS: &str = "Window Class";
+
 thread_local! {
     // UI-thread state: windows, theme funnel and erase all run there.
     // Product default dark until the funnel reports the real theme.
@@ -58,7 +63,7 @@ pub fn install() {
 
 #[cfg(windows)]
 mod imp {
-    use super::{BACKGROUND, WINDOW_CLASS};
+    use super::{BACKGROUND, REMADE_CLASS, WINDOW_CLASS};
     use std::cell::Cell;
     use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows_sys::Win32::Graphics::Gdi::{CreateSolidBrush, DeleteObject, FillRect, HDC};
@@ -97,7 +102,8 @@ mod imp {
         let mut buf = [0u16; 64];
         // SAFETY: buf outlives the call and its length is passed.
         let n = unsafe { GetClassNameW(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
-        n > 0 && String::from_utf16_lossy(&buf[..n as usize]) == WINDOW_CLASS
+        let class = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
+        class == WINDOW_CLASS || class == REMADE_CLASS
     }
 
     fn arm(hwnd: HWND, state: usize) {
