@@ -90,7 +90,9 @@ def main(argv=None):
                     range_spec = local_tip
                 if range_spec:
                     print(f"Author guard: asserting {range_spec} for '{remote}'...")
-                    result = subprocess.run(["python", "tools/assert_main_authors.py", range_spec])
+                    # The whole history of an empty remote has one older committer address.
+                    strict = ["--strict-identity"] if ".." in range_spec else []
+                    result = subprocess.run([sys.executable, "tools/assert_main_authors.py", *strict, range_spec])
                     if result.returncode != 0:
                         raise RuntimeError(f"author guard: range {range_spec} is not fully Cino-authored - push to main blocked")
         print(f"Pushing branch '{branch}' to '{remote_a}' and '{remote_b}'...")

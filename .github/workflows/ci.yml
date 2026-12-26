@@ -121,7 +121,7 @@ jobs:
 
   # ------------------------------------------------------------ author guard
   # Backstop for the author-guard ruling (Cino 2026-12-07; identity set widened
-  # 2026-12-11 to both of Cino's emails): every commit entering main is Cino-authored. The land path asserts the exact push range before the push
+  # 2026-12-11 to all of Cino's emails): every commit entering main is Cino-authored and -committed. The land path asserts the exact push range before the push
   # (tools/push-both.py); this job re-checks the pushed range on GitHub. Mainline pushes only,
   # never allowed to fail. Twin of the GitLab author-guard job.
   author-guard:
@@ -156,6 +156,8 @@ jobs:
           #                    HEAD~N window itself; the script's own SHA~50 fallback is reached
           #                    only if the anchor is NOT an ancestor of SHA (a history rewrite
           #                    past the anchor), which needs a new anchor ruling anyway.
+          # The committer is checked too, except in the anchor-bounded form: one commit of
+          # 2026-12-08 behind it has another committer address.
           set -euo pipefail
           test -f tools/assert_main_authors.py || { echo "tools/assert_main_authors.py is missing"; exit 2; }
           test -f tools/author_guard_anchor.txt || { echo "tools/author_guard_anchor.txt is missing"; exit 2; }
@@ -171,7 +173,7 @@ jobs:
             fi
             if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
               echo "author guard range: $BEFORE..$AFTER"
-              python3 tools/assert_main_authors.py "$BEFORE..$AFTER"
+              python3 tools/assert_main_authors.py --strict-identity "$BEFORE..$AFTER"
             else
               echo "author guard: BEFORE unresolvable (force-push), anchor-bounded range to $AFTER"
               python3 tools/assert_main_authors.py "$AFTER"
