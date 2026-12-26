@@ -2,6 +2,20 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.15.1
+
+### Changed
+
+- **Save memory** in Settings makes UDM draw without the graphics card, so it uses less memory, a little less smoothly. Off until you turn it on, and only shown on PCs with a graphics card.
+- When an update fails, UDM says why and offers the download page.
+
+### Fixed
+
+- UDM announces a new version only once it can be downloaded.
+- An update no longer stops because your browser still uses a UDM file.
+- If a download site is down or sends a damaged file, the update comes from the other site.
+- If an antivirus takes the new version away, UDM goes back to the one you had.
+
 ## 0.15.0
 
 ### Changed

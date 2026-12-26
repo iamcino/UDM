@@ -2,6 +2,20 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.15.1
+
+### Thay đổi
+
+- Mục **Tiết kiệm bộ nhớ** trong Cài đặt cho UDM vẽ không cần card đồ họa, tốn ít bộ nhớ hơn và kém mượt hơn một chút. Mục này tắt sẵn và chỉ hiện trên máy có card đồ họa.
+- Khi cập nhật lỗi, UDM nói rõ lý do và có nút mở trang tải.
+
+### Sửa lỗi
+
+- UDM chỉ báo bản mới khi đã tải được bản đó.
+- Cập nhật không còn dừng giữa chừng vì trình duyệt đang dùng một file của UDM.
+- Nếu một trang tải gặp sự cố hoặc gửi file hỏng, UDM lấy bản cập nhật từ trang còn lại.
+- Nếu phần mềm diệt virus lấy mất bản mới, UDM trở lại bản bạn đang dùng.
+
 ## 0.15.0
 
 ### Thay đổi
