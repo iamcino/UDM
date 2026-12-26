@@ -231,14 +231,17 @@ upgrade journey is required only when the diff touches the installer
 (`packaging/windows/installer.nsi`, `packaging/windows/build.py`) or the
 updater module (`crates/core/src/updater.rs`).
 
-A version bump updates these eight files together, and is a separate commit from
+A version bump updates these seven files together, and is a separate commit from
 the release job: `Cargo.toml`, `Cargo.lock`, `CHANGELOG.md`, `CHANGELOG.vi.md`,
-`docs/BUILD.md`, `docs/OPERATIONS.md`, `packaging/windows/installer.nsi`, and
-`version.json` (`versionName` is the new version and `versionCode` increases by 1). The extension has its own version.
+`docs/BUILD.md`, `docs/OPERATIONS.md`, and `packaging/windows/installer.nsi`.
+The extension has its own version.
 
 A release is: the tag on main on both hosts, dispatch `release.yml` for it on
 GitHub (approve the `release` Environment), then run the GitLab `release` job on
-the tag pipeline to mirror it.
+the tag pipeline to mirror it. Last, once both hosts have the files, `version.json`
+on main gets the new `versionName` and a `versionCode` one higher, in a commit of its own.
+UDM up to 0.15.0 reads that file and offers its version at once, so it must not
+change earlier. Newer builds ask for the latest release and do not read it.
 
 The workflows describe automation, not release approval. 
 The authenticated updater is part of the engine and the desktop app (and

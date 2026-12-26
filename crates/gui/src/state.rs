@@ -241,6 +241,8 @@ pub struct Gui {
     /// handle is not `Send`); the popover's error state reads it. The
     /// automatic path stays silent by design and never writes it.
     pub update_check_failed: Arc<AtomicBool>,
+    /// How the last check of either kind ended; it decides when the next one is due.
+    update_last_failed: Arc<AtomicBool>,
     /// CATEGORIES sidebar rows: All, each effective rule, Finished, Unfinished.
     pub category_nav: Rc<VecModel<CategoryNav>>,
     /// Settings category-editor rows: one per effective rule, in rule order.
@@ -285,22 +287,32 @@ pub struct UpdateSchedule {
     pub startup_pending: bool,
     armed: bool,
     last_on: bool,
+    /// Checks that failed one after another.
+    failures: usize,
 }
 
 /// The periodic check interval: every 6 hours while the app runs.
 const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
 
+/// After a failed check the next ones come sooner, then every 6 hours again.
+const CHECK_AGAIN: [Duration; 3] = [
+    Duration::from_secs(60),
+    Duration::from_secs(5 * 60),
+    Duration::from_secs(30 * 60),
+];
+
 /// Pure due decision. A check is due only when checks resolve ON, nothing
 /// is in flight, and either the one-shot startup check is still owed or a
-/// full 6-hour window has elapsed since `clock_base`.
+/// full `interval` has elapsed since `clock_base`.
 pub(crate) fn update_check_due(
     now: Instant,
     clock_base: Instant,
+    interval: Duration,
     startup_pending: bool,
     running: bool,
     resolved_on: bool,
 ) -> bool {
-    resolved_on && !running && (startup_pending || now.duration_since(clock_base) >= CHECK_INTERVAL)
+    resolved_on && !running && (startup_pending || now.duration_since(clock_base) >= interval)
 }
 
 impl UpdateSchedule {
@@ -310,6 +322,7 @@ impl UpdateSchedule {
             startup_pending: false,
             armed: false,
             last_on: false,
+            failures: 0,
         }
     }
 
@@ -335,10 +348,24 @@ impl UpdateSchedule {
         self.startup_pending = false;
     }
 
+    fn note_check_end(&mut self, failed: bool) {
+        self.failures = if failed { self.failures + 1 } else { 0 };
+    }
+
+    /// From the start of the last check to the next.
+    fn interval(&self) -> Duration {
+        self.failures
+            .checked_sub(1)
+            .and_then(|nth| CHECK_AGAIN.get(nth))
+            .copied()
+            .unwrap_or(CHECK_INTERVAL)
+    }
+
     fn due(&self, now: Instant, running: bool, resolved_on: bool) -> bool {
         update_check_due(
             now,
             self.clock_base,
+            self.interval(),
             self.startup_pending,
             running,
             resolved_on,
@@ -435,6 +462,7 @@ pub fn setup(
         update_apply_running: Arc::new(AtomicBool::new(false)),
         update_window: RefCell::new(None),
         update_check_failed: Arc::new(AtomicBool::new(false)),
+        update_last_failed: Arc::new(AtomicBool::new(false)),
         category_nav: category_nav.clone(),
         category_rules: category_rules.clone(),
         category_cache: RefCell::new(CategoryCache::new()),
@@ -848,6 +876,9 @@ pub fn setup(
     let g = gui.clone();
     ui.on_open_log(move || shell_open(&g.engine.paths().log_file, false));
     ui.on_open_github(move || shell_open_url("https://github.com/iamcino/udm"));
+    ui.on_update_download_page(move || {
+        shell_open_url("https://github.com/iamcino/udm/releases/latest")
+    });
     ui.on_open_gitlab(move || shell_open_url("https://gitlab.com/cino-group/udm"));
     ui.on_open_chrome_store(move || shell_open_url(CHROME_WEB_STORE_URL));
     ui.on_open_edge_store(move || shell_open_url(EDGE_ADDONS_URL));
@@ -4795,10 +4826,13 @@ fn start_update_check(g: &Rc<Gui>) {
     let running = g.update_check_running.clone();
     let offered = g.update_offered.clone();
     let failed = g.update_check_failed.clone();
+    let last_failed = g.update_last_failed.clone();
+    ui.set_update_by_hand(false);
     std::thread::spawn(move || {
         let outcome = run_check_blocking(&layout);
         let _ = slint::invoke_from_event_loop(move || {
             failed.store(outcome.kind == CheckKind::Failed, Ordering::SeqCst);
+            last_failed.store(outcome.kind == CheckKind::Failed, Ordering::SeqCst);
             if let Ok(mut slot) = offered.lock() {
                 *slot = offer_after_manual(outcome.kind, outcome.version.clone());
             }
@@ -4808,10 +4842,25 @@ fn start_update_check(g: &Rc<Gui>) {
             };
             ui.set_update_check_busy(false);
             ui.set_update_available(outcome.kind == CheckKind::Available);
-            ui.set_update_result(ui.invoke_translate(SharedString::from(outcome.notice)));
+            ui.set_update_by_hand(outcome.kind == CheckKind::Failed);
+            ui.set_update_result(told(&ui, &outcome).into());
             running.store(false, Ordering::SeqCst);
         });
     });
+}
+
+/// What a check found, in the language of the window.
+fn told(ui: &AppWindow, outcome: &usagi::updater::CheckOutcome) -> String {
+    match (&outcome.version, outcome.kind) {
+        (Some(version), CheckKind::Available) if ui.get_language_index() == 1 => {
+            format!("Có bản mới {version}.")
+        }
+        (Some(version), CheckKind::Available) => format!("Version {version} is available."),
+        (_, CheckKind::AlreadyCurrent | CheckKind::NoAcceptableUpdate) => ui
+            .invoke_translate("You have the latest version.".into())
+            .into(),
+        _ => ui.invoke_translate(outcome.notice.as_str().into()).into(),
+    }
 }
 
 fn run_check_blocking(layout: &InstallLayout) -> usagi::updater::CheckOutcome {
@@ -4858,6 +4907,9 @@ fn poll_update_checks(g: &Rc<Gui>) {
     let was_running = *g.was_check_running.borrow();
     if was_running && !running {
         refresh_update_badge(g);
+        g.update_schedule
+            .borrow_mut()
+            .note_check_end(g.update_last_failed.load(Ordering::SeqCst));
     }
     *g.was_check_running.borrow_mut() = running;
 
@@ -4899,9 +4951,11 @@ fn start_automatic_check(g: &Rc<Gui>) {
     let weak = g.ui.clone();
     let running = g.update_check_running.clone();
     let offered = g.update_offered.clone();
+    let last_failed = g.update_last_failed.clone();
     std::thread::spawn(move || {
         let outcome = run_check_blocking(&layout);
         let _ = slint::invoke_from_event_loop(move || {
+            last_failed.store(outcome.kind == CheckKind::Failed, Ordering::SeqCst);
             match automatic_offer(outcome.kind, outcome.version.clone()) {
                 AutomaticOffer::Set(version) => {
                     if let Ok(mut slot) = offered.lock() {
@@ -4909,9 +4963,8 @@ fn start_automatic_check(g: &Rc<Gui>) {
                     }
                     if let Some(ui) = weak.upgrade() {
                         ui.set_update_available(true);
-                        ui.set_update_result(
-                            ui.invoke_translate(SharedString::from(outcome.notice.clone())),
-                        );
+                        ui.set_update_by_hand(false);
+                        ui.set_update_result(told(&ui, &outcome).into());
                     }
                 }
                 AutomaticOffer::Clear => {
@@ -5023,8 +5076,8 @@ fn install_update(g: &Rc<Gui>, version: String) {
             if let Some(ui) = weak.upgrade() {
                 ui.set_update_check_busy(false);
                 if let Err(trouble) = &result {
-                    let message = SharedString::from(trouble.message());
-                    ui.set_update_result(ui.invoke_translate(message));
+                    ui.set_update_by_hand(true);
+                    ui.set_update_result(trouble.in_short(ui.get_language_index() != 1).into());
                 }
             }
             // main.rs starts the new exe only after the engine has shut down,
@@ -5821,6 +5874,7 @@ pub(crate) fn gui_for_test_with_ui(
         update_apply_running: Arc::new(AtomicBool::new(false)),
             update_window: RefCell::new(None),
         update_check_failed: Arc::new(AtomicBool::new(false)),
+        update_last_failed: Arc::new(AtomicBool::new(false)),
         category_nav,
         category_rules,
         category_cache: RefCell::new(CategoryCache::new()),
@@ -8052,9 +8106,9 @@ mod update_schedule_tests {
         let t0 = Instant::now();
         // Even with the startup flag owed and a long window elapsed, OFF is
         // never due.
-        assert!(!update_check_due(t0, t0, true, false, false));
-        assert!(!update_check_due(t0 + SIX_H * 2, t0, true, false, false));
-        assert!(!update_check_due(t0 + SIX_H * 2, t0, false, false, false));
+        assert!(!update_check_due(t0, t0, SIX_H, true, false, false));
+        assert!(!update_check_due(t0 + SIX_H * 2, t0, SIX_H, true, false, false));
+        assert!(!update_check_due(t0 + SIX_H * 2, t0, SIX_H, false, false, false));
         // Arming while OFF never owes a startup check.
         let mut s = UpdateSchedule::new(t0);
         s.observe(t0, false);
@@ -8091,6 +8145,26 @@ mod update_schedule_tests {
         assert!(!s.due(t1, false, true));
         assert!(!s.due(t1 + SIX_H - ONE_S, false, true));
         assert!(s.due(t1 + SIX_H, false, true));
+    }
+
+    #[test]
+    fn a_failed_check_is_tried_again_soon() {
+        let mut now = Instant::now();
+        let mut s = UpdateSchedule::new(now);
+        s.observe(now, true);
+        for minutes in [1, 5, 30, 6 * 60, 6 * 60] {
+            s.note_check_start(now);
+            s.note_check_end(true);
+            let wait = Duration::from_secs(minutes * 60);
+            assert!(!s.due(now + wait - ONE_S, false, true), "{minutes}");
+            now += wait;
+            assert!(s.due(now, false, true), "{minutes}");
+        }
+        s.note_check_start(now);
+        s.note_check_end(false);
+        assert!(!s.due(now + SIX_H - ONE_S, false, true));
+        s.note_check_end(true);
+        assert!(s.due(now + Duration::from_secs(60), false, true));
     }
 
     #[test]
@@ -8151,9 +8225,9 @@ mod update_schedule_tests {
     #[test]
     fn running_is_never_due() {
         let t0 = Instant::now();
-        assert!(!update_check_due(t0, t0, true, true, true));
-        assert!(!update_check_due(t0 + SIX_H * 2, t0, true, true, true));
-        assert!(!update_check_due(t0 + SIX_H * 2, t0, false, true, true));
+        assert!(!update_check_due(t0, t0, SIX_H, true, true, true));
+        assert!(!update_check_due(t0 + SIX_H * 2, t0, SIX_H, true, true, true));
+        assert!(!update_check_due(t0 + SIX_H * 2, t0, SIX_H, false, true, true));
     }
 
     #[test]
@@ -8162,12 +8236,13 @@ mod update_schedule_tests {
         assert!(!update_check_due(
             t0 + SIX_H - ONE_S,
             t0,
+            SIX_H,
             false,
             false,
             true
         ));
-        assert!(update_check_due(t0 + SIX_H, t0, false, false, true));
-        assert!(update_check_due(t0 + SIX_H + ONE_S, t0, false, false, true));
+        assert!(update_check_due(t0 + SIX_H, t0, SIX_H, false, false, true));
+        assert!(update_check_due(t0 + SIX_H + ONE_S, t0, SIX_H, false, false, true));
     }
 
     /// Rev.3 trace (i): start OFF at T0, flip ON at T1 at least 6h after T0.

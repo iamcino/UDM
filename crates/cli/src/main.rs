@@ -318,7 +318,7 @@ enum UpdateCommand {
     },
     /// Check for an update now. With checks resolved off this reports that
     /// checks are disabled and opens no socket. With checks resolved on it
-    /// reads `version.json` from both release hosts and reports whether a
+    /// asks both release hosts for the latest release and reports whether a
     /// newer acceptable build is published. A check stores nothing and
     /// downloads nothing; applying an update is a separate, explicit
     /// action. A readable version below the minimum is a successful
@@ -333,8 +333,12 @@ enum UpdateCommand {
     /// file; the replaced files stay as `.old` backups until the next
     /// UDM start removes them. Restart UDM afterwards to run the new
     /// build. A version below the minimum is refused before any
-    /// download.
-    Apply,
+    /// download. An exit code from 20 up says why nothing was installed.
+    Apply {
+        /// Install exactly this version, which has to be newer than this build.
+        #[arg(long, value_name = "VERSION")]
+        to: Option<String>,
+    },
 }
 
 #[derive(ValueEnum, Clone, Copy, Debug)]
@@ -824,7 +828,7 @@ async fn cmd_update(args: UpdateArgs) -> Result<ExitCode> {
         UpdateCommand::Pin => cmd_update_pin(),
         UpdateCommand::Checks { state } => cmd_update_checks(state),
         UpdateCommand::Check => cmd_update_check(),
-        UpdateCommand::Apply => cmd_update_apply(),
+        UpdateCommand::Apply { to } => cmd_update_apply(to),
     }
 }
 
@@ -862,6 +866,9 @@ fn cmd_update_check() -> Result<ExitCode> {
         .unwrap_or(0);
     let outcome = usagi::updater::run_check(&layout, now_unix);
     println!("{}", outcome.notice);
+    if !outcome.detail.is_empty() {
+        println!("{}", outcome.detail);
+    }
     // The check ran and reported; only a failed check (transport, HTTP,
     // local I/O) is a command failure. A disabled check exits 0 by
     // design.
@@ -876,8 +883,18 @@ fn cmd_update_check() -> Result<ExitCode> {
 /// is no staged candidate and no journal). The checks flag governs
 /// checks, not this explicit act. A build already current changes
 /// nothing on disk.
-fn cmd_update_apply() -> Result<ExitCode> {
+fn cmd_update_apply(to: Option<String>) -> Result<ExitCode> {
     let layout = install_layout()?;
+    if let Some(version) = to {
+        if !usagi::updater::is_newer(&version) {
+            eprintln!(
+                "UDM-cli: {version} is not newer than version {}",
+                usagi::VERSION
+            );
+            return Ok(ExitCode::from(1));
+        }
+        return Ok(install_version(&layout, &version));
+    }
     let found = match usagi::updater::latest() {
         Ok(found) => found,
         Err(e) => {
@@ -899,18 +916,22 @@ fn cmd_update_apply() -> Result<ExitCode> {
         }
         usagi::updater::ApplyChoice::Install(version) => version,
     };
-    match usagi::updater::download_and_install(&layout, &version, &|_| {}) {
+    Ok(install_version(&layout, &version))
+}
+
+fn install_version(layout: &InstallLayout, version: &str) -> ExitCode {
+    match usagi::updater::download_and_install(layout, version, &|_| {}) {
         Ok(()) => {
             // An administrator's run is the only one that can clear up after an
             // update of a UDM that was installed for everyone.
-            usagi::updater::clear_replaced_files(&layout);
+            usagi::updater::clear_replaced_files(layout);
             println!("update applied: version {version}");
             println!("restart UDM to run the new build");
-            Ok(ExitCode::SUCCESS)
+            ExitCode::SUCCESS
         }
         Err(f) => {
             eprintln!("UDM-cli: {}", f.message());
-            Ok(ExitCode::from(1))
+            ExitCode::from(f.exit_code())
         }
     }
 }

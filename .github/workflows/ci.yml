@@ -47,7 +47,7 @@ jobs:
           RUSTUP_TOOLCHAIN: stable
           CARGO_MANIFEST_DIR: ${{ github.workspace }}/crates/core
         run: |
-          CARGO_PKG_VERSION="$(python3 -c "import json; print(json.load(open('version.json'))['latestWinVersion']['versionName'])")"
+          CARGO_PKG_VERSION="$(python3 -c "import tomllib; print(tomllib.load(open('Cargo.toml', 'rb'))['workspace']['package']['version'])")"
           export CARGO_PKG_VERSION
           for name in no_telemetry changelog_sections; do
             rustc --edition 2021 --test "crates/core/tests/$name.rs" -o "$RUNNER_TEMP/$name"
@@ -275,6 +275,11 @@ jobs:
         env:
           TESTS: ${{ needs.changes.outputs.engine }}
         run: python tools/ci-path-filter.py --run engine
+      # The updater against the real hosts: finds, downloads, checks and installs
+      # the latest release, with one host sending rubbish and a locked .old file.
+      - name: Update from the published release
+        if: ${{ needs.changes.outputs.engine != '' && needs.changes.outputs.update == 'true' }}
+        run: cargo test -p usagi --lib --locked --no-default-features -- --ignored --exact --nocapture updater::tests::the_published_release_installs
 
   # ------------------------------------------------------------------- app
   windows-msvc:

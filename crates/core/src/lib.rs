@@ -49,7 +49,7 @@
 //! | [`request_context`] | Captured browser request context (filtered, DPAPI-sealed at rest). |
 //! | [`media`] | HLS/DASH manifest parsing, original-object transfer planning and plain encryption/DRM refusal. |
 //! | [`paths`] | Data and default download location discovery, including legacy fallbacks. |
-//! | [`updater`] | Update check via version.json on both hosts, per-file SHA-256 sidecar + Authenticode SPKI gate, rename swap. |
+//! | [`updater`] | Update check via the latest release of both hosts, per-file SHA-256 sidecar + Authenticode SPKI gate, rename swap. |
 //! | [`error`] | Shared errors. |
 //! | [`util`] | Filename, path, byte-count and duration helpers. |
 //!

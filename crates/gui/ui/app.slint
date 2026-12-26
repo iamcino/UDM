@@ -325,6 +325,7 @@ export component AppWindow inherits Window {
     in-out property <bool> update-available: false;
     in-out property <bool> update-check-busy: false;
     in-out property <string> update-result: "";
+    in-out property <bool> update-by-hand: false;
 
     // A4 clipboard intake: opt-in mirror of the Settings checkbox. Off by
     // default; the toggle is an immediate callback, never Save-gated.
@@ -401,6 +402,7 @@ export component AppWindow inherits Window {
     callback set-browser-hint-dismissed;
     callback set-firefox-update-clicked;
     callback update-check-clicked;
+    callback update-download-page;
     callback update-apply-clicked;
     callback open-data-dir;
     callback open-log;
@@ -710,8 +712,10 @@ export component AppWindow inherits Window {
                             update-available <=> root.update-available;
                             update-check-busy <=> root.update-check-busy;
                             update-result <=> root.update-result;
+                            update-by-hand <=> root.update-by-hand;
                             checks-toggled(on) => { root.set-checks-toggled(on); }
                             check-clicked => { root.update-check-clicked(); }
+                            download-page => { root.update-download-page(); }
                             apply-clicked => { root.update-apply-clicked(); }
                             clipboard-monitor <=> root.set-clipboard-monitor;
                             clipboard-monitor-toggled(on) => { root.set-clipboard-monitor-toggled(on); }

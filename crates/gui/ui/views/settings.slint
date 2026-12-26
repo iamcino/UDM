@@ -617,8 +617,11 @@ export component SettingsView inherits Rectangle {
     in-out property <bool> update-available;
     in-out property <bool> update-check-busy;
     in-out property <string> update-result;
+    // A check or an install failed: the release page is the way round it.
+    in-out property <bool> update-by-hand;
     callback checks-toggled(bool);
     callback check-clicked;
+    callback download-page;
     callback apply-clicked;
     // A4 clipboard & drop intake: the monitor is an immediate opt-in like
     // checks-toggled; the drop target opens only from its explicit button.
@@ -1523,6 +1526,12 @@ export component SettingsView inherits Rectangle {
                                     primary: true;
                                     compact: true;
                                     clicked => { root.apply-clicked(); }
+                                }
+                                if root.update-by-hand && !root.update-check-busy: ActionButton {
+                                    outlined: true;
+                                    label: I18n.tr("Download page");
+                                    compact: true;
+                                    clicked => { root.download-page(); }
                                 }
                                 ActionButton {
                                     outlined: true;
