@@ -467,6 +467,11 @@ pub struct TaskRecord {
 }
 
 impl TaskRecord {
+    /// Paused by a restart or a crash, not by the user.
+    pub fn is_interrupted(&self) -> bool {
+        self.state == TaskState::Paused && self.error.as_deref() == Some(super::INTERRUPTED)
+    }
+
     /// Pre-S2 routing could have stored an internal Alt-Svc port as a URL.
     /// Exact original identity is safe; any divergence is ambiguous because
     /// the legacy scalar may have lost an earlier H3 observation.

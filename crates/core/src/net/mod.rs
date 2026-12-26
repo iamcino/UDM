@@ -6,6 +6,7 @@ pub mod gauge;
 pub mod h3;
 pub mod http12;
 pub mod lane;
+pub mod online;
 pub mod stack;
 pub mod tls;
 

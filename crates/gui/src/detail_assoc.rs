@@ -1755,6 +1755,7 @@ mod tests {
             } else {
                 None
             },
+            retry_in: None,
             transport: None,
             transport_summary: TransportSummary::Unknown,
             paths: Vec::new(),

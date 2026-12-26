@@ -191,6 +191,8 @@ pub struct Gui {
     /// command time; the next poll re-issues the focus token once it does.
     pub(crate) queue_page: RefCell<crate::queue_page::Shown>,
     pub(crate) after_done: RefCell<crate::after_done::AfterDone>,
+    /// No download of the last session waits for an answer any more.
+    pub(crate) carried_on: std::cell::Cell<bool>,
     pub(crate) unpacker: RefCell<crate::unpack::Unpacker>,
     pub(crate) taskbar: RefCell<crate::taskbar::Button>,
     pub(crate) land: RefCell<crate::land::Land>,
@@ -411,6 +413,7 @@ pub fn setup(
         quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
         queue_page: RefCell::default(),
         after_done: RefCell::default(),
+        carried_on: Default::default(),
         unpacker: RefCell::default(),
         taskbar: RefCell::default(),
         land: RefCell::default(),
@@ -697,6 +700,7 @@ pub fn setup(
     let g = gui.clone();
     crate::queue_page::wire(ui, &g);
     crate::after_done::wire(ui, &g);
+    crate::carry_on::wire(ui, &g);
     crate::net_page::wire(ui, &g);
     crate::land::wire(ui, &g);
     ui.on_menu_command(move |id| {
@@ -919,6 +923,7 @@ pub fn setup(
             poll_toast_clicks(&poll_gui);
             crate::unpack::poll(&poll_gui);
             crate::after_done::tick(&poll_gui);
+            crate::carry_on::tick(&poll_gui);
             refresh(&poll_gui);
         },
     );
@@ -2779,9 +2784,10 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
                 finished.push((id, task_display_name(g, id)));
             }
             Event::TaskFailed { id, error } => {
-                tell(g, format!("task #{id}: {error}"), true);
-                // A failure that will be tried again by itself is not news yet.
+                // A failure that will be tried again by itself is not news yet:
+                // its row says when.
                 if g.engine.auto_retry_in(id).is_none() {
+                    tell(g, format!("task #{id}: {error}"), true);
                     failed.push(task_display_name(g, id));
                 }
             }
@@ -3128,15 +3134,37 @@ pub(crate) fn transport_labels(s: &TaskSnapshot, vietnamese: bool) -> (&'static 
 /// task working through a stall must read as retrying, not frozen.
 /// Why the task failed, translated when the reason has words for it.
 pub(crate) fn error_text(s: &TaskSnapshot, vietnamese: bool) -> String {
-    let error = s.error.as_deref().unwrap_or_default();
-    if vietnamese {
+    let error = match s.error.as_deref() {
+        // The bar of carry_on.rs says it, and no reason is wanted later.
+        None | Some(usagi::store::INTERRUPTED) => return String::new(),
+        Some(error) => error,
+    };
+    let reason = if vietnamese {
         crate::i18n::reason(error, |key| crate::i18n::vi(key).to_string())
     } else {
         error.to_string()
+    };
+    match s.retry_in {
+        Some(wait) => format!("{} \u{b7} {reason}", retry_text(wait, vietnamese)),
+        None => reason,
+    }
+}
+
+/// "Trying again in 4 min": whole minutes, and seconds in the last one.
+fn retry_text(wait: Duration, vietnamese: bool) -> String {
+    let seconds = wait.as_secs() + 1;
+    match (seconds > 60, vietnamese) {
+        (true, true) => format!("Tự thử lại sau {} phút", seconds.div_ceil(60)),
+        (true, false) => format!("Trying again in {} min", seconds.div_ceil(60)),
+        (false, true) => format!("Tự thử lại sau {seconds} giây"),
+        (false, false) => format!("Trying again in {seconds} s"),
     }
 }
 
 fn state_label_with_retry(s: &TaskSnapshot, vietnamese: bool) -> String {
+    if s.retry_in.is_some() {
+        return if vietnamese { "Đang chờ mạng" } else { "Waiting for the network" }.into();
+    }
     match (&s.segment_retry, s.state == TaskState::Downloading) {
         (Some(retry), true) => format!(
             "{} \u{b7} {}",
@@ -3953,6 +3981,7 @@ fn save_settings_with(g: &Rc<Gui>, quiet: bool) {
     s.open_file_on_complete = ui.get_set_open_file_on_complete();
     s.notify_on_finish = ui.get_set_notify_on_finish();
     s.auto_retry = ui.get_set_auto_retry();
+    s.resume_on_start = ui.get_set_resume_on_start();
     s.sounds = usagi::config::SOUND_CHOICES[ui.get_set_sounds().clamp(0, 2) as usize].into();
     crate::sound::choose(&s.sounds, ui.get_theme_family());
     ui.global::<crate::Material>().set_touch_sounds(crate::sound::touches());
@@ -5206,6 +5235,7 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
     ui.set_set_extract_on_complete(s.extract_on_complete);
     ui.set_set_keep_awake(s.keep_awake);
     ui.set_set_auto_retry(s.auto_retry);
+    ui.set_set_resume_on_start(s.resume_on_start);
     ui.set_set_startup_location_warn(crate::startup::exe_in_temp_or_downloads());
     // Wiring W2: the checks checkbox mirrors the flag file as it actually
     // is (like the startup toggle mirrors the registry). Save re-mirrors
@@ -5712,6 +5742,7 @@ pub(crate) fn gui_for_test_with_ui(
         quick_add: RefCell::new(crate::quick_add::QuickAddSession::default()),
         queue_page: RefCell::default(),
         after_done: RefCell::default(),
+        carried_on: Default::default(),
         unpacker: RefCell::default(),
         taskbar: RefCell::default(),
         land: RefCell::default(),
@@ -6199,6 +6230,7 @@ mod s2_render_tests {
             segments_total: 4,
             active_requests: 2,
             error: None,
+            retry_in: None,
             transport: None,
             transport_summary: TransportSummary::Mixed(vec![
                 TransportKind::Http3,

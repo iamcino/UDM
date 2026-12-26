@@ -3344,7 +3344,8 @@ fn fail(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, error: &Error) {
 /// 3. `Failed` stays as it is.
 /// 4. `CANCEL` or `REMOVE` publishes `Canceled`.
 /// 5. A definitive error publishes `Failed` and keeps `record.error`.
-/// 6. `PAUSE`, `SHUTDOWN`, or a clean stop publishes `Paused`.
+/// 6. `PAUSE`, `SHUTDOWN`, or a clean stop publishes `Paused`. `SHUTDOWN` of a
+///    task that was still running marks it `store::INTERRUPTED`.
 ///
 /// Success does not come through here. `completed()` publishes it, and
 /// `finalize_file` already refuses a stale generation.
@@ -3411,6 +3412,11 @@ pub(super) fn publish_exit(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, kind: ExitKi
         Some(text)
     } else {
         record.state = TaskState::Paused;
+        // The next start asks whether to go on with it. Not when the user had
+        // paused it a moment before UDM closed.
+        if reason == stop_reason::SHUTDOWN && prior != TaskState::Paused {
+            record.error = Some(crate::store::INTERRUPTED.to_string());
+        }
         None
     };
     let final_state = record.state;
@@ -3419,7 +3425,8 @@ pub(super) fn publish_exit(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, kind: ExitKi
     // TaskFailed can already tell whether it will be tried again.
     if final_state == TaskState::Failed {
         if let Some(class) = failure_class {
-            ctx.state.arm_auto_retry(cell.id, class);
+            ctx.state
+                .arm_auto_retry(cell.id, class, cell.received.load(Ordering::Relaxed));
         }
     }
     announce_exit(ctx, cell, final_state, failed);

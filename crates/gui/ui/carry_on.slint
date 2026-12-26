@@ -1,0 +1,53 @@
+// The question after UDM was closed, or lost its power, with downloads
+// running: go on with them? src/carry_on.rs decides when it shows.
+
+import { Theme } from "@cino-ui";
+import { I18n } from "i18n.slint";
+import { UdmState } from "state.slint";
+import { ActionButton } from "widgets.slint";
+
+export global CarryOnPage {
+    // How many downloads wait for the answer; 0 hides the bar.
+    in property <int> count;
+    in property <string> message;
+    callback go-on();
+    callback leave();
+}
+
+export component CarryOnBar inherits Rectangle {
+    height: 52px * max(1, UdmState.text-scale);
+    background: UdmState.accent-soft;
+    accessible-role: groupbox;
+    accessible-label: CarryOnPage.message;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 8px;
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            vertical-alignment: center;
+            text: CarryOnPage.message;
+            color: Theme.label;
+            font-size: 13px * UdmState.text-scale;
+            font-weight: 500;
+            overflow: elide;
+        }
+        VerticalLayout {
+            alignment: center;
+            ActionButton {
+                label: I18n.tr("Later");
+                secondary: true;
+                clicked => { CarryOnPage.leave(); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            ActionButton {
+                label: I18n.tr("Continue");
+                primary: true;
+                clicked => { CarryOnPage.go-on(); }
+            }
+        }
+    }
+}

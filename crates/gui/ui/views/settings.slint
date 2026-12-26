@@ -598,6 +598,7 @@ export component SettingsView inherits Rectangle {
     in-out property <bool> extract-on-complete;
     in-out property <bool> keep-awake;
     in-out property <bool> auto-retry;
+    in-out property <bool> resume-on-start;
     // Total speed limit: "Off", the presets, and a stored custom value
     // last when it is not a preset. Built in Rust (speed_limit.rs).
     in property <[string]> speed-limit-options: ["Off"];
@@ -718,6 +719,7 @@ export component SettingsView inherits Rectangle {
     changed extract-on-complete => { root.queue-save(); }
     changed keep-awake => { root.queue-save(); }
     changed auto-retry => { root.queue-save(); }
+    changed resume-on-start => { root.queue-save(); }
     changed speed-limit-index => { root.queue-save(); }
     changed chrome-extension-id => { root.queue-save(); }
 
@@ -1061,9 +1063,15 @@ export component SettingsView inherits Rectangle {
                             SetRow {
                                 glyph: Glyphs.retry;
                                 title: I18n.tr("Try again after an error");
-                                note: I18n.tr("Up to 3 times, 30 seconds apart, when the network fails.");
-                                last: true;
+                                note: I18n.tr("When the network fails, UDM waits for it, up to 12 hours.");
                                 Switch { checked <=> root.auto-retry; }
+                            }
+                            SetRow {
+                                glyph: Glyphs.play;
+                                title: I18n.tr("Continue downloads when UDM opens");
+                                note: I18n.tr("Off: UDM asks first.");
+                                last: true;
+                                Switch { checked <=> root.resume-on-start; }
                             }
                         }
                     }

@@ -21,7 +21,9 @@ Muốn chọn tên, thư mục, danh mục hoặc số kết nối thì để tr
 
 Phần đã tải nằm trong tệp `<tên>.udm.part` ở thư mục tải xuống. UDM chỉ tải tiếp khi máy chủ cho biết đó vẫn đúng là tệp cũ. Nếu máy chủ không hỗ trợ, UDM tải lại từ đầu.
 
-Mạng lỗi thì UDM tự thử lại tối đa 3 lần, cách nhau 30 giây.
+Mất mạng thì UDM chờ và tự tải tiếp khi có mạng lại, tối đa 12 giờ. Liên kết chưa từng tải được gì thì UDM dừng sau vài phút.
+
+Nếu UDM đóng hoặc máy khởi động lại khi đang tải, lần mở sau UDM sẽ hỏi có tải tiếp không. Muốn tải tiếp luôn, bật **Tải tiếp khi mở lại UDM** trong **Cài đặt > Tải xuống**.
 
 ## Liên kết hết hạn
 

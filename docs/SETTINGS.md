@@ -46,7 +46,8 @@ UDM reads archives with the library that comes with Windows, so it depends on yo
 | Connections per download | 8 | More is usually faster; some servers limit them. |
 | Speed limit | None | For all downloads together. |
 | Another limit for part of the day | Off | Replaces the limit above between the times you set, every day. |
-| Try again after an error | On | Up to 3 times, 30 seconds apart, when the network fails. |
+| Try again after an error | On | When the network fails, UDM waits for it, up to 12 hours. |
+| Continue downloads when UDM opens | Off | For downloads that were running when UDM last closed. Off: UDM asks first. |
 
 ## Categories
 

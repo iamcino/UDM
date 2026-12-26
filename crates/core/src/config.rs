@@ -360,12 +360,14 @@ pub struct Settings {
     pub notify_on_finish: bool,
     /// Sounds of the theme while UDM is in front, one of [`SOUND_CHOICES`].
     pub sounds: String,
-    /// Try a download again by itself after a network failure: at most
-    /// [`crate::engine::auto_retry::MAX_AUTO_RETRIES`] times, waiting
-    /// [`crate::engine::auto_retry::AUTO_RETRY_DELAY`] each time. Server
+    /// Try a download again by itself after a network failure, and wait for
+    /// the network when it stays away ([`crate::engine::auto_retry`]). Server
     /// refusals, checksum and disk errors are never retried this way.
     /// Absent from 0.7.x settings JSON, which loads it on.
     pub auto_retry: bool,
+    /// Go on with the downloads that were running when UDM last closed,
+    /// without asking. Absent from 0.14 settings JSON, which loads it off.
+    pub resume_on_start: bool,
     /// Keep the computer from going to sleep by itself while something
     /// downloads. Absent from 0.13 settings JSON, which loads it on.
     pub keep_awake: bool,
@@ -429,6 +431,7 @@ impl Default for Settings {
             notify_on_finish: true,
             sounds: SOUND_CHOICES[1].to_string(),
             auto_retry: true,
+            resume_on_start: false,
             keep_awake: true,
             sidebar_library_collapsed: false,
             sidebar_categories_collapsed: false,
@@ -619,6 +622,7 @@ impl Settings {
             | "notify_on_finish"
             | "auto_retry"
             | "extract_on_complete"
+            | "resume_on_start"
             | "keep_awake" => {
                 let b = parse_bool(value)
                     .ok_or_else(|| Error::Other(format!("`{value}` is not true/false")))?;
@@ -636,6 +640,7 @@ impl Settings {
                     "notify_on_finish" => self.notify_on_finish = b,
                     "auto_retry" => self.auto_retry = b,
                     "extract_on_complete" => self.extract_on_complete = b,
+                    "resume_on_start" => self.resume_on_start = b,
                     "keep_awake" => self.keep_awake = b,
                     _ => unreachable!(),
                 }
