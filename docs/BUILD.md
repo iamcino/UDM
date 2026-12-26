@@ -45,8 +45,8 @@ package. The script reads the version from the workspace manifest and
 stages these outputs under `dist\`:
 
 - `UDM.exe`, `UDM-cli.exe` and `UDM-host.exe` (signed with `-Sign`);
-- `UDM-0.15.0-setup.exe` unless the installer is skipped;
-- `UDM-0.15.0-portable.zip`, containing the executables, the `extension`
+- `UDM-0.15.1-setup.exe` unless the installer is skipped;
+- `UDM-0.15.1-portable.zip`, containing the executables, the `extension`
   folder, `udm.portable`, privacy documentation and bundled licence notices.
 
 Dist outputs, installer and release asset names are caps, but the portable
@@ -238,8 +238,11 @@ The extension has its own version.
 
 A release is: the tag on main on both hosts, dispatch `release.yml` for it on
 GitHub (approve the `release` Environment), then run the GitLab `release` job on
-the tag pipeline to mirror it. Last, once both hosts have the files, `version.json`
-on main gets the new `versionName` and a `versionCode` one higher, in a commit of its own.
+the tag pipeline to mirror it. Once GitHub has the files, `release.yml` puts the
+new version in `version.json` on main (`tools/announce-version.py`). It needs the
+secret `UDM_MAIN_TOKEN` in the `release` Environment, a token of the owner's
+account that may write the contents of this repository. Without it, change
+`versionName` and raise `versionCode` by 1 in a pull request.
 UDM up to 0.15.0 reads that file and offers its version at once, so it must not
 change earlier. Newer builds ask for the latest release and do not read it.
 

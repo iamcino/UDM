@@ -171,3 +171,16 @@ jobs:
           else
             echo "::warning::The landing page rebuild could not be requested"
           fi
+      # UDM up to 0.15.0 reads version.json on main, so main names the version
+      # only now that its files are out. The token is the owner's own: main takes
+      # pushes from nobody else. Without it the file changes in a pull request.
+      - name: Announce the version on main
+        shell: bash
+        env:
+          MAIN_TOKEN: ${{ secrets.UDM_MAIN_TOKEN }}
+        run: |
+          if [ -z "$MAIN_TOKEN" ]; then
+            echo "::warning::UDM_MAIN_TOKEN is not set: change version.json on main in a pull request"
+          elif ! python tools/announce-version.py "$TAG"; then
+            echo "::warning::version.json on main was not changed: change it in a pull request"
+          fi
