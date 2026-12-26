@@ -1,22 +1,25 @@
 //! Updates the install in place from the project's releases.
 //!
-//! Every release is published on GitHub and on GitLab. A check fetches
-//! `version.json` from both hosts at once and reads `versionName` from
-//! the `latestWinVersion` object. The numerically newest acceptable
+//! Every release is published on GitHub and on GitLab. A check asks both
+//! hosts at once which release is the latest: the answer is the address
+//! that `releases/latest` redirects to, so a version is only ever named
+//! once it is published. A newer version counts only when its checksum
+//! file can be read from that host too. The numerically newest acceptable
 //! version wins; a version below [`MIN_ACCEPTED_VERSION`] is discarded
-//! for that host, and the other host is still tried. A check stores
-//! nothing: it is a pure read, so checking again always gives the same
+//! for that host, and the other host is still tried. A check changes
+//! nothing but the log, so checking again always gives the same
 //! answer. A published version that is not newer than the running one
 //! is "already current". Valid versions that are all below the floor
 //! are "no acceptable update", not a failure.
 //!
 //! Nothing is installed without asking. When the user applies, the
 //! portable zip and its `.sha256` sidecar are downloaded from the host
-//! the check selected. The other host is tried only when that pair is
-//! incomplete. Once both files have been fetched, a checksum, archive,
-//! signature, or install failure stops the job. The gate compares
-//! `sha256(zip)` with the first 64 sidecar bytes before anything is
-//! extracted, then verifies the Authenticode signature of every
+//! the check selected. Whatever is wrong with what a host sends (nothing
+//! there, a cut transfer, a wrong checksum or signature), it is thrown
+//! away and the other host is tried, for up to [`ROUNDS`] rounds. Only a
+//! failure to write on this computer ends the job at once. The gate
+//! compares `sha256(zip)` with the first 64 sidecar bytes before anything
+//! is extracted, then verifies the Authenticode signature of every
 //! executable with
 //! `WinVerifyTrust` and compares the signer certificate's SPKI hash
 //! (SHA-256 over the full DER encoding of the SubjectPublicKeyInfo)
@@ -31,9 +34,12 @@
 //! Each executable is written under a fresh staging name and that
 //! handle stays open through signature verification and a handle-based
 //! rename into place, so the file checked is the file installed. The
-//! current file steps aside to a `.old` sibling first. Any failure
+//! current file steps aside to a `.old` sibling first, or to `.old-1` and
+//! so on while a program still holds that one. Any failure
 //! rolls the swapped files back and says so when that rollback itself
-//! fails. `.old` files, inactive staging directories, and stale Firefox
+//! fails. The new executables have to stay readable for a moment, and the
+//! new build has to start; when an antivirus takes them, the old files go
+//! back ([`put_back`]). `.old` files, inactive staging directories, and stale Firefox
 //! archives are deleted on the next start ([`finish_previous_update`]).
 
 use std::path::{Path, PathBuf};
@@ -42,21 +48,57 @@ use std::sync::Mutex;
 
 use crate::VERSION;
 
+/// What went wrong on the way, as far as the advice to the person differs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cause {
+    /// No host answered: no network, no name, no connection, a timeout.
+    Offline,
+    /// The host answered that the file is not there.
+    Missing,
+    /// The transfer ended before the whole file was here.
+    Cut,
+    Other,
+}
+
 /// A message-carrying error for the transport side of the updater (the
 /// install gate has its own [`Failure`] type).
-#[derive(Debug, PartialEq, Eq)]
-pub struct Error(String);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Error {
+    message: String,
+    cause: Cause,
+}
 
 impl Error {
     /// Build an error from a message.
     pub fn new(message: impl Into<String>) -> Self {
-        Self(message.into())
+        Self::because(Cause::Other, message)
+    }
+
+    fn because(cause: Cause, message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            cause,
+        }
+    }
+
+    pub fn cause(&self) -> Cause {
+        self.cause
+    }
+
+    #[cfg(any(windows, test))]
+    fn status(status: u32) -> Self {
+        let cause = if matches!(status, 404 | 410) {
+            Cause::Missing
+        } else {
+            Cause::Other
+        };
+        Self::because(cause, format!("HTTP {status}"))
     }
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.message)
     }
 }
 
@@ -74,11 +116,11 @@ pub enum Source {
 }
 
 impl Source {
-    /// Raw `version.json` on this host's default branch.
-    fn version_json_url(self) -> &'static str {
+    /// Redirects to the page of the latest published release.
+    fn latest_url(self) -> &'static str {
         match self {
-            Source::GitHub => "https://raw.githubusercontent.com/iamcino/udm/main/version.json",
-            Source::GitLab => "https://gitlab.com/cino-group/udm/-/raw/main/version.json",
+            Source::GitHub => "https://github.com/iamcino/udm/releases/latest",
+            Source::GitLab => "https://gitlab.com/cino-group/udm/-/releases/permalink/latest",
         }
     }
 
@@ -230,27 +272,14 @@ pub fn is_newer(latest: &str) -> bool {
     }
 }
 
-/// `versionName` inside the `latestWinVersion` object only. A
-/// `versionName` in an earlier or later sibling object is not it.
-fn parse_version_json(text: &str) -> std::result::Result<String, String> {
-    let value: serde_json::Value = serde_json::from_str(text)
-        .map_err(|err| format!("version.json is not valid JSON: {err}"))?;
-    let Some(object) = value
-        .get("latestWinVersion")
-        .filter(|object| object.is_object())
-    else {
-        return Err("version.json has no latestWinVersion object".into());
-    };
-    let Some(name) = object
-        .get("versionName")
-        .and_then(serde_json::Value::as_str)
-    else {
-        return Err("latestWinVersion has no versionName".into());
-    };
-    if easykey_version_number(name).is_none() {
-        return Err(format!("invalid version name: {name}"));
-    }
-    Ok(name.to_owned())
+/// The version in the address of a release page, the last part of which is
+/// the tag: `.../releases/tag/v1.2.3` or `.../-/releases/v1.2.3`.
+fn version_in_address(address: &str) -> Option<String> {
+    let page = address.split(['?', '#']).next()?.trim_end_matches('/');
+    let (before, tag) = page.rsplit_once('/')?;
+    let version = tag.strip_prefix('v')?;
+    let release = before.ends_with("/releases/tag") || before.ends_with("/releases");
+    (release && easykey_version_number(version).is_some()).then(|| version.to_owned())
 }
 
 /// The digest named by a sidecar: exactly the first 64 bytes, read as
@@ -274,11 +303,11 @@ fn sha256_hex(data: &[u8]) -> String {
         .collect()
 }
 
-/// What one host's `version.json` produced. `Ok` is a valid EasyKey
+/// What one host said. `Ok` is a valid EasyKey
 /// version name, which may still be below the floor.
 struct HostRead {
     source: Source,
-    outcome: std::result::Result<String, String>,
+    outcome: Result<String>,
 }
 
 /// The combined read of both hosts.
@@ -289,8 +318,8 @@ enum Discovery {
     Offer { version: String, source: Source },
     /// At least one valid version, and every valid version is below the floor.
     NoAcceptable { detail: String },
-    /// Neither host produced a valid version.
-    Failed { detail: String },
+    /// Neither host produced a valid version. `offline`: neither answered.
+    Failed { detail: String, offline: bool },
 }
 
 /// What [`latest`] returns to a caller that bypasses the checks flag.
@@ -309,20 +338,41 @@ fn host_label(source: Source) -> &'static str {
     }
 }
 
-fn read_host(source: Source, fetch: &dyn Fn(&str, usize) -> Result<Vec<u8>>) -> HostRead {
-    let body = match fetch(source.version_json_url(), 64 * 1024) {
-        Ok(body) => body,
-        Err(err) => {
-            return HostRead {
-                source,
-                outcome: Err(err.to_string()),
-            };
+/// How many redirects a host may take before it names a release. One is
+/// normal; a renamed project adds another.
+const MAX_HOPS: usize = 4;
+
+/// The latest published version of one host. One that is newer than this build
+/// has to be there to download.
+fn ask_host(source: Source, net: &Net<'_>) -> Result<String> {
+    let mut address = source.latest_url().to_owned();
+    for _ in 0..MAX_HOPS {
+        address = (net.locate)(&address)?;
+        let Some(version) = version_in_address(&address) else {
+            if address.starts_with("https://") {
+                continue;
+            }
+            break;
+        };
+        if is_newer(&version) {
+            let sidecar = (net.fetch)(
+                &asset_url(source, &version, &sidecar_name(&version)),
+                MAX_SIDECAR,
+            )
+            .map_err(|err| Error::because(err.cause, format!("{version} is not ready: {err}")))?;
+            if sidecar_hex(&sidecar).is_none() {
+                return Err(Error::new(format!("{version} has no usable checksum")));
+            }
         }
-    };
-    let text = String::from_utf8_lossy(&body);
+        return Ok(version);
+    }
+    Err(Error::new(format!("no release at {address}")))
+}
+
+fn read_host(source: Source, net: &Net<'_>) -> HostRead {
     HostRead {
         source,
-        outcome: parse_version_json(&text),
+        outcome: ask_host(source, net),
     }
 }
 
@@ -331,6 +381,7 @@ fn read_host(source: Source, fetch: &dyn Fn(&str, usize) -> Result<Vec<u8>>) -> 
 fn combine(snapshot: Source, reports: [HostRead; 2]) -> Discovery {
     let mut acceptable: Vec<(u32, String, Source)> = Vec::new();
     let mut any_valid = false;
+    let mut offline = true;
     let mut reasons = Vec::new();
     for report in reports {
         match report.outcome {
@@ -346,7 +397,10 @@ fn combine(snapshot: Source, reports: [HostRead; 2]) -> Discovery {
                     ));
                 }
             }
-            Err(reason) => reasons.push(format!("{}: {reason}", host_label(report.source))),
+            Err(err) => {
+                offline &= err.cause == Cause::Offline;
+                reasons.push(format!("{}: {err}", host_label(report.source)));
+            }
         }
     }
     let Some(best) = acceptable.iter().map(|(n, _, _)| *n).max() else {
@@ -354,7 +408,7 @@ fn combine(snapshot: Source, reports: [HostRead; 2]) -> Discovery {
         return if any_valid {
             Discovery::NoAcceptable { detail }
         } else {
-            Discovery::Failed { detail }
+            Discovery::Failed { detail, offline }
         };
     };
     let tied: Vec<_> = acceptable
@@ -370,22 +424,31 @@ fn combine(snapshot: Source, reports: [HostRead; 2]) -> Discovery {
 }
 
 type Fetch<'a> = dyn Fn(&str, usize) -> Result<Vec<u8>> + Sync + 'a;
+type Locate<'a> = dyn Fn(&str) -> Result<String> + Sync + 'a;
 
-/// Fetch both hosts' `version.json` at once, then combine. Takes one
+/// The two ways the updater asks a host.
+struct Net<'a> {
+    /// Where an address redirects to, without going there.
+    locate: &'a Locate<'a>,
+    /// The body at an address.
+    fetch: &'a Fetch<'a>,
+}
+
+/// Ask both hosts at once, then combine. Takes one
 /// preferred-source snapshot before the results are combined, and sets
 /// PREFERRED only when an acceptable offer wins.
-fn discover(fetch: &Fetch<'_>) -> Discovery {
+fn discover(net: &Net<'_>) -> Discovery {
     let snapshot = preferred();
     let reports = std::thread::scope(|scope| {
-        let github = scope.spawn(|| read_host(Source::GitHub, fetch));
-        let gitlab = scope.spawn(|| read_host(Source::GitLab, fetch));
+        let github = scope.spawn(|| read_host(Source::GitHub, net));
+        let gitlab = scope.spawn(|| read_host(Source::GitLab, net));
         let github = github.join().unwrap_or_else(|_| HostRead {
             source: Source::GitHub,
-            outcome: Err("update check failed".into()),
+            outcome: Err(Error::new("update check failed")),
         });
         let gitlab = gitlab.join().unwrap_or_else(|_| HostRead {
             source: Source::GitLab,
-            outcome: Err("update check failed".into()),
+            outcome: Err(Error::new("update check failed")),
         });
         [github, gitlab]
     });
@@ -400,14 +463,19 @@ fn production_fetch(url: &str, max: usize) -> Result<Vec<u8>> {
     http::get(url, max, &|_| {})
 }
 
-/// Asks GitHub and GitLab for `version.json`, at the same time.
+const PRODUCTION: Net<'static> = Net {
+    locate: &http::locate,
+    fetch: &production_fetch,
+};
+
+/// Asks GitHub and GitLab for their latest release, at the same time.
 /// Blocking; run it off the UI thread. Does not consult the checks
 /// flag and does not write the check log.
 pub fn latest() -> Result<Latest> {
-    match discover(&production_fetch) {
+    match discover(&PRODUCTION) {
         Discovery::Offer { version, .. } => Ok(Latest::Version(version)),
         Discovery::NoAcceptable { .. } => Ok(Latest::NoAcceptable),
-        Discovery::Failed { detail } => Err(Error::new(detail)),
+        Discovery::Failed { detail, .. } => Err(Error::new(detail)),
     }
 }
 
@@ -452,9 +520,12 @@ pub const CLEANUP_DELAY_MS: u64 = 500;
 /// field: the settings Save pipeline never writes it.
 pub const CHECKS_FLAG_FILE: &str = "update-checks-enabled";
 
-/// Local log each check outcome appends one line to (every outcome
-/// produces a local log entry; nothing leaves the machine).
-pub const CHECK_LOG_FILE: &str = "update-check.log";
+/// Local log of checks and installs, one line for each outcome. Nothing
+/// leaves the machine.
+pub const LOG_FILE: &str = "update.log";
+
+/// The older half goes when the log grows past this.
+const MAX_LOG: usize = 256 * 1024;
 
 /// The install tree the updater works on: the directory the running
 /// binaries live in.
@@ -478,8 +549,14 @@ impl InstallLayout {
         self.base.join(CHECKS_FLAG_FILE)
     }
 
-    fn check_log_path(&self) -> PathBuf {
-        self.base.join(CHECK_LOG_FILE)
+    /// The log is beside UDM, or in the person's own folder where UDM was
+    /// installed for everyone and they may not write.
+    fn log_paths(&self) -> Vec<PathBuf> {
+        let mut paths = vec![self.base.join(LOG_FILE)];
+        if let Some(own) = std::env::var_os("LOCALAPPDATA").filter(|dir| !dir.is_empty()) {
+            paths.push(PathBuf::from(own).join("UDM").join(LOG_FILE));
+        }
+        paths
     }
 }
 
@@ -517,8 +594,7 @@ pub enum CheckKind {
     /// At least one host returned a valid version, and every valid
     /// version is below [`MIN_ACCEPTED_VERSION`]. Not a failure.
     NoAcceptableUpdate,
-    /// Neither host returned a valid version: transport, HTTP, or a
-    /// document that does not carry one.
+    /// Neither host named a version that can be downloaded.
     Failed,
 }
 
@@ -533,18 +609,22 @@ pub struct CheckOutcome {
     pub notice: String,
     /// The published version, when one was read and offered.
     pub version: Option<String>,
-    /// Per-host rejection or failure reasons for the local log. Empty
-    /// when the notice's first line already carries them, or when there
-    /// is nothing extra to record. Not user-facing error text.
+    /// Per-host rejection or failure reasons, for the local log and the
+    /// command line. Empty when there is nothing extra to record.
     pub detail: String,
 }
 
-fn failed(reason: String) -> CheckOutcome {
+fn failed(detail: String, offline: bool) -> CheckOutcome {
     CheckOutcome {
         kind: CheckKind::Failed,
-        notice: format!("Update check failed: {reason}"),
+        notice: if offline {
+            "No release site answered. Check your connection and try again."
+        } else {
+            "The release sites could not say what the latest version is. Try again later."
+        }
+        .to_owned(),
         version: None,
-        detail: String::new(),
+        detail,
     }
 }
 
@@ -568,32 +648,53 @@ fn outcome_for(latest: &str) -> CheckOutcome {
     }
 }
 
-/// Append the local log line every outcome writes (best effort: a log
-/// failure never changes the outcome).
-fn log_check(layout: &InstallLayout, now_unix: i64, outcome: &CheckOutcome) {
-    use std::io::Write as _;
-    let headline = outcome.notice.lines().next().unwrap_or("");
-    let line = if outcome.detail.is_empty() {
-        format!("{now_unix} check kind={:?} {headline}\n", outcome.kind)
-    } else {
-        format!(
-            "{now_unix} check kind={:?} {headline} | {}\n",
-            outcome.kind, outcome.detail
-        )
-    };
-    if let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(layout.check_log_path())
-    {
-        let _ = file.write_all(line.as_bytes());
+/// Add a line to the local log (best effort: a log failure never changes
+/// what happens).
+fn log_line(layout: &InstallLayout, now_unix: i64, text: &str) {
+    let line = format!(
+        "{} UDM {VERSION}: {}\n",
+        crate::util::format_timestamp(now_unix.saturating_mul(1000)),
+        text.replace(['\r', '\n'], " ")
+    );
+    for path in layout.log_paths() {
+        if add_to_log(&path, &line).is_ok() {
+            return;
+        }
     }
 }
 
-/// Run one update check for `layout` through `fetch`. While checks
-/// resolve OFF no check starts: `fetch` is not called and the outcome
+fn add_to_log(path: &Path, line: &str) -> std::io::Result<()> {
+    use std::io::Write as _;
+    if std::fs::metadata(path).is_ok_and(|file| file.len() as usize + line.len() > MAX_LOG) {
+        let old = std::fs::read(path)?;
+        let half = &old[old.len() / 2..];
+        let from = half.iter().position(|b| *b == b'\n').map_or(0, |at| at + 1);
+        std::fs::write(path, &half[from..])?;
+    }
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)?
+        .write_all(line.as_bytes())
+}
+
+fn log_now(layout: &InstallLayout, text: &str) {
+    log_line(layout, crate::util::now_millis() / 1000, text);
+}
+
+fn log_check(layout: &InstallLayout, now_unix: i64, outcome: &CheckOutcome) {
+    let version = outcome.version.as_deref().unwrap_or("-");
+    log_line(
+        layout,
+        now_unix,
+        format!("check {:?} {version} {}", outcome.kind, outcome.detail).trim_end(),
+    );
+}
+
+/// Run one update check for `layout` through `net`. While checks
+/// resolve OFF no check starts: `net` is not used and the outcome
 /// is [`CheckKind::Disabled`].
-fn run_check_with(layout: &InstallLayout, now_unix: i64, fetch: &Fetch<'_>) -> CheckOutcome {
+fn run_check_with(layout: &InstallLayout, now_unix: i64, net: &Net<'_>) -> CheckOutcome {
     let outcome = if !checks_enabled(layout) {
         CheckOutcome {
             kind: CheckKind::Disabled,
@@ -602,7 +703,7 @@ fn run_check_with(layout: &InstallLayout, now_unix: i64, fetch: &Fetch<'_>) -> C
             detail: String::new(),
         }
     } else {
-        match discover(fetch) {
+        match discover(net) {
             Discovery::Offer { version, .. } => outcome_for(&version),
             Discovery::NoAcceptable { detail } => CheckOutcome {
                 kind: CheckKind::NoAcceptableUpdate,
@@ -610,7 +711,7 @@ fn run_check_with(layout: &InstallLayout, now_unix: i64, fetch: &Fetch<'_>) -> C
                 version: None,
                 detail,
             },
-            Discovery::Failed { detail } => failed(detail),
+            Discovery::Failed { detail, offline } => failed(detail, offline),
         }
     };
     log_check(layout, now_unix, &outcome);
@@ -623,7 +724,7 @@ fn run_check_with(layout: &InstallLayout, now_unix: i64, fetch: &Fetch<'_>) -> C
 /// completion. Nothing here downloads or installs; applying stays a
 /// separate, explicit act. Blocking; run it off the UI thread.
 pub fn run_check(layout: &InstallLayout, now_unix: i64) -> CheckOutcome {
-    run_check_with(layout, now_unix, &production_fetch)
+    run_check_with(layout, now_unix, &PRODUCTION)
 }
 
 // ---------------------------------------------------------------------------
@@ -653,17 +754,76 @@ pub enum Failure {
     /// false when putting the previous files back also failed.
     #[error("install failed: {detail}")]
     Install { detail: String, restored: bool },
+    /// A file that was just written is gone or blocked, as an antivirus does.
+    #[error("a downloaded file disappeared: {0}")]
+    Vanished(String),
 }
 
 impl Failure {
+    /// The exit code of `UDM-cli update apply`. The window reads it when an
+    /// administrator's run did the work, so a code never changes its meaning.
+    pub fn exit_code(&self) -> u8 {
+        match self {
+            Failure::Download(err) => match err.cause {
+                Cause::Other => 20,
+                Cause::Offline => 21,
+                Cause::Missing => 22,
+                Cause::Cut => 23,
+            },
+            Failure::Mismatch => 24,
+            Failure::Signature => 25,
+            Failure::Install { restored: true, .. } => 26,
+            Failure::Install { .. } => 27,
+            Failure::Vanished(_) => 28,
+        }
+    }
+
+    pub fn from_exit_code(code: u32) -> Option<Self> {
+        let told = |cause| Failure::Download(Error::because(cause, "see the update log"));
+        Some(match code {
+            20 => told(Cause::Other),
+            21 => told(Cause::Offline),
+            22 => told(Cause::Missing),
+            23 => told(Cause::Cut),
+            24 => Failure::Mismatch,
+            25 => Failure::Signature,
+            26 => install_err("see the update log", true),
+            27 => install_err("see the update log", false),
+            28 => Failure::Vanished("see the update log".into()),
+            _ => return None,
+        })
+    }
+
+    /// Another try at the same host may go better.
+    fn may_pass(&self) -> bool {
+        match self {
+            Failure::Download(err) => err.cause != Cause::Missing,
+            Failure::Mismatch => true,
+            _ => false,
+        }
+    }
+
+    /// Which of two hosts' failures the person hears about.
+    fn weight(&self) -> u8 {
+        match self {
+            Failure::Download(err) if err.cause == Cause::Missing => 0,
+            Failure::Download(_) => 1,
+            Failure::Mismatch => 2,
+            _ => 3,
+        }
+    }
+
     /// The user-facing sentence for this failure, with its advice.
     pub fn message(&self) -> String {
         match self {
             Failure::Download(e) => format!(
                 "The update could not be downloaded ({e}). Check the connection and try again."
             ),
+            Failure::Vanished(detail) => format!(
+                "A downloaded file disappeared or was blocked ({detail}), which an antivirus can do; the previous build is still in place."
+            ),
             Failure::Mismatch => {
-                "The downloaded archive does not match the published checksums; it was discarded. Try again, and prefer the other release site if it repeats."
+                "The downloaded archive does not match the published checksums; it was discarded. Try again."
                     .to_owned()
             }
             Failure::Signature => {
@@ -741,6 +901,8 @@ fn spki_pin_matches(spki_der: &[u8]) -> bool {
     diff == 0
 }
 
+const MAX_SIDECAR: usize = 64 * 1024;
+
 fn asset_url(source: Source, version: &str, name: &str) -> String {
     format!("{}{name}", source.download_base(version))
 }
@@ -763,7 +925,7 @@ fn fetch_pair(
     .map_err(Failure::Download)?;
     let sidecar = fetch(
         &asset_url(source, version, &sidecar_name(version)),
-        64 * 1024,
+        MAX_SIDECAR,
     )
     .map_err(Failure::Download)?;
     Ok((zip, sidecar))
@@ -844,6 +1006,17 @@ fn install_err(detail: impl Into<String>, restored: bool) -> Failure {
     Failure::Install {
         detail: detail.into(),
         restored,
+    }
+}
+
+/// Why a file could not be put on the disk, with the old build in place.
+fn write_err(err: &std::io::Error) -> Failure {
+    // ERROR_VIRUS_INFECTED and ERROR_VIRUS_DELETED.
+    let blocked = cfg!(windows) && matches!(err.raw_os_error(), Some(225 | 226));
+    if blocked || err.kind() == std::io::ErrorKind::NotFound {
+        Failure::Vanished(err.to_string())
+    } else {
+        install_err(err.to_string(), true)
     }
 }
 
@@ -1180,8 +1353,7 @@ fn stage(
     }
     let members = read_zip(zip).map_err(|_| Failure::Mismatch)?;
     require_payload(&members, version)?;
-    let staging =
-        create_staging(layout.base()).map_err(|err| install_err(err.to_string(), true))?;
+    let staging = create_staging(layout.base()).map_err(|err| write_err(&err))?;
     let mut exes: Vec<HeldExe> = Vec::new();
     let written = (|| -> std::result::Result<(), Failure> {
         let mut seen: Vec<&str> = Vec::new();
@@ -1193,14 +1365,13 @@ fn stage(
             seen.push(member.name.as_str());
             let dest = staging.join(&rel);
             if let Some(parent) = dest.parent() {
-                std::fs::create_dir_all(parent)
-                    .map_err(|err| install_err(err.to_string(), true))?;
+                std::fs::create_dir_all(parent).map_err(|err| write_err(&err))?;
             }
             if is_payload_exe(&member.name) {
                 #[cfg(windows)]
                 {
-                    let held = winfile::write_held(&dest, &member.bytes)
-                        .map_err(|err| install_err(err.to_string(), true))?;
+                    let held =
+                        winfile::write_held(&dest, &member.bytes).map_err(|err| write_err(&err))?;
                     if spki {
                         http::verify_open_file(&held.path, held.handle)?;
                     } else {
@@ -1211,13 +1382,11 @@ fn stage(
                 #[cfg(not(windows))]
                 {
                     let _ = spki;
-                    std::fs::write(&dest, &member.bytes)
-                        .map_err(|err| install_err(err.to_string(), true))?;
+                    std::fs::write(&dest, &member.bytes).map_err(|err| write_err(&err))?;
                     verify(&dest)?;
                 }
             } else {
-                std::fs::write(&dest, &member.bytes)
-                    .map_err(|err| install_err(err.to_string(), true))?;
+                std::fs::write(&dest, &member.bytes).map_err(|err| write_err(&err))?;
             }
         }
         Ok(())
@@ -1242,12 +1411,19 @@ pub fn may_write(layout: &InstallLayout) -> bool {
     }
 }
 
+/// How often both hosts are tried for one install, and the pause before each
+/// round after the first.
+pub const ROUNDS: usize = 3;
+const PAUSES: [std::time::Duration; ROUNDS - 1] = [
+    std::time::Duration::from_secs(2),
+    std::time::Duration::from_secs(6),
+];
+
 /// Downloads `version`, checks it and puts it in place of the current
 /// install. An invalid or below-floor version does no network or disk
-/// work. The preferred host is tried first; the other host is tried
-/// only when the zip and sidecar were not both fetched. After a
-/// complete pair, checksum, extraction, signature, and install failures
-/// are terminal. Blocking; run it off the UI thread.
+/// work. The preferred host is tried first. A host whose files are missing,
+/// cut, broken or not signed is left for the other one. Only a failure to
+/// write here is terminal. Blocking; run it off the UI thread.
 #[cfg(test)]
 fn download_and_install_with(
     layout: &InstallLayout,
@@ -1255,7 +1431,7 @@ fn download_and_install_with(
     fetch: &Fetch<'_>,
     verify: &dyn Fn(&Path) -> std::result::Result<(), Failure>,
 ) -> std::result::Result<(), Failure> {
-    download_inner(layout, version, fetch, verify, false)
+    download_inner(layout, version, fetch, verify, false, &|_| {})
 }
 
 fn download_inner(
@@ -1264,38 +1440,138 @@ fn download_inner(
     fetch: &Fetch<'_>,
     verify: &dyn Fn(&Path) -> std::result::Result<(), Failure>,
     spki: bool,
+    pause: &dyn Fn(std::time::Duration),
 ) -> std::result::Result<(), Failure> {
     if easykey_version_number(version).is_none_or(|number| number < min_accepted_number()) {
         return Err(Failure::Download(Error::new(
             "the version is not an acceptable update target",
         )));
     }
-    let mut failure = None;
-    for source in sources() {
-        let (zip, sidecar) = match fetch_pair(source, version, fetch) {
-            Ok(pair) => pair,
-            Err(err) => {
-                failure = Some(err);
-                continue;
-            }
-        };
-        // EasyKey records the host once both files are in hand, before
-        // the checksum. A later gate failure does not try the other host.
-        set_preferred(source);
-        let mut staged = stage(&zip, &sidecar, version, layout, verify, spki)?;
-        let _guard = update_lock().lock().unwrap_or_else(|err| err.into_inner());
-        let staging_dir = staged.dir.clone();
-        swap_tree(layout, &staging_dir, &mut staged.exes)?;
-        // Setup is not run, so point "Installed apps" at the new version
-        // here. Best effort: the next start retries with its own version.
-        log_entry_refresh(layout, version);
-        // The applying process still reports the old crate version, so
-        // the archive just installed is kept by the version argument.
-        sweep_firefox(layout.base(), version);
-        return Ok(());
+    let result = install_from_any_host(layout, version, fetch, verify, spki, pause);
+    match &result {
+        Ok(()) => log_now(layout, &format!("installed {version}")),
+        Err(failure) => log_now(layout, &format!("{version} was not installed: {failure}")),
     }
-    Err(failure
-        .unwrap_or_else(|| Failure::Download(Error::new("no release host could be reached"))))
+    result
+}
+
+fn install_from_any_host(
+    layout: &InstallLayout,
+    version: &str,
+    fetch: &Fetch<'_>,
+    verify: &dyn Fn(&Path) -> std::result::Result<(), Failure>,
+    spki: bool,
+    pause: &dyn Fn(std::time::Duration),
+) -> std::result::Result<(), Failure> {
+    let mut hosts = sources().to_vec();
+    let mut told: Option<Failure> = None;
+    for round in 0..ROUNDS {
+        if round > 0 {
+            pause(PAUSES[round - 1]);
+        }
+        let mut again = Vec::new();
+        for source in hosts {
+            let staged = fetch_pair(source, version, fetch)
+                .and_then(|(zip, sidecar)| stage(&zip, &sidecar, version, layout, verify, spki));
+            let failure = match staged {
+                Ok(staged) => {
+                    set_preferred(source);
+                    return put_in_place(layout, version, staged, pause);
+                }
+                Err(failure) => failure,
+            };
+            log_now(
+                layout,
+                &format!("{version} from {}: {failure}", host_label(source)),
+            );
+            if matches!(failure, Failure::Install { .. } | Failure::Vanished(_)) {
+                return Err(failure);
+            }
+            if failure.may_pass() {
+                again.push(source);
+            }
+            if told
+                .as_ref()
+                .is_none_or(|told| failure.weight() >= told.weight())
+            {
+                told = Some(failure);
+            }
+        }
+        if again.is_empty() {
+            break;
+        }
+        hosts = again;
+    }
+    Err(told.expect("every host was tried"))
+}
+
+/// A virus scanner looks at a new program just after it is written or opened.
+const LOOKS: u32 = 4;
+const LOOK_AGAIN: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// Whether the new executables are still there and may be opened.
+fn stays_readable(swapped: &[Swapped], pause: &dyn Fn(std::time::Duration)) -> std::io::Result<()> {
+    use std::io::Read as _;
+    for _ in 0..LOOKS {
+        pause(LOOK_AGAIN);
+        for (target, _, _) in swapped {
+            let name = target.file_name().and_then(|name| name.to_str());
+            if name.is_some_and(is_payload_exe) {
+                patiently(|| std::fs::File::open(target)?.read_exact(&mut [0u8; 2]))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// What the last install of this process moved, for [`put_back`].
+fn last_swap() -> std::sync::MutexGuard<'static, Vec<Swapped>> {
+    static LAST: Mutex<Vec<Swapped>> = Mutex::new(Vec::new());
+    LAST.lock().unwrap_or_else(|err| err.into_inner())
+}
+
+/// The new build does not start: puts the files of this one in its place again.
+/// True when the old build is whole. Only the process that installed can do it.
+pub fn put_back(layout: &InstallLayout, why: &str) -> bool {
+    let _guard = update_lock().lock().unwrap_or_else(|err| err.into_inner());
+    let swapped = std::mem::take(&mut *last_swap());
+    let whole = !swapped.is_empty() && undo(&swapped);
+    if whole {
+        log_entry_refresh(layout, VERSION);
+    }
+    log_now(
+        layout,
+        &format!("the new build did not start ({why}); previous build back: {whole}"),
+    );
+    whole
+}
+
+fn put_in_place(
+    layout: &InstallLayout,
+    version: &str,
+    mut staged: StagedTree,
+    pause: &dyn Fn(std::time::Duration),
+) -> std::result::Result<(), Failure> {
+    let _guard = update_lock().lock().unwrap_or_else(|err| err.into_inner());
+    let staging_dir = staged.dir.clone();
+    let swapped = swap_tree(layout, &staging_dir, &mut staged.exes)?;
+    // An open file cannot be taken away, so let go before looking.
+    staged.exes.clear();
+    if let Err(err) = stays_readable(&swapped, pause) {
+        return Err(if undo(&swapped) {
+            Failure::Vanished(err.to_string())
+        } else {
+            install_err(err.to_string(), false)
+        });
+    }
+    *last_swap() = swapped;
+    // Setup is not run, so point "Installed apps" at the new version
+    // here. Best effort: the next start retries with its own version.
+    log_entry_refresh(layout, version);
+    // The applying process still reports the old crate version, so
+    // the archive just installed is kept by the version argument.
+    sweep_firefox(layout.base(), version);
+    Ok(())
 }
 
 /// `progress` hears how much of the package has arrived, from 0 to 1.
@@ -1318,14 +1594,60 @@ pub fn download_and_install(
         &fetch,
         &http::verify_file_signature,
         true,
+        &std::thread::sleep,
     )
 }
 
-/// The `.old` sibling a file steps aside to during the swap.
-fn old_sibling(path: &Path) -> PathBuf {
+/// The name a file steps aside to during the swap: `<file>.old`, then
+/// `<file>.old-1` and so on.
+fn old_sibling(path: &Path, number: u32) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(".old");
+    if number > 0 {
+        name.push(format!("-{number}"));
+    }
     PathBuf::from(name)
+}
+
+/// Whether [`old_sibling`] made this name.
+fn is_old_name(name: &str) -> bool {
+    name.ends_with(".old")
+        || name.rsplit_once(".old-").is_some_and(|(file, number)| {
+            !file.is_empty() && !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())
+        })
+}
+
+/// A name to step aside to that nothing has. A backup from the last update
+/// can still be running, as the browser keeps UDM-host.exe open, and then it
+/// can be neither deleted nor replaced.
+fn free_backup(target: &Path) -> std::io::Result<PathBuf> {
+    for number in 0..1000 {
+        let backup = old_sibling(target, number);
+        let _ = std::fs::remove_file(&backup);
+        // A file that is being deleted answers "access denied", not "not found".
+        if std::fs::symlink_metadata(&backup)
+            .is_err_and(|err| err.kind() == std::io::ErrorKind::NotFound)
+        {
+            return Ok(backup);
+        }
+    }
+    Err(std::io::Error::other("no free name for the previous file"))
+}
+
+/// A virus scanner or the search index can hold a file for a moment.
+fn patiently(mut step: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+    let mut tries = 0;
+    loop {
+        let result = step();
+        // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION.
+        let held = cfg!(windows)
+            && matches!(&result, Err(err) if matches!(err.raw_os_error(), Some(5 | 32 | 33)));
+        if !held || tries == 15 {
+            return result;
+        }
+        tries += 1;
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
 }
 
 /// Every file under `dir`, as paths relative to `dir` (`/`-joined in
@@ -1355,8 +1677,12 @@ fn is_staged_marker(rel: &Path) -> bool {
             .is_some_and(|name| PORTABLE_MARKERS.contains(&name))
 }
 
+/// One file of a swap: where it goes, where the one before it went, and
+/// whether there was one.
+type Swapped = (PathBuf, PathBuf, bool);
+
 /// Put the staged tree in place of the install, file by file: each
-/// current file steps aside to its `.old` sibling, the staged file
+/// current file steps aside ([`free_backup`]), the staged file
 /// takes its name, and any failure rolls every swapped file back.
 /// Executables that are still held open are renamed by that handle.
 /// Files the new tree does not carry are left alone.
@@ -1370,14 +1696,14 @@ fn swap_tree(
     layout: &InstallLayout,
     staging: &Path,
     exes: &mut Vec<HeldExe>,
-) -> std::result::Result<(), Failure> {
+) -> std::result::Result<Vec<Swapped>, Failure> {
     let mut staged_files = Vec::new();
     collect_files(staging, &mut staged_files).map_err(|err| install_err(err.to_string(), true))?;
     staged_files.sort();
     let base_is_portable = PORTABLE_MARKERS
         .iter()
         .any(|marker| layout.base().join(marker).is_file());
-    let mut swapped: Vec<(PathBuf, PathBuf, bool)> = Vec::new();
+    let mut swapped: Vec<Swapped> = Vec::new();
     for staged in &staged_files {
         let rel = staged
             .strip_prefix(staging)
@@ -1391,39 +1717,42 @@ fn swap_tree(
                 return Err(abort_swap(exes, &swapped, err.to_string(), true));
             }
         }
-        let backup = old_sibling(&target);
         let had_original = target.exists();
-        if backup.exists() {
-            if let Err(err) = std::fs::remove_file(&backup) {
-                return Err(abort_swap(exes, &swapped, err.to_string(), true));
-            }
-        }
+        let mut backup = PathBuf::new();
         if had_original {
-            if let Err(err) = std::fs::rename(&target, &backup) {
+            let aside = free_backup(&target).and_then(|free| {
+                backup = free;
+                patiently(|| std::fs::rename(&target, &backup))
+            });
+            if let Err(err) = aside {
                 return Err(abort_swap(exes, &swapped, err.to_string(), true));
             }
         }
-        if let Err(err) = place_staged(staged, &target, exes) {
+        if let Err(err) = patiently(|| place_staged(staged, &target, exes)) {
             exes.clear();
             let mut restored = true;
-            if had_original && std::fs::rename(&backup, &target).is_err() {
+            if had_original && patiently(|| std::fs::rename(&backup, &target)).is_err() {
                 restored = false;
             }
             if !undo(&swapped) {
                 restored = false;
             }
-            return Err(install_err(err.to_string(), restored));
+            return Err(if restored {
+                write_err(&err)
+            } else {
+                install_err(err.to_string(), false)
+            });
         }
         swapped.push((target, backup, had_original));
     }
-    Ok(())
+    Ok(swapped)
 }
 
 /// Close held files, then put back what the swap already moved.
 /// A held executable denies delete, so the handles go first.
 fn abort_swap(
     exes: &mut Vec<HeldExe>,
-    swapped: &[(PathBuf, PathBuf, bool)],
+    swapped: &[Swapped],
     detail: String,
     this_restored: bool,
 ) -> Failure {
@@ -1432,13 +1761,13 @@ fn abort_swap(
 }
 
 /// Reverse a partial swap. False when a file could not be put back.
-fn undo(swapped: &[(PathBuf, PathBuf, bool)]) -> bool {
+fn undo(swapped: &[Swapped]) -> bool {
     let mut restored = true;
     for (target, backup, had_original) in swapped.iter().rev() {
-        if target.exists() && std::fs::remove_file(target).is_err() {
+        if target.exists() && patiently(|| std::fs::remove_file(target)).is_err() {
             restored = false;
         }
-        if *had_original && std::fs::rename(backup, target).is_err() {
+        if *had_original && patiently(|| std::fs::rename(backup, target)).is_err() {
             restored = false;
         }
     }
@@ -1578,7 +1907,7 @@ pub fn finish_previous_update_for_cli(layout: &InstallLayout) {
     });
 }
 
-/// Remove every regular `*.old` file under `dir`. Directory links are
+/// Remove every regular file under `dir`. Directory links are
 /// not followed. Returns false when any removal failed.
 /// Removes what [`download_and_install`] put aside, now or when Windows starts again.
 pub fn clear_replaced_files(layout: &InstallLayout) {
@@ -1619,7 +1948,7 @@ fn remove_old_files(dir: &Path) -> bool {
                 done = false;
             }
         } else if kind.is_file()
-            && entry.file_name().to_string_lossy().ends_with(".old")
+            && is_old_name(&entry.file_name().to_string_lossy())
             && std::fs::remove_file(entry.path()).is_err()
         {
             remove_at_restart(&entry.path());
@@ -1659,10 +1988,7 @@ fn read_zip(data: &[u8]) -> std::result::Result<Vec<ZipMember>, String> {
     read_zip_with_limit(data, MAX_MEMBER_UNCOMPRESSED)
 }
 
-fn read_zip_with_limit(
-    data: &[u8],
-    limit: usize,
-) -> std::result::Result<Vec<ZipMember>, String> {
+fn read_zip_with_limit(data: &[u8], limit: usize) -> std::result::Result<Vec<ZipMember>, String> {
     let eocd = find_eocd(data)?;
     let entries = u16_at(data, eocd + 10)? as usize;
     let cd_size = u32_at(data, eocd + 12)? as usize;
@@ -1809,7 +2135,16 @@ mod http {
     }
 
     fn os_error() -> Error {
-        Error::new(std::io::Error::last_os_error().to_string())
+        let code = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
+        // Name not resolved, cannot connect, timeout.
+        let cause = match code as u32 {
+            ERROR_WINHTTP_NAME_NOT_RESOLVED
+            | ERROR_WINHTTP_CANNOT_CONNECT
+            | ERROR_WINHTTP_TIMEOUT => Cause::Offline,
+            ERROR_WINHTTP_CONNECTION_ERROR => Cause::Cut,
+            _ => Cause::Other,
+        };
+        Error::because(cause, format!("Windows error {code}"))
     }
 
     /// Closes a WinHTTP handle when it goes out of scope.
@@ -1903,13 +2238,38 @@ mod http {
         }
     }
 
+    /// The address that `url` redirects to.
+    pub fn locate(url: &str) -> Result<String> {
+        let res = send(url, false)?;
+        if !(300..400).contains(&res.status) {
+            return Err(Error::status(res.status));
+        }
+        let mut text = vec![0u16; 2048];
+        let mut size = (text.len() * 2) as u32;
+        // SAFETY: Windows writes at most `size` bytes to `text`.
+        let ok = unsafe {
+            WinHttpQueryHeaders(
+                res.request.0,
+                WINHTTP_QUERY_LOCATION,
+                null(),
+                text.as_mut_ptr() as *mut c_void,
+                &mut size,
+                null_mut(),
+            )
+        };
+        if ok == 0 {
+            return Err(os_error());
+        }
+        Ok(String::from_utf16_lossy(&text[..size as usize / 2]))
+    }
+
     /// The body of `url`, following redirects (release files live on
     /// another host), as long as it fits in `max` bytes. `progress` hears how
     /// much of it is there, from 0 to 1, when the server said how long it is.
     pub fn get(url: &str, max: usize, progress: &dyn Fn(f32)) -> Result<Vec<u8>> {
         let res = send(url, true)?;
         if res.status != 200 {
-            return Err(Error::new(format!("HTTP {}", res.status)));
+            return Err(Error::status(res.status));
         }
         let length = content_length(&res);
         let mut body = Vec::new();
@@ -1929,6 +2289,12 @@ mod http {
                 return Err(os_error());
             }
             if read == 0 {
+                if let Some(length) = length.filter(|length| *length as usize != body.len()) {
+                    return Err(Error::because(
+                        Cause::Cut,
+                        format!("{} of {length} bytes arrived", body.len()),
+                    ));
+                }
                 return Ok(body);
             }
             body.extend_from_slice(&buf[..read as usize]);
@@ -2439,6 +2805,10 @@ mod http {
         Err(Error::new("Windows only"))
     }
 
+    pub fn locate(_url: &str) -> Result<String> {
+        Err(Error::new("Windows only"))
+    }
+
     /// Fail closed off Windows: nothing may be accepted without the
     /// gate.
     pub fn verify_file_signature(_path: &Path) -> std::result::Result<(), Failure> {
@@ -2485,7 +2855,7 @@ mod tests {
     fn host(source: Source, outcome: std::result::Result<&str, &str>) -> HostRead {
         HostRead {
             source,
-            outcome: outcome.map(str::to_owned).map_err(str::to_owned),
+            outcome: outcome.map(str::to_owned).map_err(Error::new),
         }
     }
 
@@ -2527,77 +2897,93 @@ mod tests {
     }
 
     #[test]
-    fn discovery_urls_point_at_each_hosts_default_branch() {
-        // Both public repos default to main since the post-cutover
-        // conversion (the GitHub repo master branch is gone). A wrong
-        // branch here makes that host fail every discovery silently.
+    fn the_latest_release_is_asked_for_and_not_the_main_branch() {
+        // main names a version hours before its files are published.
         assert_eq!(
-            Source::GitHub.version_json_url(),
-            "https://raw.githubusercontent.com/iamcino/udm/main/version.json"
+            Source::GitHub.latest_url(),
+            "https://github.com/iamcino/udm/releases/latest"
         );
         assert_eq!(
-            Source::GitLab.version_json_url(),
-            "https://gitlab.com/cino-group/udm/-/raw/main/version.json"
+            Source::GitLab.latest_url(),
+            "https://gitlab.com/cino-group/udm/-/releases/permalink/latest"
         );
     }
 
     #[test]
-    fn discovery_feed_url_branch_segment_is_main() {
-        // Regression (post-cutover package unit 1): whatever else
-        // changes in these URLs, the branch path segment - the
-        // segment directly before version.json - stays "main" on
-        // both hosts, matching the converted public repos.
-        for source in [Source::GitHub, Source::GitLab] {
-            let url = source.version_json_url();
-            let segments: Vec<&str> = url.split('/').collect();
-            let pos = segments
-                .iter()
-                .position(|seg| *seg == "version.json")
-                .expect("feed URL ends in version.json");
-            assert_eq!(segments[pos - 1], "main", "feed URL: {url}");
+    fn a_version_is_read_from_a_release_address_only() {
+        for (address, version) in [
+            (
+                "https://github.com/iamcino/udm/releases/tag/v1.2.3",
+                Some("1.2.3"),
+            ),
+            (
+                "https://gitlab.com/cino-group/udm/-/releases/v1.2.3",
+                Some("1.2.3"),
+            ),
+            (
+                "https://gitlab.com/cino-group/udm/-/releases/v1.2.3/?a=b#c",
+                Some("1.2.3"),
+            ),
+            ("https://github.com/iamcino/udm/releases/latest", None),
+            ("https://github.com/iamcino/udm/releases/tag/1.2.3", None),
+            (
+                "https://github.com/iamcino/udm/releases/tag/v1.2.3-rc1",
+                None,
+            ),
+            ("https://github.com/iamcino/udm/releases/tag/v1.2", None),
+            ("https://github.com/iamcino/udm/tree/v1.2.3", None),
+            ("https://gitlab.com/users/sign_in", None),
+            ("", None),
+        ] {
+            assert_eq!(version_in_address(address).as_deref(), version, "{address}");
         }
     }
 
     #[test]
-    fn version_json_is_bound_to_latest_win_object() {
-        let inside = "{\n\t\"latestWinVersion\": {\n\t\t\"versionName\": \"0.3.3\",\n\t\t\"versionCode\": 1\n\t}\n}";
-        assert_eq!(parse_version_json(inside).unwrap(), "0.3.3");
-        let earlier = "{\"other\": {\"versionName\": \"9.9.9\"}, \"latestWinVersion\": {\"versionName\": \"0.3.3\", \"versionCode\": 1}}";
-        assert_eq!(parse_version_json(earlier).unwrap(), "0.3.3");
-        let later =
-            "{\"latestWinVersion\": {\"versionCode\": 1}, \"other\": {\"versionName\": \"9.9.9\"}}";
-        assert!(
-            parse_version_json(later).is_err(),
-            "a later sibling is not the offer"
-        );
-        let both = "{\"latestWinVersion\": {\"versionName\": \"0.3.3\"}, \"other\": {\"versionName\": \"9.9.9\"}}";
-        assert_eq!(parse_version_json(both).unwrap(), "0.3.3");
-        assert!(parse_version_json("{\"other\": {\"versionName\": \"9.9.9\"}}").is_err());
-        assert!(parse_version_json("{\"latestWinVersion\": {\"versionCode\": 1}}").is_err());
-        assert!(
-            parse_version_json("{\"latestWinVersion\": {\"versionName\": \"v0.3.3\"}}").is_err()
-        );
-        assert!(parse_version_json("{\"latestWinVersion\": {\"versionName\": \"0.3\"}}").is_err());
+    fn a_newer_version_counts_once_its_files_are_there() {
+        let locate = |_: &str| Ok(page(Source::GitHub, "99.0.0"));
+        let gone = |_: &str, _: usize| Err(Error::status(404));
+        let err = ask_host(
+            Source::GitHub,
+            &Net {
+                locate: &locate,
+                fetch: &gone,
+            },
+        )
+        .unwrap_err();
+        assert_eq!(err.cause(), Cause::Missing);
+        assert!(err.to_string().contains("99.0.0 is not ready"));
+        // An old version is not worth a second request.
+        let locate = |_: &str| Ok(page(Source::GitHub, "0.4.0"));
+        let never = |_: &str, _: usize| panic!("nothing to fetch");
+        let net = Net {
+            locate: &locate,
+            fetch: &never,
+        };
+        assert_eq!(ask_host(Source::GitHub, &net).unwrap(), "0.4.0");
     }
 
     #[test]
-    fn version_json_escapes_and_malformed_input() {
-        // A \u escape inside the version name decodes before the
-        // version-shape check runs.
-        let escaped = "{\"latestWinVersion\": {\"versionName\": \"0.3.\\u0033\"}}";
-        assert_eq!(parse_version_json(escaped).unwrap(), "0.3.3");
-        // An escaped quote in a sibling string cannot smuggle a
-        // versionName past the parser.
-        let trick = r#"{"note": "see \"versionName\": \"9.9.9\"", "latestWinVersion": {"versionName": "0.3.3"}}"#;
-        assert_eq!(parse_version_json(trick).unwrap(), "0.3.3");
-        // A versionName nested deeper inside latestWinVersion is not
-        // the direct field.
-        let nested = "{\"latestWinVersion\": {\"nested\": {\"versionName\": \"0.3.3\"}}";
-        assert!(parse_version_json(nested).is_err());
-        // Malformed JSON errors cleanly, never panics.
-        assert!(parse_version_json("{\"latestWinVersion\": {\"versionName\": \"0.3.3\"").is_err());
-        assert!(parse_version_json("{not json}").is_err());
-        assert!(parse_version_json("").is_err());
+    fn a_renamed_project_is_followed_and_a_circle_is_not() {
+        let never = |_: &str, _: usize| panic!("nothing to fetch");
+        let locate = |url: &str| {
+            Ok(if url == Source::GitHub.latest_url() {
+                "https://github.com/iamcino/new/releases/latest".to_owned()
+            } else {
+                "https://github.com/iamcino/new/releases/tag/v0.4.0".to_owned()
+            })
+        };
+        let net = Net {
+            locate: &locate,
+            fetch: &never,
+        };
+        assert_eq!(ask_host(Source::GitHub, &net).unwrap(), "0.4.0");
+        let circle = |url: &str| Ok(url.to_owned());
+        let net = Net {
+            locate: &circle,
+            fetch: &never,
+        };
+        assert!(ask_host(Source::GitHub, &net).is_err());
     }
 
     #[test]
@@ -2689,7 +3075,7 @@ mod tests {
                 host(Source::GitLab, Err("invalid version name: v1")),
             ],
         ) {
-            Discovery::Failed { detail } => {
+            Discovery::Failed { detail, .. } => {
                 assert!(detail.contains("HTTP 404"));
                 assert!(detail.contains("invalid version name"));
             }
@@ -2702,51 +3088,71 @@ mod tests {
         LOCK.lock().unwrap_or_else(|poison| poison.into_inner())
     }
 
-    fn version_doc(name: &str) -> Vec<u8> {
-        format!("{{\"latestWinVersion\":{{\"versionName\":\"{name}\",\"versionCode\":1}}}}")
-            .into_bytes()
-    }
-
-    fn scripted(
-        github: std::result::Result<Vec<u8>, String>,
-        gitlab: std::result::Result<Vec<u8>, String>,
-    ) -> impl Fn(&str, usize) -> Result<Vec<u8>> + Sync {
-        move |url: &str, _: usize| {
-            let picked = if url == Source::GitHub.version_json_url() {
-                &github
-            } else if url == Source::GitLab.version_json_url() {
-                &gitlab
-            } else {
-                return Err(Error::new(format!("unexpected url {url}")));
-            };
-            picked.clone().map_err(Error::new)
+    fn page(source: Source, version: &str) -> String {
+        match source {
+            Source::GitHub => format!("https://github.com/iamcino/udm/releases/tag/v{version}"),
+            Source::GitLab => format!("https://gitlab.com/cino-group/udm/-/releases/v{version}"),
         }
     }
 
+    /// Hosts that name these versions, and have a checksum for them.
+    fn check_with(
+        layout: &InstallLayout,
+        now: i64,
+        github: Result<&str>,
+        gitlab: Result<&str>,
+    ) -> CheckOutcome {
+        let locate = |url: &str| {
+            let (source, answer) = if url == Source::GitHub.latest_url() {
+                (Source::GitHub, &github)
+            } else {
+                assert_eq!(url, Source::GitLab.latest_url());
+                (Source::GitLab, &gitlab)
+            };
+            answer.clone().map(|version| page(source, version))
+        };
+        let fetch = |url: &str, _: usize| {
+            assert!(url.ends_with("-portable.zip.sha256"), "{url}");
+            Ok(vec![b'a'; 64])
+        };
+        run_check_with(
+            layout,
+            now,
+            &Net {
+                locate: &locate,
+                fetch: &fetch,
+            },
+        )
+    }
+
     #[test]
-    fn discover_fetches_in_parallel_and_keeps_the_snapshot_on_a_tie() {
+    fn discover_asks_in_parallel_and_keeps_the_snapshot_on_a_tie() {
         let _guard = hold_preferred();
         let arrived = AtomicUsize::new(0);
-        let fetch = |url: &str, _: usize| -> Result<Vec<u8>> {
+        let locate = |url: &str| {
             arrived.fetch_add(1, Ordering::SeqCst);
             let start = std::time::Instant::now();
             while arrived.load(Ordering::SeqCst) < 2 {
                 if start.elapsed() > std::time::Duration::from_secs(2) {
-                    return Err(Error::new("fetches were not in parallel"));
+                    return Err(Error::new("the hosts were not asked in parallel"));
                 }
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }
-            if url == Source::GitHub.version_json_url() || url == Source::GitLab.version_json_url()
-            {
-                Ok(version_doc("0.3.4"))
+            Ok(if url == Source::GitHub.latest_url() {
+                page(Source::GitHub, "0.3.4")
             } else {
-                Err(Error::new(format!("unexpected url {url}")))
-            }
+                page(Source::GitLab, "0.3.4")
+            })
+        };
+        let never = |_: &str, _: usize| panic!("nothing to fetch");
+        let net = Net {
+            locate: &locate,
+            fetch: &never,
         };
         for snapshot in [Source::GitLab, Source::GitHub] {
             arrived.store(0, Ordering::SeqCst);
             set_preferred(snapshot);
-            match discover(&fetch) {
+            match discover(&net) {
                 Discovery::Offer { version, source } => {
                     assert_eq!(version, "0.3.4");
                     assert_eq!(source, snapshot);
@@ -2762,16 +3168,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let layout = InstallLayout::new(dir.path());
         set_checks_enabled(&layout, false).unwrap();
-        let calls = AtomicUsize::new(0);
-        let fetch = |_url: &str, _: usize| {
-            calls.fetch_add(1, Ordering::SeqCst);
-            Err(Error::new("should not be called"))
+        let net = Net {
+            locate: &|_| panic!("no request while checks are off"),
+            fetch: &|_, _| panic!("no request while checks are off"),
         };
-        let outcome = run_check_with(&layout, 42, &fetch);
+        let outcome = run_check_with(&layout, 42, &net);
         assert_eq!(outcome.kind, CheckKind::Disabled);
-        assert_eq!(calls.load(Ordering::SeqCst), 0);
-        let log = std::fs::read_to_string(layout.check_log_path()).unwrap();
-        assert!(log.contains("42 check kind=Disabled"));
+        let log = std::fs::read_to_string(dir.path().join(LOG_FILE)).unwrap();
+        assert!(log.contains("check Disabled"), "{log}");
         assert_eq!(log.lines().count(), 1);
     }
 
@@ -2780,48 +3184,52 @@ mod tests {
         let _guard = hold_preferred();
         let dir = tempfile::tempdir().unwrap();
         let layout = InstallLayout::new(dir.path());
-        let available = run_check_with(
-            &layout,
-            1,
-            &scripted(Ok(version_doc("9.9.9")), Err("down".into())),
-        );
+        let down = |text: &str| Err(Error::new(text));
+        let available = check_with(&layout, 1, Ok("99.9.9"), down("down"));
         assert_eq!(available.kind, CheckKind::Available);
-        assert_eq!(available.version.as_deref(), Some("9.9.9"));
-        let same = run_check_with(
-            &layout,
-            2,
-            &scripted(Ok(version_doc(current())), Err("down".into())),
-        );
+        assert_eq!(available.version.as_deref(), Some("99.9.9"));
+        let same = check_with(&layout, 2, Ok(current()), down("down"));
         assert_eq!(same.kind, CheckKind::AlreadyCurrent);
         assert_eq!(same.version.as_deref(), Some(current()));
-        let below = run_check_with(
-            &layout,
-            3,
-            &scripted(Ok(version_doc("0.3.1")), Err("HTTP 500".into())),
-        );
+        let below = check_with(&layout, 3, Ok("0.3.1"), down("HTTP 500"));
         assert_eq!(below.kind, CheckKind::NoAcceptableUpdate);
         assert_eq!(below.version, None);
-        assert_eq!(below.notice, "No acceptable update is available.");
         assert!(below.detail.contains("0.3.1 is below 0.3.2"));
         assert!(below.detail.contains("HTTP 500"));
-        let failed = run_check_with(
-            &layout,
-            4,
-            &scripted(Err("nope".into()), Err("also".into())),
-        );
+        let failed = check_with(&layout, 4, down("nope"), down("also"));
         assert_eq!(failed.kind, CheckKind::Failed);
-        assert!(failed.notice.starts_with("Update check failed:"));
-        assert!(failed.notice.contains("nope"));
-        assert!(failed.notice.contains("also"));
+        assert!(failed.detail.contains("nope") && failed.detail.contains("also"));
         assert!(failed.version.is_none());
-        let log = std::fs::read_to_string(layout.check_log_path()).unwrap();
-        assert!(log.contains("kind=Available"));
-        assert!(log.contains("kind=AlreadyCurrent"));
-        assert!(log.contains("kind=NoAcceptableUpdate"));
-        assert!(log.contains("0.3.1 is below 0.3.2"));
-        assert!(log.contains("kind=Failed"));
-        assert!(log.contains("nope"));
-        assert_eq!(log.lines().count(), 4);
+        let off = || Err(Error::because(Cause::Offline, "no network"));
+        let offline = check_with(&layout, 5, off(), off());
+        assert!(offline.notice.contains("connection"), "{}", offline.notice);
+        assert_ne!(offline.notice, failed.notice);
+        let log = std::fs::read_to_string(dir.path().join(LOG_FILE)).unwrap();
+        for part in [
+            "check Available 99.9.9",
+            "check AlreadyCurrent",
+            "check NoAcceptableUpdate",
+            "0.3.1 is below 0.3.2",
+            "check Failed",
+            "nope",
+        ] {
+            assert!(log.contains(part), "{part} is not in {log}");
+        }
+        assert_eq!(log.lines().count(), 5);
+    }
+
+    #[test]
+    fn the_log_keeps_its_newest_lines_when_it_is_full() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        for number in 0..6000 {
+            log_line(&layout, 1, &format!("line {number} {}", "x".repeat(60)));
+        }
+        let path = dir.path().join(LOG_FILE);
+        assert!(std::fs::metadata(&path).unwrap().len() as usize <= MAX_LOG);
+        let log = std::fs::read_to_string(path).unwrap();
+        assert!(log.lines().last().unwrap().contains("line 5999 "));
+        assert!(log.lines().all(|line| line.contains(" UDM ")), "a cut line");
     }
 
     #[test]
@@ -2923,93 +3331,137 @@ mod tests {
     }
 
     #[test]
-    fn host_fallback_stops_once_a_pair_is_complete() {
+    fn whatever_is_wrong_with_one_host_the_other_is_tried() {
+        let _guard = hold_preferred();
+        let (zip, side) = pair_for("0.3.4");
+        let missing = || Err(Error::status(404));
+        let cut = || Err(Error::because(Cause::Cut, "half arrived"));
+        let wrong = vec![b'0'; 64];
+        type Answer = Result<Vec<u8>>;
+        let first: [(&str, Answer, Answer); 4] = [
+            ("not there", missing(), missing()),
+            ("cut", cut(), Ok(side.clone())),
+            ("wrong checksum", Ok(zip.clone()), Ok(wrong)),
+            ("broken file", Ok(b"not a zip".to_vec()), Ok(side.clone())),
+        ];
+        for (what, first_zip, first_side) in first {
+            set_preferred(Source::GitHub);
+            let dir = tempfile::tempdir().unwrap();
+            let layout = InstallLayout::new(dir.path());
+            let hits = std::sync::Mutex::new(Vec::<String>::new());
+            let fetch = |url: &str, _: usize| {
+                hits.lock().unwrap().push(url.to_owned());
+                let sidecar = url.ends_with(".sha256");
+                match (url.starts_with("https://github.com/"), sidecar) {
+                    (true, false) => first_zip.clone(),
+                    (true, true) => first_side.clone(),
+                    (false, false) => Ok(zip.clone()),
+                    (false, true) => Ok(side.clone()),
+                }
+            };
+            download_and_install_with(&layout, "0.3.4", &fetch, &|_| Ok(())).expect(what);
+            assert_eq!(preferred(), Source::GitLab, "{what}");
+            assert_eq!(
+                std::fs::read(dir.path().join("udm.exe")).unwrap(),
+                b"MZ-new-gui"
+            );
+            assert!(!staging_present(dir.path()), "{what}");
+            let seen = hits.lock().unwrap().clone();
+            for url in [
+                "https://github.com/iamcino/udm/releases/download/v0.3.4/UDM-0.3.4-portable.zip",
+                "https://gitlab.com/cino-group/udm/-/releases/v0.3.4/downloads/UDM-0.3.4-portable.zip",
+                "https://gitlab.com/cino-group/udm/-/releases/v0.3.4/downloads/UDM-0.3.4-portable.zip.sha256",
+            ] {
+                assert!(seen.iter().any(|hit| hit == url), "{what}: {url}");
+            }
+            let log = std::fs::read_to_string(dir.path().join(LOG_FILE)).unwrap();
+            assert!(log.contains("0.3.4 from GitHub: "), "{log}");
+            assert!(log.contains("installed 0.3.4"), "{log}");
+        }
+    }
+
+    #[test]
+    fn a_wrong_signature_from_both_hosts_is_refused_after_one_round() {
         let _guard = hold_preferred();
         let dir = tempfile::tempdir().unwrap();
         let layout = InstallLayout::new(dir.path());
         let (zip, side) = pair_for("0.3.4");
-        let hits = std::sync::Mutex::new(Vec::<String>::new());
-
-        set_preferred(Source::GitHub);
+        let hits = AtomicUsize::new(0);
         let fetch = |url: &str, _: usize| {
-            hits.lock().unwrap().push(url.to_owned());
-            if url.contains("github.com") && url.ends_with(".zip") {
-                return Err(Error::new("github zip missing"));
-            }
-            if url.ends_with(".sha256") {
-                return Ok(side.clone());
-            }
-            if url.contains("portable.zip") {
-                return Ok(zip.clone());
-            }
-            Err(Error::new(format!("unexpected {url}")))
+            hits.fetch_add(1, Ordering::SeqCst);
+            Ok(if url.ends_with(".sha256") {
+                side.clone()
+            } else {
+                zip.clone()
+            })
         };
-        download_and_install_with(&layout, "0.3.4", &fetch, &|_| Ok(())).unwrap();
-        let seen = hits.lock().unwrap().clone();
-        assert!(seen.iter().any(|url| {
-            url == "https://github.com/iamcino/udm/releases/download/v0.3.4/UDM-0.3.4-portable.zip"
-        }));
-        assert!(seen.iter().any(|url| {
-            url == "https://gitlab.com/cino-group/udm/-/releases/v0.3.4/downloads/UDM-0.3.4-portable.zip"
-        }));
-        assert!(seen.iter().any(|url| {
-            url == "https://gitlab.com/cino-group/udm/-/releases/v0.3.4/downloads/UDM-0.3.4-portable.zip.sha256"
-        }));
-        assert_eq!(preferred(), Source::GitLab);
-        assert_eq!(
-            std::fs::read(dir.path().join("udm.exe")).unwrap(),
-            b"MZ-new-gui"
-        );
+        let refuse = |_: &Path| Err(Failure::Signature);
+        let err = download_and_install_with(&layout, "0.3.4", &fetch, &refuse).unwrap_err();
+        assert_eq!(err, Failure::Signature);
+        assert_eq!(hits.load(Ordering::SeqCst), 4);
+        assert!(!dir.path().join("udm.exe").exists());
+    }
 
-        hits.lock().unwrap().clear();
-        set_preferred(Source::GitHub);
-        let bad = b"0000000000000000000000000000000000000000000000000000000000000000\n".to_vec();
+    #[test]
+    fn hosts_that_come_back_are_tried_again() {
+        let _guard = hold_preferred();
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        let (zip, side) = pair_for("0.3.4");
+        let pauses = Cell::new(0);
+        let back = std::sync::atomic::AtomicBool::new(false);
         let fetch = |url: &str, _: usize| {
-            hits.lock().unwrap().push(url.to_owned());
-            if url.contains("gitlab.com") {
-                return Err(Error::new("second host must not be tried"));
+            if !back.load(Ordering::SeqCst) {
+                return Err(Error::because(Cause::Offline, "no network"));
             }
-            if url.ends_with(".sha256") {
-                return Ok(bad.clone());
-            }
-            Ok(zip.clone())
+            Ok(if url.ends_with(".sha256") {
+                side.clone()
+            } else {
+                zip.clone()
+            })
         };
-        let err = download_and_install_with(&layout, "0.3.4", &fetch, &|_| {
-            panic!("signature runs only after the sidecar matches");
+        let pause = |time| {
+            if !PAUSES.contains(&time) {
+                return;
+            }
+            pauses.set(pauses.get() + 1);
+            back.store(pauses.get() == 2, Ordering::SeqCst);
+        };
+        download_inner(&layout, "0.3.4", &fetch, &|_| Ok(()), false, &pause).unwrap();
+        assert_eq!(pauses.get(), 2);
+
+        // Not there on either host: waiting some seconds does not help.
+        let gone = |_: &str, _: usize| Err(Error::status(404));
+        let err = download_inner(&layout, "0.3.4", &gone, &|_| Ok(()), false, &|_| {
+            panic!("no second round")
         })
         .unwrap_err();
-        assert_eq!(err, Failure::Mismatch);
-        assert!(hits
-            .lock()
-            .unwrap()
-            .iter()
-            .all(|url| url.contains("github.com")));
-        assert_eq!(preferred(), Source::GitHub);
+        assert_eq!(err.exit_code(), 22);
+    }
 
-        hits.lock().unwrap().clear();
-        let fetch = |url: &str, _: usize| {
-            hits.lock().unwrap().push(url.to_owned());
-            if url.contains("gitlab.com") {
-                return Err(Error::new("second host must not be tried"));
+    #[test]
+    fn exit_codes_carry_the_reason() {
+        for code in 0..=255 {
+            if let Some(failure) = Failure::from_exit_code(code) {
+                assert_eq!(u32::from(failure.exit_code()), code);
             }
-            if url.ends_with(".sha256") {
-                return Ok(side.clone());
-            }
-            Ok(zip.clone())
-        };
-        let verified = AtomicUsize::new(0);
-        let verify = |_path: &Path| {
-            verified.fetch_add(1, Ordering::SeqCst);
-            Err(Failure::Signature)
-        };
-        let err = download_and_install_with(&layout, "0.3.4", &fetch, &verify).unwrap_err();
-        assert_eq!(err, Failure::Signature);
-        assert!(verified.load(Ordering::SeqCst) > 0);
-        assert!(hits
-            .lock()
-            .unwrap()
-            .iter()
-            .all(|url| url.contains("github.com")));
+        }
+        for failure in [
+            Failure::Download(Error::new("x")),
+            Failure::Mismatch,
+            Failure::Signature,
+            install_err("x", true),
+            install_err("x", false),
+            Failure::Vanished("x".into()),
+        ] {
+            let told = Failure::from_exit_code(failure.exit_code().into()).unwrap();
+            assert_eq!(
+                std::mem::discriminant(&told),
+                std::mem::discriminant(&failure)
+            );
+        }
+        assert_eq!(Failure::from_exit_code(0), None);
+        assert_eq!(Failure::from_exit_code(1), None);
     }
 
     #[test]
@@ -3665,6 +4117,154 @@ mod tests {
     }
 
     #[test]
+    fn a_backup_that_cannot_go_does_not_stop_the_swap() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        std::fs::write(dir.path().join("udm.exe"), b"old-gui").unwrap();
+        // A folder stands for a file that a program holds.
+        std::fs::create_dir(dir.path().join("udm.exe.old")).unwrap();
+        std::fs::write(dir.path().join("udm.exe.old-1"), b"older").unwrap();
+        let staging = dir.path().join("scratch-staging");
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::write(staging.join("udm.exe"), b"new-gui").unwrap();
+        swap_tree(&layout, &staging, &mut Vec::new()).unwrap();
+        let read = |name: &str| std::fs::read(dir.path().join(name)).unwrap();
+        assert_eq!(read("udm.exe"), b"new-gui");
+        assert_eq!(read("udm.exe.old-1"), b"old-gui");
+        assert!(remove_old_files(dir.path()));
+        assert!(!dir.path().join("udm.exe.old-1").exists());
+    }
+
+    /// An antivirus takes the new file a moment after the swap.
+    #[test]
+    fn a_new_build_that_is_taken_away_leaves_the_old_one() {
+        let _guard = hold_preferred();
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        let gui = dir.path().join("udm.exe");
+        std::fs::write(&gui, b"old-gui").unwrap();
+        std::fs::write(dir.path().join("udm-cli.exe"), b"old-cli").unwrap();
+        let (zip, side) = pair_for("0.3.4");
+        let fetch = |url: &str, _: usize| {
+            Ok(if url.ends_with(".sha256") {
+                side.clone()
+            } else {
+                zip.clone()
+            })
+        };
+        let looks = Cell::new(0);
+        let pause = |_| {
+            looks.set(looks.get() + 1);
+            if looks.get() == 2 {
+                std::fs::remove_file(&gui).unwrap();
+            }
+        };
+        let err = download_inner(&layout, "0.3.4", &fetch, &|_| Ok(()), false, &pause).unwrap_err();
+        assert!(matches!(err, Failure::Vanished(_)), "{err}");
+        assert_eq!(std::fs::read(&gui).unwrap(), b"old-gui");
+        assert_eq!(
+            std::fs::read(dir.path().join("udm-cli.exe")).unwrap(),
+            b"old-cli"
+        );
+
+        // It is taken later, when it should start.
+        download_and_install_with(&layout, "0.3.4", &fetch, &|_| Ok(())).unwrap();
+        std::fs::remove_file(&gui).unwrap();
+        assert!(put_back(&layout, "gone"));
+        assert_eq!(std::fs::read(&gui).unwrap(), b"old-gui");
+        assert!(!put_back(&layout, "gone"), "only once");
+    }
+
+    #[test]
+    fn only_backups_have_a_backup_name() {
+        for name in ["udm.exe.old", "udm.exe.old-1", "f.js.old-27"] {
+            assert!(is_old_name(name), "{name}");
+        }
+        for name in [
+            "udm.exe", "a.old-", "a.old-1a", ".old-1", "a.older", "old-1",
+        ] {
+            assert!(!is_old_name(name), "{name}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_backup_that_a_program_holds_does_not_stop_the_swap() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = InstallLayout::new(dir.path());
+        std::fs::write(dir.path().join("udm-host.exe"), b"old").unwrap();
+        let held = dir.path().join("udm-host.exe.old");
+        std::fs::write(&held, b"older").unwrap();
+        let lock = winfile::lock_exclusive(&held).unwrap();
+        let staging = dir.path().join("scratch-staging");
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::write(staging.join("udm-host.exe"), b"new").unwrap();
+        swap_tree(&layout, &staging, &mut Vec::new()).unwrap();
+        assert_eq!(
+            std::fs::read(dir.path().join("udm-host.exe")).unwrap(),
+            b"new"
+        );
+        assert_eq!(
+            std::fs::read(dir.path().join("udm-host.exe.old-1")).unwrap(),
+            b"old"
+        );
+        drop(lock);
+        assert!(cleanup_once(&layout));
+        assert!(!held.exists());
+    }
+
+    /// The real thing, for the update journey on Windows: the latest published
+    /// release is found, downloaded and checked, and takes the place of a UDM
+    /// whose last backup is still held. The first host sends nothing usable.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "needs the network and a published release"]
+    fn the_published_release_installs() {
+        let _guard = hold_preferred();
+        let found = [Source::GitHub, Source::GitLab]
+            .map(|source| version_in_address(&http::locate(source.latest_url()).unwrap()).unwrap());
+        println!("latest: {found:?}");
+        for (first, version) in [(Source::GitHub, &found[1]), (Source::GitLab, &found[0])] {
+            let dir = tempfile::tempdir().unwrap();
+            let layout = InstallLayout::new(dir.path());
+            std::fs::write(dir.path().join("UDM.exe"), b"old").unwrap();
+            let held = dir.path().join("UDM.exe.old");
+            std::fs::write(&held, b"older").unwrap();
+            let lock = winfile::lock_exclusive(&held).unwrap();
+            set_preferred(first);
+            let fetch = |url: &str, max: usize| {
+                if url.starts_with(&first.download_base(version)) {
+                    // A real 404, then a file that is not UDM.
+                    let missing = http::get(&format!("{url}.none"), max, &|_| {}).unwrap_err();
+                    assert_eq!(missing.cause(), Cause::Missing);
+                    return Ok(b"not a release".to_vec());
+                }
+                http::get(url, max, &|_| {})
+            };
+            download_inner(
+                &layout,
+                version,
+                &fetch,
+                &http::verify_file_signature,
+                true,
+                &std::thread::sleep,
+            )
+            .unwrap();
+            let said = std::process::Command::new(dir.path().join("UDM-cli.exe"))
+                .arg("--version")
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&said.stdout).into_owned();
+            assert!(said.contains(version.as_str()), "{said}");
+            println!(
+                "{}",
+                std::fs::read_to_string(dir.path().join(LOG_FILE)).unwrap()
+            );
+            drop(lock);
+        }
+    }
+
+    #[test]
     fn cleanup_removes_old_files() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("udm.exe.old"), b"x").unwrap();
@@ -3989,9 +4589,8 @@ mod tests {
             b"mid"
         );
 
-        let backup = dir.path().join("udm.exe.old");
-        std::fs::create_dir(&backup).unwrap();
-        std::fs::write(backup.join("block"), b"x").unwrap();
+        // A file where the new build has a folder.
+        std::fs::write(ext.join("chrome"), b"x").unwrap();
         let fetch = |url: &str, _: usize| {
             if url.ends_with(".sha256") {
                 Ok(side.clone())

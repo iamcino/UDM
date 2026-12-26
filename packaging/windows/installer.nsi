@@ -1416,21 +1416,24 @@ Section "Uninstall"
     Delete "$INSTDIR\integration\host-manifest-gecko.json"
     RMDir "$INSTDIR\integration"
     ; Runtime-written files in $INSTDIR (census D3, 2026-12-08): the
-    ; updater appends update-check.log on every check outcome and
+    ; updater appends update.log on every outcome (up to 0.15.0:
+    ; update-check.log) and
     ; writes the update-checks-enabled flag when checks are toggled
-    ; (crates/core/src/updater.rs CHECK_LOG_FILE / CHECKS_FLAG_FILE,
+    ; (crates/core/src/updater.rs LOG_FILE / CHECKS_FLAG_FILE,
     ; both joined onto the install base = this dir); an update swap
-    ; steps each binary aside to a <name>.old sibling that finalize
+    ; steps each binary aside to a <name>.old or .old-1 sibling that finalize
     ; cleans on the next launch - a machine that never relaunches
     ; still holds them at uninstall time. Each is deleted by name so
     ; the plain RMDir below stays fail-loud for any future runtime
     ; file. These deletes run before the self-delete handoff below,
     ; so the detached helper inherits an already-emptied dir.
+    Delete "$INSTDIR\update.log"
     Delete "$INSTDIR\update-check.log"
     Delete "$INSTDIR\update-checks-enabled"
     Delete "$INSTDIR\${EXE}.old"
     Delete "$INSTDIR\${CLIEXE}.old"
     Delete "$INSTDIR\${HOSTEXE}.old"
+    Delete "$INSTDIR\*.old-*"
     ; Update staging dirs carry an unpredictable suffix
     ; (updater.rs STAGING_DIR_PREFIX, update-staging-<name>) and can
     ; survive an interrupted update. They are removed by ENUMERATION

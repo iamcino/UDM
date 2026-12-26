@@ -168,13 +168,20 @@ const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(12);
 /// The theme that was picked in the setup window, as `--theme=paper`.
 const THEME_ARG: &str = "--theme=";
 
+/// The new build did not start and the files of this one are back.
+const UNDONE_ARG: &str = "--update-undone";
+
 /// Arguments for the start after an update. The person just pressed Update,
 /// so the new build shows its window even when this one was started hidden.
 fn relaunch_args(args: &[String]) -> Vec<&str> {
     args.iter()
         .skip(1)
         .map(String::as_str)
-        .filter(|arg| !startup::start_hidden_from_args([*arg]) && !arg.starts_with(THEME_ARG))
+        .filter(|arg| {
+            !startup::start_hidden_from_args([*arg])
+                && !arg.starts_with(THEME_ARG)
+                && *arg != UNDONE_ARG
+        })
         .collect()
 }
 
@@ -360,7 +367,17 @@ fn main() {
     // 0.5.3 startup heal: if discover() healed a flipped install,
     // the first UI says so (state::setup raises it as a toast).
     let notice = usagi::paths::take_heal_notice()
-        .map(|heal| heal_notice_text(&heal, look::speaks_vietnamese(&engine.settings())));
+        .map(|heal| heal_notice_text(&heal, look::speaks_vietnamese(&engine.settings())))
+        .or_else(|| {
+            let key = "The new version did not start, perhaps because of an antivirus. The one you had is back.";
+            args.iter().any(|arg| arg == UNDONE_ARG).then(|| {
+                if look::speaks_vietnamese(&engine.settings()) {
+                    i18n::vi(key).to_owned()
+                } else {
+                    key.to_owned()
+                }
+            })
+        });
     window_ops::fit_main_window(ui.window());
     let gui = state::setup(&ui, eng, integration, hidden, notice, layout, relaunch);
     // Windows contrast theme and text size, read now and followed while
@@ -424,18 +441,50 @@ fn main() {
     if relaunch_after_apply.load(std::sync::atomic::Ordering::SeqCst) {
         if let Some(layout) = &update_layout {
             let exe = layout.base().join(usagi::caps::GUI_EXE);
-            let mut command = std::process::Command::new(&exe);
-            command.args(relaunch_args(&args));
-            match command.spawn() {
-                Ok(_) => tracing::info!(path = %exe.display(), "relaunched the updated build"),
-                Err(e) => tracing::error!(
-                    path = %exe.display(),
-                    error = %e,
-                    "cannot relaunch the updated build"
-                ),
+            match start_new_build(&exe, &relaunch_args(&args)) {
+                Ok(()) => tracing::info!(path = %exe.display(), "relaunched the updated build"),
+                Err(why) => {
+                    tracing::error!(path = %exe.display(), %why, "the updated build does not start");
+                    if usagi::updater::put_back(layout, &why) {
+                        let mut args = relaunch_args(&args);
+                        args.push(UNDONE_ARG);
+                        let _ = std::process::Command::new(&exe).args(args).spawn();
+                    }
+                }
             }
         }
     }
+}
+
+/// Starts the new build and stays until it has had a moment to run. An
+/// antivirus can hold the new file for a while, or take it away.
+fn start_new_build(exe: &std::path::Path, args: &[&str]) -> Result<(), String> {
+    let pause = || std::thread::sleep(std::time::Duration::from_millis(300));
+    let mut command = std::process::Command::new(exe);
+    command.args(args);
+    let mut tries = 0;
+    let mut child = loop {
+        match command.spawn() {
+            Ok(child) => break child,
+            Err(err) if tries == 10 || !exe.exists() => return Err(err.to_string()),
+            Err(_) => tries += 1,
+        }
+        pause();
+    };
+    for _ in 0..8 {
+        pause();
+        if !exe.exists() {
+            return Err("the file is gone".into());
+        }
+        if let Ok(Some(status)) = child.try_wait() {
+            // Windows ended it: an exception, or a missing part.
+            if status.code().is_some_and(|code| code as u32 >= 0xC000_0000) {
+                return Err(status.to_string());
+            }
+            break;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -474,7 +523,7 @@ mod heal_notice_tests {
 mod relaunch_tests {
     #[test]
     fn the_start_after_an_update_is_never_hidden() {
-        let args = ["UDM.exe", "--minimized", "--theme=ink", "--other"].map(String::from);
+        let args = ["UDM.exe", "--minimized", "--theme=ink", "--update-undone", "--other"].map(String::from);
         assert_eq!(super::relaunch_args(&args), ["--other"]);
     }
 }

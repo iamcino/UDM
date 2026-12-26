@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use slint::ComponentHandle as _;
-use usagi::updater::{Failure, InstallLayout};
+use usagi::updater::{Cause, Failure, InstallLayout};
 
 use super::shell;
 use crate::{AppWindow, SetupState, SetupWindow, Theme};
@@ -168,29 +168,42 @@ pub enum Trouble {
 }
 
 impl Trouble {
-    /// One full sentence, for Settings. It is also the key of the translation.
-    pub fn message(&self) -> String {
-        match self {
-            Self::Failed(failure) => failure.message(),
-            Self::Refused => "Nothing was updated: Windows was not allowed to.".into(),
-            Self::AsAdmin => "The update could not be installed. Try again.".into(),
-        }
-    }
-
-    /// For the window, where there is room for one short line.
-    fn in_short(&self, english: bool) -> &'static str {
+    /// One short line, which is what the window has room for.
+    pub fn in_short(&self, english: bool) -> &'static str {
         let (vi, en) = match self {
             Self::Refused => (
                 "Bạn chưa cho phép nên chưa cập nhật gì.",
                 "Nothing was updated: Windows was not allowed to.",
             ),
-            Self::Failed(Failure::Download(_)) => (
-                "Chưa tải được bản mới. Hãy xem lại mạng rồi thử lại.",
-                "The new version did not download. Check your connection.",
+            Self::Failed(Failure::Download(err)) => match err.cause() {
+                Cause::Missing => (
+                    "Máy chủ chưa có đủ tệp của bản mới. Hãy thử lại sau.",
+                    "The new version is not on the servers yet. Try again later.",
+                ),
+                Cause::Cut => (
+                    "Tệp tải về bị thiếu nên đã bỏ. Hãy thử lại.",
+                    "The download was cut short. Try again.",
+                ),
+                Cause::Offline => (
+                    "Không kết nối được. Hãy xem lại mạng rồi thử lại.",
+                    "No connection to the servers. Check your network.",
+                ),
+                Cause::Other => (
+                    "Máy chủ đang trục trặc. Hãy thử lại sau.",
+                    "The servers have a problem. Try again later.",
+                ),
+            },
+            Self::Failed(Failure::Mismatch) => (
+                "Tệp tải về bị hỏng nên đã bỏ. Hãy thử lại.",
+                "The download was damaged, so it was thrown away. Try again.",
             ),
-            Self::Failed(Failure::Mismatch | Failure::Signature) => (
+            Self::Failed(Failure::Signature) => (
                 "Bản vừa tải không đúng bản gốc nên đã bị bỏ.",
                 "The download was not genuine, so it was thrown away.",
+            ),
+            Self::Failed(Failure::Vanished(_)) => (
+                "Tệp vừa tải bị xoá, có thể do phần mềm diệt virus.",
+                "The download was removed, perhaps by an antivirus.",
             ),
             Self::Failed(Failure::Install {
                 restored: false, ..
@@ -224,12 +237,13 @@ pub fn perform(
             .map_err(Trouble::Failed);
     }
     let cli = layout.base().join(usagi::caps::CLI_EXE);
-    match shell::run(&cli, "update apply", true) {
+    // The version is named, so that "nothing to do" cannot pass for "done".
+    match shell::run(&cli, &format!("update apply --to {version}"), true) {
         Ok(0) => Ok(()),
         Err(shell::REFUSED) => Err(Trouble::Refused),
         Ok(code) | Err(code) => {
             tracing::warn!(code, "the update with an administrator's rights failed");
-            Err(Trouble::AsAdmin)
+            Err(Failure::from_exit_code(code).map_or(Trouble::AsAdmin, Trouble::Failed))
         }
     }
 }
