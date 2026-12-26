@@ -456,6 +456,36 @@ pub fn restore_window_to(hwnd: isize, stored: Option<WindowRect>) {
     let _ = (hwnd, stored);
 }
 
+/// Put a window that was just made where the one before it was: `stored` is its
+/// place when not maximized.
+pub fn place_window(hwnd: isize, stored: Option<WindowRect>, maximized: bool) {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Foundation::RECT;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GetWindowPlacement, SetWindowPlacement, SW_SHOWMAXIMIZED, SW_SHOWNORMAL,
+            WINDOWPLACEMENT,
+        };
+        let Some(to) = stored else { return };
+        let mut placement: WINDOWPLACEMENT = std::mem::zeroed();
+        placement.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
+        if hwnd == 0 || GetWindowPlacement(hwnd as _, &mut placement) == 0 {
+            return;
+        }
+        placement.rcNormalPosition = RECT {
+            left: to.left,
+            top: to.top,
+            right: to.right,
+            bottom: to.bottom,
+        };
+        let show = if maximized { SW_SHOWMAXIMIZED } else { SW_SHOWNORMAL };
+        placement.showCmd = show as u32;
+        SetWindowPlacement(hwnd as _, &placement);
+    }
+    #[cfg(not(windows))]
+    let _ = (hwnd, stored, maximized);
+}
+
 /// Restore without a stored snapshot (rcNormal / centered fallback).
 #[allow(dead_code)]
 pub fn restore_window(hwnd: isize) {

@@ -489,7 +489,7 @@ pub fn setup(
                     // L4: snapshot before hide destroys placement
                     // state, same as close_main_window.
                     snapshot_normal_rect(&g_close, &ui);
-                    let _ = ui.window().hide();
+                    crate::rest::put_away(&ui);
                 }
                 if let Some(tray) = g_close.tray.borrow_mut().as_mut() {
                     tray.set_visible(false);
@@ -1057,7 +1057,7 @@ fn close_main_window(g: &Rc<Gui>) {
     if settings.close_to_tray && g.tray.borrow().is_some() {
         if let Some(ui) = g.ui.upgrade() {
             snapshot_normal_rect(g, &ui);
-            let _ = ui.window().hide();
+            crate::rest::put_away(&ui);
         }
         if let Some(tray) = g.tray.borrow_mut().as_mut() {
             tray.set_visible(false);
@@ -1371,7 +1371,7 @@ fn apply_window_ops(
                 let _ = ui.window().show();
             }
             WindowOp::Hide => {
-                let _ = ui.window().hide();
+                crate::rest::put_away(ui);
             }
             WindowOp::Restore => {
                 // SetWindowPos(stored rect, SWP_SHOWWINDOW) BEFORE
@@ -1451,10 +1451,11 @@ fn tray_poll(g: &Rc<Gui>) {
                 if let Some(ui) = g.ui.upgrade() {
                     if visible {
                         snapshot_normal_rect(g, &ui);
-                        let _ = ui.window().hide();
+                        crate::rest::put_away(&ui);
                     } else {
                         resolve_auto_theme(&ui, &g.engine.settings());
                         apply_window_ops(&ui, &SHOW_FROM_TRAY_OPS, *g.last_normal_rect.borrow());
+                        crate::rest::bring_back(g, &ui);
                         focus_native_window(ui.window());
                     }
                 }
@@ -1537,6 +1538,7 @@ pub(crate) fn show_main_window(g: &Rc<Gui>) {
                 *g.last_normal_rect.borrow(),
             );
             let _ = ui.window().show();
+            crate::rest::bring_back(g, &ui);
             // Unit 1: the retained-style subclass needs the HWND, which
             // exists only after show. Install (or refresh) here so the
             // caption drag zone is live on every show path.
@@ -5148,7 +5150,7 @@ fn resolve_auto_theme_with(ui: &AppWindow, settings: &Settings, os_dark: bool) -
 /// scene: the Win32 backdrop (ClearGlass / Mica), the tray menu, and the
 /// first-frame paint of the next window shown (first_frame). Every theme
 /// funnel ends here.
-fn follow_native_theme(ui: &AppWindow) {
+pub(crate) fn follow_native_theme(ui: &AppWindow) {
     let dark = ui.get_theme_index() == 0;
     let family = ui.get_theme_family();
     let frame = ui.get_frame();

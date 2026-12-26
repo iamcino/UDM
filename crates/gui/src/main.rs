@@ -99,6 +99,7 @@ mod quick_add;
 #[cfg(all(test, windows))]
 mod real_window_tests;
 mod recycle;
+mod rest;
 #[cfg(test)]
 mod section2_tests;
 mod season;

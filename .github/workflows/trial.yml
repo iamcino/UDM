@@ -1,0 +1,18 @@
+name: Trial, memory in the tray
+on:
+  push:
+    branches: ['claude/trial-tray-*']
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { save-if: false }
+      - run: cargo build -p udm-gui --bin UDM --locked --no-default-features
+      - run: python tools/measure.py target/debug/UDM.exe keep down auto cpu
+      - if: always()
+        shell: pwsh
+        run: Get-ChildItem $env:LOCALAPPDATA,$env:APPDATA -Recurse -Filter '*.log' -EA 0 | Where-Object FullName -match 'UDM' | ForEach-Object { $_.FullName; Get-Content $_ -Tail 60 }

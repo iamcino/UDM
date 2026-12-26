@@ -300,7 +300,13 @@ pub fn select_renderer(
         CPU_DRAWS.store(asked.contains("software"), Ordering::Relaxed);
         return backend().select();
     }
+    if std::env::var("UDM_TRIAL").as_deref() == Ok("auto") {
+        return backend().require_wgpu_30(cino_ui::windows::graphics_when_shown()).select();
+    }
     if let Some(card) = cino_ui::windows::graphics() {
+        if let slint::wgpu_30::WGPUConfiguration::Manual { device, .. } = &card {
+            CARD.with(|kept| _ = kept.set(device.clone()));
+        }
         match backend().require_wgpu_30(card).select() {
             Ok(()) => return Ok(()),
             Err(error) => tracing::warn!(%error, "the graphics card cannot draw"),
@@ -328,7 +334,21 @@ fn backdrop_for(family: i32) -> cino_ui::windows::BackdropMode {
 
 #[cfg(windows)]
 std::thread_local! {
-    static LAST_BACKDROP: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+    /// The window that has it, and whether it is glass.
+    static LAST_BACKDROP: std::cell::Cell<Option<(isize, bool)>> = const { std::cell::Cell::new(None) };
+    /// The card that all windows share.
+    static CARD: std::cell::OnceCell<slint::wgpu_30::wgpu::Device> = const { std::cell::OnceCell::new() };
+}
+
+/// Lets the card give back what no window uses any more. It does so by itself
+/// only when something is drawn, and in the tray nothing is.
+pub fn tidy_card() {
+    #[cfg(windows)]
+    CARD.with(|card| {
+        if let Some(card) = card.get() {
+            let _ = card.poll(slint::wgpu_30::wgpu::PollType::wait_indefinitely());
+        }
+    });
 }
 
 /// Returns `true` when the last applied DWM backdrop is a translucent glass
@@ -336,7 +356,7 @@ std::thread_local! {
 pub fn backdrop_is_active_glass() -> bool {
     #[cfg(windows)]
     {
-        LAST_BACKDROP.with(|cell| cell.get() == Some(true))
+        LAST_BACKDROP.with(|cell| cell.get().is_some_and(|(_, glass)| glass))
     }
     #[cfg(not(windows))]
     {
@@ -381,9 +401,10 @@ pub fn apply_backdrop(
         } else {
             BackdropMode::None
         };
-        let unchanged = LAST_BACKDROP.with(|cell| cell.get() == Some(glass));
+        let now = (crate::win32_theme::hwnd_of(window), glass);
+        let unchanged = LAST_BACKDROP.with(|cell| cell.get() == Some(now));
         if !unchanged && set_window_backdrop(window, mode, dark).is_ok() {
-            LAST_BACKDROP.with(|cell| cell.set(Some(glass)));
+            LAST_BACKDROP.with(|cell| cell.set(Some(now)));
         }
         (reduce, false)
     }
