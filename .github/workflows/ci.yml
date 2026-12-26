@@ -84,6 +84,8 @@ jobs:
         run: python3 tools/test-pair-chrome.py
       - name: Extension decoupling tests
         run: python3 tools/test-extension-decoupling.py
+      - name: Version announcement tests
+        run: python3 tools/test-announce-version.py
       - name: Release build tooling tests
         run: python3 tools/test-release-github-build.py
       # The installer and the updater must carry the same pinned constant.
