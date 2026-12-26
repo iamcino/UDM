@@ -2,6 +2,22 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.15.0
+
+### Thay đổi
+
+- Khi mất mạng, UDM giữ các lượt tải chờ tối đa 12 giờ và tự tải tiếp khi có mạng lại.
+- Nếu sự cố, tắt máy hoặc mất điện làm dở lượt tải, lần mở sau UDM sẽ hỏi bạn có muốn tải tiếp không.
+- Cài đặt, cập nhật và gỡ có cửa sổ mới chỉ với một nút bấm. Chú thỏ thành hình dần trên bàn trong lúc chép file.
+- UDM vẽ giao diện bằng Direct3D 12, máy nào card đồ họa không chạy được thì vẽ bằng bộ xử lý.
+- Thêm theme Tết bằng sơn mài đỏ: mỗi file tải xong là một chiếc bánh chưng, cành mai nở dần theo tiến độ tải.
+- Theme Kính bẻ cong ánh sáng như thấu kính thật, còn Than dịu hơn: than ấm đều dưới con trỏ.
+
+### Sửa lỗi
+
+- Cửa sổ không còn trống trơn trên máy dùng đồ họa Radeon 780M.
+- Cập nhật ngay trong UDM nay chạy được cả khi UDM được cài cho mọi người dùng máy. Windows sẽ hỏi quyền quản trị trước.
+
 ## 0.14.0
 
 ### Thay đổi

@@ -2,6 +2,22 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.15.0
+
+### Changed
+
+- When the network goes away, UDM keeps your downloads waiting for up to 12 hours and carries on by itself once you are online again.
+- If a crash, a shutdown or a power cut stopped your downloads, UDM asks whether to continue them the next time it opens.
+- Setup, updates and removal have a new window with one button. The rabbit takes shape on its bench while files are copied.
+- UDM draws through Direct3D 12, and on the processor where no graphics card can start.
+- A Tết theme in red lacquer: each finished file is a bánh chưng, and an apricot branch blossoms as your downloads progress.
+- Glass bends light like a real lens, and Cinder is calmer: coal that warms evenly under the pointer.
+
+### Fixed
+
+- The window no longer stays empty on PCs with Radeon 780M graphics.
+- Updating from inside UDM works when it is installed for everyone on the PC. Windows asks for an administrator first.
+
 ## 0.14.0
 
 ### Changed

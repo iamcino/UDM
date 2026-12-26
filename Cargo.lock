@@ -6355,7 +6355,7 @@ dependencies = [
 
 [[package]]
 name = "udm-cli"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "clap",
  "tokio",
@@ -6365,7 +6365,7 @@ dependencies = [
 
 [[package]]
 name = "udm-gui"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "cino-ui",
  "embed-resource",
@@ -6390,7 +6390,7 @@ dependencies = [
 
 [[package]]
 name = "udm-host"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -6496,7 +6496,7 @@ checksum = "daf8dba3b7eb870caf1ddeed7bc9d2a049f3cfdfae7cb521b087cc33ae4c49da"
 
 [[package]]
 name = "usagi"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "blake3",
  "bytes",
