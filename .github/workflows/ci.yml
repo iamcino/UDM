@@ -125,7 +125,8 @@ jobs:
   # Backstop for the author-guard ruling (Cino 2026-12-07; identity set widened
   # 2026-12-11 to all of Cino's emails): every commit entering main is Cino-authored and -committed. The land path asserts the exact push range before the push
   # (tools/push-both.py); this job re-checks the pushed range on GitHub. Mainline pushes only,
-  # never allowed to fail. Twin of the GitLab author-guard job.
+  # never allowed to fail. GitHub is the enforcing copy; the GitLab mirror
+  # runs integrity only and has no author-guard job.
   author-guard:
     name: Author guard (main pushes)
     # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror
@@ -146,8 +147,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
         run: |
-          # Range rule (HOURLY1910 ruling, Cino 2026-12-07 18:47; same script, same semantics as
-          # the GitLab author-guard job):
+          # Range rule (HOURLY1910 ruling, Cino 2026-12-07 18:47):
           #   normal push      BEFORE..SHA, full range, merges included, no first-parent exemption.
           #   zero before-sha  the bare SHA is passed; the script bounds the range by the guard
           #                    anchor in tools/author_guard_anchor.txt (a5dd4bf0, the last
@@ -190,7 +190,7 @@ jobs:
   # author AND committer, so a wrong identity fails red BEFORE merge instead
   # of after the land. Scoped to pull requests only - a bare branch push is
   # not a land candidate (gate P1, 2026-12-07). The ruleset requires this
-  # check on PRs to main. Twin of the GitLab author-guard-mr job.
+  # check on PRs to main. GitHub only; the GitLab mirror has no MR guard.
   author-guard-pr:
     name: Author guard (PR range)
     if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && github.base_ref == 'main' }}
