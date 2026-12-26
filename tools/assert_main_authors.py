@@ -163,11 +163,18 @@ def offenders(range_spec, strict=False):
 def main(argv):
     strict = "--strict-identity" in argv
     argv = [a for a in argv if a != "--strict-identity"]
-    if len(argv) > 2:
+    if len(argv) > 2 or any(a.startswith("-") for a in argv[1:]):
         print("usage: assert_main_authors.py [--strict-identity] [range]", file=sys.stderr)
         return 2
     if len(argv) == 2 and ".." in argv[1]:
         range_spec = argv[1]
+        # Both ends must be named: git reads a missing one as HEAD, and
+        # "..HEAD" would then check nothing and pass.
+        old, _, new = range_spec.partition("..")
+        if not old or not new or new.startswith("."):
+            print(f"author guard: range must look like <old>..<new>, not {range_spec!r}",
+                  file=sys.stderr)
+            return 2
     elif len(argv) == 2 and len(argv[1]) == 40:
         # A bare full SHA is a zero-before push target (the CI form).
         range_spec = zero_before_range(argv[1])

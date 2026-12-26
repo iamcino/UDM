@@ -350,6 +350,19 @@ class AuthorGuardTests(unittest.TestCase):
             self.assertEqual(rc, 1, out)
             self.assertIn(head, out)
 
+    def test_range_with_a_missing_end_exits_2(self):
+        # git would read the missing end as HEAD, check nothing and pass.
+        with tempfile.TemporaryDirectory() as td:
+            git(td, "init", "-q")
+            commit_file(td, "a.txt", "a\n", "Cino",
+                        "duongtheson@proton.me", "base")
+            commit_file(td, "b.txt", "b\n", "Agent",
+                        "agent@example.com", "foreign")
+            for range_spec in ("..HEAD", "HEAD..", "..", "HEAD~1...HEAD", "--all"):
+                with self.subTest(range_spec=range_spec):
+                    rc, out = run_guard(range_spec, td)
+                    self.assertEqual(rc, 2, out)
+
     def test_third_email_exits_1(self):
         # Cino's name with a third email is not an owner identity.
         with tempfile.TemporaryDirectory() as td:
