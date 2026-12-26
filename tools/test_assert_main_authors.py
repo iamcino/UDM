@@ -288,6 +288,54 @@ class AuthorGuardTests(unittest.TestCase):
             rc2, out2 = run_guard(f"{base}..{head}", td)
             self.assertEqual(rc2, 0, out2)
 
+    def test_strict_web_flow_does_not_excuse_a_foreign_author(self):
+        # GitHub as committer counts only once the author is the owner:
+        # this is what a merge with an App token looks like.
+        with tempfile.TemporaryDirectory() as td:
+            git(td, "init", "-q")
+            base = commit_file(td, "a.txt", "a\n", "Cino",
+                               "duongtheson@proton.me", "base")
+            env = {"GIT_COMMITTER_NAME": "GitHub",
+                   "GIT_COMMITTER_EMAIL": "noreply@github.com"}
+            git(td, "config", "user.name", "some-app[bot]")
+            git(td, "config", "user.email",
+                "1+some-app[bot]@users.noreply.github.com")
+            git(td, "commit", "-q", "--allow-empty", "-m", "app squash",
+                env_extra=env)
+            head = git(td, "rev-parse", "HEAD")
+            rc, out = run_guard(f"{base}..{head}", td, strict=True)
+            self.assertEqual(rc, 1, out)
+            self.assertIn(head, out)
+
+    def test_foreign_merge_commit_of_owner_commits_exits_1(self):
+        # Only the merge itself is foreign, both sides are the owner's.
+        with tempfile.TemporaryDirectory() as td:
+            git(td, "init", "-q")
+            base = commit_file(td, "a.txt", "a\n", "Cino",
+                               "duongtheson@proton.me", "base")
+            main_branch = git(td, "rev-parse", "--abbrev-ref", "HEAD")
+            git(td, "checkout", "-q", "-b", "side")
+            commit_file(td, "s.txt", "s\n", "Cino",
+                        "duongtheson@proton.me", "side")
+            git(td, "checkout", "-q", main_branch)
+            git(td, "config", "user.name", "Agent")
+            git(td, "config", "user.email", "agent@example.com")
+            git(td, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+            head = git(td, "rev-parse", "HEAD")
+            rc, out = run_guard(f"{base}..{head}", td)
+            self.assertEqual(rc, 1, out)
+            self.assertIn(head, out)
+
+    def test_empty_range_prints_the_count(self):
+        code, out = run_guard("HEAD..HEAD", REPO_ROOT, strict=True)
+        self.assertEqual(code, 0, out)
+        self.assertIn("0 commit(s) checked", out)
+
+    def test_wrong_usage_exits_2(self):
+        proc = subprocess.run([sys.executable, SCRIPT, "HEAD", "HEAD"],
+                              cwd=REPO_ROOT, capture_output=True)
+        self.assertEqual(proc.returncode, 2)
+
     def test_bot_author_exits_1(self):
         # Bot authors stay banned under the two-email ruling.
         with tempfile.TemporaryDirectory() as td:
@@ -314,15 +362,6 @@ class AuthorGuardTests(unittest.TestCase):
                 with self.subTest(range_spec=range_spec):
                     rc, out = run_guard(range_spec, td)
                     self.assertEqual(rc, 2, out)
-
-    def test_empty_range_prints_the_count(self):
-        with tempfile.TemporaryDirectory() as td:
-            git(td, "init", "-q")
-            commit_file(td, "a.txt", "a\n", "Cino",
-                        "duongtheson@proton.me", "base")
-            rc, out = run_guard("HEAD..HEAD", td)
-            self.assertEqual(rc, 0, out)
-            self.assertIn("0 commit(s)", out)
 
     def test_third_email_exits_1(self):
         # Cino's name with a third email is not an owner identity.

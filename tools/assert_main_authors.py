@@ -28,11 +28,14 @@ committer identity normally, author is the invariant.
 
 With --strict-identity (v4, author_guard_discipline v4), the committer
 is checked too, name and email both: an owner identity, or the GitHub
-web-flow committer of a squash-merge whose author already passed. Strict mode is used where a
-foreign committer is itself the defect shape: the PR-range CI check
-(every commit a PR introduces must be owner-authored AND
-owner-committed before merge), the land automation assert and the
-main-push backstop on a real range (Cino ruling 2026-12-26).
+web-flow committer of a squash-merge whose author already passed. Every caller uses
+it: the PR-range CI check, the land path (tools/push-both.py) and the
+main-push backstop, for every range that names its start.
+
+Landing (Cino ruling 2026-12-26): a local squash, or a squash-merge
+from Cino's own GitHub account. Never merge with an App or bot token,
+because the commit then carries its name: read the signed-in identity
+again before a merge with gh, and stop at app/*.
 """
 
 import os

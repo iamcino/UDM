@@ -121,7 +121,7 @@ jobs:
 
   # ------------------------------------------------------------ author guard
   # Backstop for the author-guard ruling (Cino 2026-12-07; identity set widened
-  # 2026-12-11 to both of Cino's emails): every commit entering main is Cino-authored. The land path asserts the exact push range before the push
+  # 2026-12-11 to all of Cino's emails): every commit entering main is Cino-authored and -committed. The land path asserts the exact push range before the push
   # (tools/push-both.py); this job re-checks the pushed range on GitHub. Mainline pushes only,
   # never allowed to fail. Twin of the GitLab author-guard job.
   author-guard:
@@ -138,7 +138,7 @@ jobs:
           fetch-depth: 0
       - name: Author guard fixture tests
         run: python3 tools/test_assert_main_authors.py
-      - name: Assert the pushed range is Cino-authored and Cino-committed
+      - name: Assert the pushed range is Cino-authored
         env:
           # event values reach the shell as environment variables, never pasted into the script
           BEFORE: ${{ github.event.before }}
@@ -147,10 +147,8 @@ jobs:
           # Range rule (HOURLY1910 ruling, Cino 2026-12-07 18:47; same script, same semantics as
           # the GitLab author-guard job):
           #   normal push      BEFORE..SHA, full range, merges included, no first-parent exemption.
-          #                    Author and committer (Cino 2026-12-26).
-          #   zero before-sha  author only, one old commit has another committer. The bare
-          #                    SHA is passed; the script bounds the range by the guard anchor
-          #                    in tools/author_guard_anchor.txt (a5dd4bf0, the last
+          #   zero before-sha  the bare SHA is passed; the script bounds the range by the guard
+          #                    anchor in tools/author_guard_anchor.txt (a5dd4bf0, the last
           #                    pre-guard Cino-authored mainline tip): anchor..SHA when the anchor
           #                    is an ancestor of SHA. Standing pre-guard history is never re-judged
           #                    and every commit after the anchor is checked. A missing or
@@ -158,6 +156,8 @@ jobs:
           #                    HEAD~N window itself; the script's own SHA~50 fallback is reached
           #                    only if the anchor is NOT an ancestor of SHA (a history rewrite
           #                    past the anchor), which needs a new anchor ruling anyway.
+          # The committer is checked too, except in the anchor-bounded form: one commit of
+          # 2026-12-08 behind it has another committer address.
           set -euo pipefail
           test -f tools/assert_main_authors.py || { echo "tools/assert_main_authors.py is missing"; exit 2; }
           test -f tools/author_guard_anchor.txt || { echo "tools/author_guard_anchor.txt is missing"; exit 2; }
