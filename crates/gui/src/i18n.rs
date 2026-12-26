@@ -6,6 +6,8 @@ pub fn vi(key: &str) -> &str {
         "Paste from clipboard" => "Dán từ bảng tạm",
         "Files and programs are never accepted. Nothing downloads until you press Download." => "Không nhận tệp hay chương trình. Không tải gì cho đến khi bạn bấm Tải xuống.",
         "Batch" => "Hàng loạt",
+        "Nothing was updated: Windows was not allowed to." => "Bạn chưa cho phép nên chưa cập nhật gì.",
+        "The update could not be installed. Try again." => "Chưa cập nhật được. Hãy thử lại.",
         "Free space" => "Còn trống",
         "Enter at least one download URL" => "Nhập ít nhất một URL tải xuống",
         "Quick, lively, greedy for connections - like a little rabbit, \nit keeps chewing through obstacles until every download lands." => "Nhanh, tinh nghịch, mê kết nối — như một chú thỏ nhỏ,\nluôn bền bỉ vượt mọi chướng ngại để mỗi lượt tải đều về đích.",

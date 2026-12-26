@@ -27,6 +27,12 @@
 ;      honor /PERMACHINE and /PERUSER; no switch means rule 1's
 ;      default resolution. No services, no scheduled tasks.
 ;
+;   5. The window is UDM.exe itself: `--setup` and `--setup-remove`
+;      show the Cino UI setup scene and run this file again with /S
+;      (crates/gui/src/setup). The pages below are what is left when
+;      that window cannot open, with /CLASSIC, and before going back
+;      to an older version, which needs its warning.
+;
 ; Build on Windows:  makensis packaging\windows\installer.nsi
 ; (expects ..\..\target\x86_64-pc-windows-msvc\release\UDM.exe, UDM-cli.exe and UDM-host.exe,
 ;  or set QUIET_EXE_DIR / see build.py which stages dist\ first)
@@ -142,6 +148,11 @@ Var CmdLineDir
 Var CmdLineDirArg
 ; The uninstaller's own scope, resolved in un.onInit.
 Var UnScope
+; What the setup window ended with; ${NO_WINDOW} when there was none.
+Var WindowExit
+!define NO_WINDOW 99
+; First in the archive: the window needs it before anything else.
+ReserveFile "..\..\dist\${EXE}"
 ; Setup built in December wears the Christmas jumper, as UDM.exe does
 ; (crates/gui/src/season.rs).
 !define /date UDM_MONTH "%m"
@@ -512,6 +523,63 @@ Function LaunchUdm
     ${EndIf}
 FunctionEnd
 
+; Ask and show in UDM's own window, which runs this file again with /S.
+; $WindowExit is ${NO_WINDOW} when the pages have to do it.
+Function ShowSetupWindow
+    StrCpy $WindowExit ${NO_WINDOW}
+    ${GetParameters} $R0
+    ClearErrors
+    ${GetOptions} $R0 "/CLASSIC" $R1
+    ${IfNot} ${Errors}
+        Return
+    ${EndIf}
+    ; An elevated relaunch comes from the pages.
+    ClearErrors
+    ${GetOptions} $R0 "/ELEVATED" $R1
+    ${IfNot} ${Errors}
+        Return
+    ${EndIf}
+    ; The pages warn before an older version replaces a newer one.
+    ${If} $ExistingCompare == 1
+        Return
+    ${EndIf}
+    StrCpy $R2 ""
+    ${If} $InstallScope == "machine"
+        StrCpy $R2 " --everyone"
+    ${EndIf}
+    ${If} $ExistingVersion != ""
+    ${AndIf} $InstallScope == $ExistingScope
+        StrCpy $R2 "$R2 --update"
+    ${EndIf}
+    ${If} $CmdLineDir != ""
+        StrCpy $R2 "$R2 --fixed-dir"
+    ${EndIf}
+    ClearErrors
+    ${GetOptions} $R0 "/ALONE" $R1
+    ${IfNot} ${Errors}
+        StrCpy $R2 "$R2 --alone"
+    ${EndIf}
+    ; Where UDM goes for everyone, and for this person only.
+    StrCpy $R3 $InstallScope
+    StrCpy $InstallScope "machine"
+    Call ApplyScope
+    StrCpy $R4 $INSTDIR
+    StrCpy $InstallScope "user"
+    Call ApplyScope
+    StrCpy $R5 $INSTDIR
+    StrCpy $InstallScope $R3
+    InitPluginsDir
+    ClearErrors
+    File "/oname=$PLUGINSDIR\${EXE}" "..\..\dist\${EXE}"
+    ${If} ${Errors}
+        Return
+    ${EndIf}
+    ExecWait '"$PLUGINSDIR\${EXE}" --setup "$EXEPATH"$R2 --everyone-dir "$R4" --own-dir "$R5"' $WindowExit
+    ${If} ${Errors}
+        StrCpy $WindowExit ${NO_WINDOW}
+    ${EndIf}
+FunctionEnd
+
 Function .onInit
     ; /D=<dir> first, before anything assigns $INSTDIR (see the note
     ; at the removed InstallDir). Drop a trailing backslash so folder
@@ -570,6 +638,13 @@ Function .onInit
     ${EndIf}
     scope_resolved:
     Call RefreshOtherScope
+    ${IfNot} ${Silent}
+        Call ShowSetupWindow
+        ${If} $WindowExit != ${NO_WINDOW}
+            SetErrorLevel $WindowExit
+            Quit
+        ${EndIf}
+    ${EndIf}
     ; A per-machine install writes HKLM and Program Files: an
     ; unelevated process relaunches itself with the runas verb and
     ; quits. The /ELEVATED marker keeps a still-unelevated second
@@ -942,7 +1017,16 @@ Section "UDM" SecMain
     ; up (I1). With pages, "Open UDM" on the last page does it.
     ${If} $WasRunning == 1
     ${AndIf} ${Silent}
-        Call LaunchUdm
+        ${GetParameters} $R0
+        ClearErrors
+        ${GetOptions} $R0 "/NOLAUNCH" $R1
+        ${If} ${Errors}
+            Call LaunchUdm
+        ${Else}
+            ; The setup window opens it; 10 says that UDM was running.
+            SetErrorLevel 10
+        ${EndIf}
+        ClearErrors
     ${EndIf}
     Goto install_done
     install_failed:
@@ -1065,6 +1149,40 @@ Function un.RemoveMachineHostKeys
     Delete "$TEMP\udm-hklm-only.ini"
 FunctionEnd
 
+; As ShowSetupWindow. A copy of UDM.exe shows it, since the real one goes.
+Function un.ShowSetupWindow
+    StrCpy $WindowExit ${NO_WINDOW}
+    ${UnStrStr} $R1 $CMDLINE "/CLASSIC"
+    ${If} $R1 != ""
+        Return
+    ${EndIf}
+    StrCpy $R2 ""
+    ${If} $UnScope == "machine"
+        StrCpy $R2 " --everyone"
+    ${EndIf}
+    ${UnStrStr} $R1 $CMDLINE "/ALONE"
+    ${If} $R1 != ""
+        StrCpy $R2 "$R2 --alone"
+    ${EndIf}
+    ; The updater replaces UDM.exe and not this file, so UDM.exe may be newer.
+    ; An older one may have no such window.
+    ${GetFileVersion} "$INSTDIR\${EXE}" $R3
+    ${VersionCompare} "$R3" "${VERSION}.0" $R3
+    ${If} $R3 == 2
+        Return
+    ${EndIf}
+    InitPluginsDir
+    ClearErrors
+    CopyFiles /SILENT "$INSTDIR\${EXE}" "$PLUGINSDIR\${EXE}"
+    ${If} ${Errors}
+        Return
+    ${EndIf}
+    ExecWait '"$PLUGINSDIR\${EXE}" --setup-remove "$INSTDIR"$R2' $WindowExit
+    ${If} ${Errors}
+        StrCpy $WindowExit ${NO_WINDOW}
+    ${EndIf}
+FunctionEnd
+
 Function un.onInit
     ; Resolve this install's own scope first: the hive whose
     ; uninstall entry points at this directory. The shell-variable
@@ -1105,7 +1223,8 @@ Function un.onInit
             IfFileExists "$R3\uninstall.exe" 0 sd_gone
             Sleep 500
             IntOp $R2 $R2 + 1
-            IntCmp $R2 120 sd_gone sd_poll sd_gone
+            ; Ten minutes: the setup window may stay open on "Removed".
+            IntCmp $R2 1200 sd_gone sd_poll sd_gone
         sd_gone:
         StrCmp $R4 "1" sd_all sd_plain
         sd_all:
@@ -1159,6 +1278,17 @@ Function un.onInit
     ${EndIf}
     Quit
     relaunch_done:
+    ${UnStrStr} $R1 $CMDLINE "/REMOVEDATA"
+    ${If} $R1 != ""
+        StrCpy $RemoveAllData 1
+    ${EndIf}
+    ${IfNot} ${Silent}
+        Call un.ShowSetupWindow
+        ${If} $WindowExit != ${NO_WINDOW}
+            SetErrorLevel $WindowExit
+            Quit
+        ${EndIf}
+    ${EndIf}
 FunctionEnd
 
 Function un.RemoveImages

@@ -245,6 +245,17 @@ fn exe_icon(dip: u32) -> Option<slint::winit_030::winit::window::Icon> {
     Icon::from_resource(icon_resource(), Some(PhysicalSize::new(px, px))).ok()
 }
 
+/// UDM's icon on a window that is about to be made.
+#[cfg(windows)]
+pub fn with_icons(
+    attrs: slint::winit_030::winit::window::WindowAttributes,
+) -> slint::winit_030::winit::window::WindowAttributes {
+    use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows as _;
+    attrs
+        .with_window_icon(exe_icon(TITLE_ICON_DIP))
+        .with_taskbar_icon(exe_icon(TASKBAR_ICON_DIP))
+}
+
 /// Select the winit backend with the round corner preference at HWND
 /// creation. Must run before the first Slint component is created.
 ///
@@ -258,16 +269,45 @@ pub fn select_backend() {
             CornerPreference, WindowAttributesExtWindows,
         };
         crate::first_frame::install();
-        let _ = slint::BackendSelector::new()
-            .with_winit_window_attributes_hook(|attrs| {
-                attrs
-                    .with_corner_preference(CornerPreference::Round)
+        let selected = select_renderer(|| {
+            slint::BackendSelector::new().with_winit_window_attributes_hook(|attrs| {
+                with_icons(attrs.with_corner_preference(CornerPreference::Round))
                     .with_class_name(crate::first_frame::WINDOW_CLASS)
-                    .with_window_icon(exe_icon(TITLE_ICON_DIP))
-                    .with_taskbar_icon(exe_icon(TASKBAR_ICON_DIP))
             })
-            .select();
+        });
+        match selected {
+            Ok(()) => tracing::info!(
+                cpu = CPU_DRAWS.load(std::sync::atomic::Ordering::Relaxed),
+                "renderer chosen"
+            ),
+            Err(error) => tracing::warn!(%error, "cannot choose a renderer"),
+        }
     }
+}
+
+#[cfg(windows)]
+static CPU_DRAWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The graphics card draws, through Direct3D 12. It is started here, so that a PC
+/// without one, or with a driver that does not start, gets the CPU instead of an
+/// empty window. Whoever sets `SLINT_BACKEND` gets what they name.
+#[cfg(windows)]
+pub fn select_renderer(
+    backend: impl Fn() -> slint::BackendSelector,
+) -> Result<(), slint::PlatformError> {
+    use std::sync::atomic::Ordering;
+    if let Ok(asked) = std::env::var("SLINT_BACKEND") {
+        CPU_DRAWS.store(asked.contains("software"), Ordering::Relaxed);
+        return backend().select();
+    }
+    if let Some(card) = cino_ui::windows::graphics() {
+        match backend().require_wgpu_30(card).select() {
+            Ok(()) => return Ok(()),
+            Err(error) => tracing::warn!(%error, "the graphics card cannot draw"),
+        }
+    }
+    CPU_DRAWS.store(true, Ordering::Relaxed);
+    backend().renderer_name("software".into()).select()
 }
 
 /// The theme that shows what is behind the window: Glass.
@@ -278,8 +318,8 @@ fn glassy(family: i32) -> bool {
 
 #[cfg(windows)]
 fn backdrop_for(family: i32) -> cino_ui::windows::BackdropMode {
-    use cino_ui::windows::{should_reduce_transparency, BackdropMode};
-    if should_reduce_transparency() || !glassy(family) {
+    use cino_ui::windows::BackdropMode;
+    if reduced_transparency() || !glassy(family) {
         BackdropMode::None
     } else {
         BackdropMode::ClearGlass
@@ -304,11 +344,13 @@ pub fn backdrop_is_active_glass() -> bool {
     }
 }
 
-/// Returns whether the OS currently requests reduced transparency.
+/// Whether windows are solid: Windows is set that way, or the CPU draws, whose
+/// windows have no alpha and would be black behind the glass.
 pub fn reduced_transparency() -> bool {
     #[cfg(windows)]
     {
-        cino_ui::windows::should_reduce_transparency()
+        CPU_DRAWS.load(std::sync::atomic::Ordering::Relaxed)
+            || cino_ui::windows::should_reduce_transparency()
     }
     #[cfg(not(windows))]
     {
@@ -330,9 +372,9 @@ pub fn apply_backdrop(
 ) -> (bool, bool) {
     #[cfg(windows)]
     {
-        use cino_ui::windows::{set_window_backdrop, should_reduce_transparency, BackdropMode};
+        use cino_ui::windows::{set_window_backdrop, BackdropMode};
 
-        let reduce = should_reduce_transparency();
+        let reduce = reduced_transparency();
         let glass = !reduce && glassy(family);
         let mode = if glass {
             BackdropMode::ClearGlass

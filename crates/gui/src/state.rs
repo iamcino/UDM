@@ -235,6 +235,8 @@ pub struct Gui {
     pub update_offered: Arc<std::sync::Mutex<Option<String>>>,
     /// Single-flight guard for the download+install worker.
     pub update_apply_running: Arc<AtomicBool>,
+    /// The setup window of an update in progress, or of one that failed.
+    update_window: RefCell<Option<crate::setup::update::UpdateWindow>>,
     /// The last manual check failed. Shared with the check worker (the GUI
     /// handle is not `Send`); the popover's error state reads it. The
     /// automatic path stays silent by design and never writes it.
@@ -431,6 +433,7 @@ pub fn setup(
         was_check_running: RefCell::new(false),
         update_offered: Arc::new(std::sync::Mutex::new(None)),
         update_apply_running: Arc::new(AtomicBool::new(false)),
+        update_window: RefCell::new(None),
         update_check_failed: Arc::new(AtomicBool::new(false)),
         category_nav: category_nav.clone(),
         category_rules: category_rules.clone(),
@@ -4931,21 +4934,63 @@ fn start_automatic_check(g: &Rc<Gui>) {
 /// The explicit Apply action: download the offered build, verify it
 /// (per-file .sha256 sidecar hash, then the Authenticode + SPKI gate on every
 /// executable), swap it into the install tree, then relaunch into the
-/// new build. Runs on a worker thread; the outcome returns through the
-/// event loop. A failure changes nothing outside the staging directory
-/// (a failed swap rolls back) and is reported in the update result
-/// text; the offer stands so the user can retry.
+/// new build. The setup window shows how it goes. A failure changes nothing
+/// outside the staging directory (a failed swap rolls back) and is told in that
+/// window and in the update result text; the offer stands so the user can retry.
 fn apply_update(g: &Rc<Gui>) {
-    let Some(layout) = g.update_layout.clone() else {
+    if g.update_layout.is_none() {
         toast(g, "cannot locate the install directory".into(), true);
         return;
-    };
+    }
+    if let Some(window) = g.update_window.borrow().as_ref() {
+        if window.is_open() {
+            window.bring_to_front();
+            return;
+        }
+    }
+    let Some(ui) = g.ui.upgrade() else { return };
     let version = g.update_offered.lock().ok().and_then(|slot| slot.clone());
     let Some(version) = version else {
-        if let Some(ui) = g.ui.upgrade() {
-            ui.set_update_available(false);
-        }
+        ui.set_update_available(false);
         toast(g, "no update is available".into(), false);
+        return;
+    };
+    let start = {
+        let (g, version) = (Rc::downgrade(g), version.clone());
+        move || {
+            if let Some(g) = g.upgrade() {
+                install_update(&g, version.clone());
+            }
+        }
+    };
+    let finish = {
+        let g = Rc::downgrade(g);
+        move |theme: Option<&'static str>| {
+            let Some(g) = g.upgrade() else { return };
+            if let Some(theme) = theme {
+                let mut settings = g.engine.settings();
+                settings.theme_name = theme.to_string();
+                if let Err(error) = g.engine.save_settings(settings) {
+                    tracing::warn!(%error, "cannot keep the theme picked after the update");
+                }
+            }
+            crate::life::quit("an update was installed");
+        }
+    };
+    match crate::setup::update::UpdateWindow::open(&ui, &version, start, finish) {
+        Ok(window) => *g.update_window.borrow_mut() = Some(window),
+        Err(error) => {
+            // The update matters more than the window.
+            tracing::warn!(%error, "cannot open the update window");
+            g.update_window.borrow_mut().take();
+            install_update(g, version);
+        }
+    }
+}
+
+/// The work of [`apply_update`], on a thread of its own.
+fn install_update(g: &Rc<Gui>, version: String) {
+    let Some(layout) = g.update_layout.clone() else {
         return;
     };
     if g.update_apply_running
@@ -4957,26 +5002,37 @@ fn apply_update(g: &Rc<Gui>) {
     if let Some(ui) = g.ui.upgrade() {
         ui.set_update_check_busy(true);
     }
+    let window = g.update_window.borrow().as_ref().map(|w| w.progress());
     let weak = g.ui.clone();
     let running = g.update_apply_running.clone();
     let relaunch = g.relaunch_after_apply.clone();
     std::thread::spawn(move || {
-        let result = usagi::updater::download_and_install(&layout, &version);
+        let told = std::sync::atomic::AtomicU32::new(0);
+        let result = crate::setup::update::perform(&layout, &version, &|part| {
+            // One word per hundredth is enough for the scene.
+            let hundredth = (part * 100.0) as u32;
+            if told.swap(hundredth, Ordering::Relaxed) != hundredth {
+                if let Some(window) = &window {
+                    window.arrived(part);
+                }
+            }
+        });
         let _ = slint::invoke_from_event_loop(move || {
             running.store(false, Ordering::SeqCst);
-            let Some(ui) = weak.upgrade() else { return };
-            ui.set_update_check_busy(false);
-            match result {
-                Ok(()) => {
-                    // main.rs starts the new exe only after the engine
-                    // has shut down, so both databases are released
-                    // first.
-                    relaunch.store(true, Ordering::SeqCst);
-                    crate::life::quit("an update was installed");
+            if let Some(ui) = weak.upgrade() {
+                ui.set_update_check_busy(false);
+                if let Err(trouble) = &result {
+                    let message = SharedString::from(trouble.message());
+                    ui.set_update_result(ui.invoke_translate(message));
                 }
-                Err(f) => {
-                    ui.set_update_result(ui.invoke_translate(SharedString::from(f.message())));
-                }
+            }
+            // main.rs starts the new exe only after the engine has shut down,
+            // so both databases are released first.
+            relaunch.store(result.is_ok(), Ordering::SeqCst);
+            match &window {
+                Some(window) => window.end(&result),
+                None if result.is_ok() => crate::life::quit("an update was installed"),
+                None => {}
             }
         });
     });
@@ -5760,6 +5816,7 @@ pub(crate) fn gui_for_test_with_ui(
         was_check_running: RefCell::new(false),
         update_offered: Arc::new(std::sync::Mutex::new(None)),
         update_apply_running: Arc::new(AtomicBool::new(false)),
+            update_window: RefCell::new(None),
         update_check_failed: Arc::new(AtomicBool::new(false)),
         category_nav,
         category_rules,

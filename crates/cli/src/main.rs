@@ -899,8 +899,11 @@ fn cmd_update_apply() -> Result<ExitCode> {
         }
         usagi::updater::ApplyChoice::Install(version) => version,
     };
-    match usagi::updater::download_and_install(&layout, &version) {
+    match usagi::updater::download_and_install(&layout, &version, &|_| {}) {
         Ok(()) => {
+            // An administrator's run is the only one that can clear up after an
+            // update of a UDM that was installed for everyone.
+            usagi::updater::clear_replaced_files(&layout);
             println!("update applied: version {version}");
             println!("restart UDM to run the new build");
             Ok(ExitCode::SUCCESS)

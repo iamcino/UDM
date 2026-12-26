@@ -102,10 +102,17 @@ strip = true
 # Keep unwinding: a panic inside one download task must not take the GUI down.
 panic = "unwind"
 
-# These two draw pictures on the CPU; at "z" they take several times as long.
+# These draw on the CPU; at "z" they take several times as long. Slint's own
+# renderer draws the whole window where the graphics card cannot.
 [profile.release.package.cino-ui]
 opt-level = 3
 [profile.release.package.tiny-skia]
+opt-level = 3
+[profile.release.package.i-slint-core]
+opt-level = 3
+[profile.release.package.i-slint-renderer-software]
+opt-level = 3
+[profile.release.package.i-slint-backend-winit]
 opt-level = 3
 
 # Build-dependencies (proc macros, slint-macros -> i-slint-compiler, the GUI's
@@ -127,4 +134,3 @@ strip = false
 # link the debug binary without getting OOM-killed.
 [profile.dev.package.udm-gui]
 codegen-units = 1024
-

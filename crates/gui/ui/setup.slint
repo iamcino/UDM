@@ -1,0 +1,91 @@
+// The window that installs, updates and removes UDM. The layout is the kit's; the
+// words and the scenes are UDM's (src/setup/).
+
+import { Theme, Lang, Material, SetupLayout, SetupStage, SetupState, WindowFrame, WindowShell } from "@cino-ui";
+
+export component SetupWindow inherits Window {
+    title: Lang.t("Bộ cài UDM", "UDM Setup");
+    no-frame: true;
+    background: transparent;
+    default-font-family: Theme.font;
+    preferred-width: 760px;
+    preferred-height: 500px;
+    min-width: 760px;
+    min-height: 500px;
+    max-width: 760px;
+    max-height: 500px;
+
+    in property <WindowFrame> frame: {
+        active: true, resizable: false, minimize: false, maximize: false,
+        radius: Theme.r-window, caption-height: 0px, button-width: 0px,
+    };
+    in property <SetupState> state;
+    in property <float> progress: -1;
+    in property <string> version;
+    in property <string> failure;
+    // The season is a fifth choice beside the materials.
+    in property <bool> season;
+    in-out property <int> material;
+    // A theme was picked here, so UDM opens in it.
+    in-out property <bool> material-touched;
+    // The one box of a first install; an update keeps what is there.
+    in property <bool> asks-everyone;
+    in-out property <bool> everyone: true;
+    in-out property <bool> delete-data: false;
+    callback install();
+    callback remove();
+    // The work ended, with its exit code.
+    callback finished(int);
+    callback open-app();
+    callback close-window();
+    callback drag-window();
+
+    property <bool> busy: root.state == SetupState.working || root.state == SetupState.removing;
+
+    WindowShell {
+        x: 0px;
+        y: 0px;
+        frame: root.frame;
+        maximized: false;
+        FocusScope {
+            width: 100%;
+            height: 100%;
+            capture-key-pressed(event) => {
+                if (event.text == Key.Escape && !root.busy) {
+                    root.close-window();
+                    return accept;
+                }
+                reject
+            }
+            SetupLayout {
+                width: 100%;
+                height: 100%;
+                app: "UDM";
+                version: root.version;
+                state: root.state;
+                progress: root.progress;
+                season: root.season;
+                // UDM's own theme.
+                cinder: true;
+                about: Lang.t("Tải tệp nhanh và gọn trên Windows.", "Fast, light downloads on Windows.");
+                material <=> root.material;
+                material-chosen(kind) => {
+                    Material.kind = kind;
+                    root.material-touched = true;
+                }
+                option: root.asks-everyone ? Lang.t("Cài cho mọi người dùng máy này", "Install for everyone on this PC") : "";
+                option-on <=> root.everyone;
+                remove-about: Lang.t("Tệp đã tải vẫn còn nguyên.", "Files you downloaded stay.");
+                remove-option: Lang.t("Xoá cả danh sách tải và cài đặt", "Delete the download list and settings too");
+                remove-option-on <=> root.delete-data;
+                done-title: Lang.t("Tải thôi", "Start downloading");
+                error: root.failure;
+                install => { root.install(); }
+                remove => { root.remove(); }
+                open-app => { root.open-app(); }
+                close => { if (!root.busy) { root.close-window(); } }
+                drag => { root.drag-window(); }
+            }
+        }
+    }
+}

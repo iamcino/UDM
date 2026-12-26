@@ -92,6 +92,24 @@ pub fn fit_main_window(window: &slint::Window) {
     let _ = window;
 }
 
+/// Before its first show, put a window of a fixed size (logical pixels) in the
+/// middle of the main screen.
+pub fn centre_on_screen(window: &slint::Window, size: (f32, f32)) {
+    #[cfg(windows)]
+    {
+        let scale = crate::tray::taskbar_dpi() as f32 / 96.0;
+        let (left, top, right, bottom) = crate::tray::work_area_at(Some((0, 0)));
+        let middle =
+            |from: i32, to: i32, size: f32| from + ((to - from) - (size * scale) as i32).max(0) / 2;
+        window.set_position(slint::PhysicalPosition::new(
+            middle(left, right, size.0),
+            middle(top, bottom, size.1),
+        ));
+    }
+    #[cfg(not(windows))]
+    let _ = (window, size);
+}
+
 /// Wire the four chrome callbacks every frameless dialog exposes and
 /// bind the window to the kit native frame (W4). The close callback
 /// stays window-specific because each surface owns a different

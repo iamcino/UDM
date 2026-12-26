@@ -353,18 +353,7 @@ pub fn draw(look: Look, dark: bool, size: u32) -> Option<Pixmap> {
         65..=160 => 3,
         _ => 2,
     };
-    let (n, small) = ((size * times) as usize, size <= 48);
-    let rabbit = || Rabbit::new(n, small);
-    let large = match look {
-        Look::Plain => return None,
-        Look::Cinder => cinder(small, n, dark),
-        Look::Porcelain => porcelain(&rabbit()),
-        Look::Glass => glass(&rabbit(), dark),
-        Look::Paper => paper(&rabbit(), dark),
-        Look::Ink => ink(&rabbit(), dark),
-        Look::Wool => wool(&rabbit(), dark),
-        Look::Lacquer => lacquer(&rabbit(), dark),
-    }?;
+    let large = plain(look, dark, size * times, size <= 48)?;
     let mut out = Pixmap::new(size, size)?;
     let row = large.width() as usize * 4;
     let times = times as usize;
@@ -381,6 +370,26 @@ pub fn draw(look: Look, dark: bool, size: u32) -> Option<Pixmap> {
         }
     }
     Some(out)
+}
+
+/// The same for a large picture that is wanted soon: drawn once, at its size.
+pub fn quick(look: Look, dark: bool, size: u32) -> Option<Pixmap> {
+    plain(look, dark, size, false)
+}
+
+fn plain(look: Look, dark: bool, size: u32, small: bool) -> Option<Pixmap> {
+    let n = size as usize;
+    let rabbit = || Rabbit::new(n, small);
+    match look {
+        Look::Plain => None,
+        Look::Cinder => cinder(small, n, dark),
+        Look::Porcelain => porcelain(&rabbit()),
+        Look::Glass => glass(&rabbit(), dark),
+        Look::Paper => paper(&rabbit(), dark),
+        Look::Ink => ink(&rabbit(), dark),
+        Look::Wool => wool(&rabbit(), dark),
+        Look::Lacquer => lacquer(&rabbit(), dark),
+    }
 }
 
 /// UDM's first rabbit in the colours of a fire: warmest at the tail, ember red

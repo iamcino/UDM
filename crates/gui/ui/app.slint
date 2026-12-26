@@ -2,7 +2,7 @@ import { Glyphs } from "glyphs.slint";
 import { CaptionParts, CaptionRow } from "shell.slint";
 export { LandPage } from "land_state.slint";
 import { I18n } from "i18n.slint";
-import { Theme, Lang, Icon, Cino, IconData, ResizeFrame, WindowFrame, AppLayout, SidebarItem, AppearanceEvents } from "@cino-ui";
+import { Theme, Lang, Icon, Cino, IconData, ResizeFrame, DropLayer, WindowFrame, AppLayout, SidebarItem, AppearanceEvents } from "@cino-ui";
 export { Theme, Material, Drops, WindowFrame, ContrastColors, AppearanceEvents } from "@cino-ui";
 export { UdmState } from "state.slint";
 export { Glyphs }
@@ -34,6 +34,9 @@ import { PopupWindow } from "popup.slint";
 export { PopupWindow }
 import { IntegrationWindow } from "integration.slint";
 export { IntegrationWindow }
+import { SetupWindow } from "setup.slint";
+export { SetupWindow }
+export { SetupStage, SetupState, Lang } from "@cino-ui";
 import { DetailWindow } from "detail.slint";
 export { DetailWindow }
 import { QuickAddWindow, DuplicateRow } from "quickadd.slint";
@@ -843,5 +846,7 @@ export component AppWindow inherits Window {
             maximized: root.window-maximized;
             resize(edge) => { root.chrome-resize(edge); }
         }
+        // The drop of glass shows here, over everything else.
+        DropLayer { x: 0px; y: 0px; width: 0px; height: 0px; }
     }
 }
