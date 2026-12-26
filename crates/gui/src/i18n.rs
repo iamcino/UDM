@@ -511,6 +511,8 @@ pub fn vi(key: &str) -> &str {
         "UDM keeps downloading in the tray." => "UDM vẫn tải tiếp khi ở trong khay.",
         "Keep in tray" => "Thu vào khay",
         "Minimizing also goes to the tray" => "Thu nhỏ cũng vào khay",
+        "Save memory" => "Tiết kiệm bộ nhớ",
+        "Draws without the graphics card, a little less smoothly. From the next start." => "Vẽ không cần card đồ họa, kém mượt hơn một chút. Từ lần mở sau.",
         "When a download finishes" => "Khi tải xong",
         "Open the file" => "Tự mở tệp",
         "Extract archives" => "Tự giải nén",
