@@ -138,7 +138,7 @@ jobs:
           fetch-depth: 0
       - name: Author guard fixture tests
         run: python3 tools/test_assert_main_authors.py
-      - name: Assert the pushed range is Cino-authored
+      - name: Assert the pushed range is Cino-authored and Cino-committed
         env:
           # event values reach the shell as environment variables, never pasted into the script
           BEFORE: ${{ github.event.before }}
@@ -147,8 +147,10 @@ jobs:
           # Range rule (HOURLY1910 ruling, Cino 2026-12-07 18:47; same script, same semantics as
           # the GitLab author-guard job):
           #   normal push      BEFORE..SHA, full range, merges included, no first-parent exemption.
-          #   zero before-sha  the bare SHA is passed; the script bounds the range by the guard
-          #                    anchor in tools/author_guard_anchor.txt (a5dd4bf0, the last
+          #                    Author and committer (Cino 2026-12-26).
+          #   zero before-sha  author only, one old commit has another committer. The bare
+          #                    SHA is passed; the script bounds the range by the guard anchor
+          #                    in tools/author_guard_anchor.txt (a5dd4bf0, the last
           #                    pre-guard Cino-authored mainline tip): anchor..SHA when the anchor
           #                    is an ancestor of SHA. Standing pre-guard history is never re-judged
           #                    and every commit after the anchor is checked. A missing or
@@ -171,7 +173,7 @@ jobs:
             fi
             if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
               echo "author guard range: $BEFORE..$AFTER"
-              python3 tools/assert_main_authors.py "$BEFORE..$AFTER"
+              python3 tools/assert_main_authors.py --strict-identity "$BEFORE..$AFTER"
             else
               echo "author guard: BEFORE unresolvable (force-push), anchor-bounded range to $AFTER"
               python3 tools/assert_main_authors.py "$AFTER"
