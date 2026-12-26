@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 from dataclasses import dataclass
 import hashlib
+import http.client
 import json
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -139,13 +141,29 @@ class Rollback:
         return removed
 
 
-def urllib_transport(method, url, headers, data):
+# The host stumbled; the same question may be answered a moment later.
+PASSING = {429, 500, 502, 503, 504}
+PAUSES = (2, 5, 15, 40)
+
+
+def urllib_transport(method, url, headers, data, sleep=time.sleep):
+    """One request. A GET changes nothing, so it is asked again when the host stumbles;
+    one error 500 between two uploads undid the whole 0.15.1 mirror."""
     request = urllib.request.Request(url, data=data, headers=dict(headers or {}), method=method)
-    try:
-        with urllib.request.urlopen(request) as response:
-            return response.status, response.read()
-    except urllib.error.HTTPError as exc:
-        return exc.code, exc.read()
+    for pause in (*(PAUSES if method == "GET" else ()), None):
+        try:
+            with urllib.request.urlopen(request) as response:
+                return response.status, response.read()
+        except urllib.error.HTTPError as exc:
+            if pause is None or exc.code not in PASSING:
+                return exc.code, exc.read()
+            reason = f"HTTP {exc.code}"
+        except (urllib.error.URLError, ConnectionError, http.client.IncompleteRead) as exc:
+            if pause is None:
+                raise
+            reason = str(exc)
+        print(f"{method} {url}: {reason}, again in {pause} s", flush=True)
+        sleep(pause)
 
 
 def _check_status(method, url, status, body):

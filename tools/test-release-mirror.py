@@ -409,6 +409,48 @@ def case_gitlab_ci_runner_placement(_mirror):
                 "mirror-release timeout does not cover its 120-minute wait")
 
 
+def case_stumbling_host(mirror):
+    """A GET is asked again after a passing error; a PUT and a real answer are not."""
+    import http.server
+    import threading
+
+    core = sys.modules["release_mirror_core"]
+    answers, asked = [], []
+
+    class Host(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.command)
+            status = answers.pop(0)
+            self.send_response(status)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"[]")
+
+        do_PUT = do_GET
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Host)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        for method, given, status, count in (
+            ("GET", [500, 429, 200], 200, 3),
+            ("GET", [500] * 5, 500, 5),
+            ("GET", [404], 404, 1),
+            ("PUT", [500], 500, 1),
+        ):
+            answers[:], asked[:] = given, []
+            pauses = []
+            got, _ = core.urllib_transport(method, url, {}, None, sleep=pauses.append)
+            assert got == status and len(asked) == count, (method, given, got, len(asked))
+            assert len(pauses) == count - 1, pauses
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def main():
     mirror = load_mirror()
     cases = [
@@ -424,6 +466,7 @@ def main():
         ("compose sums byte-identical", case_compose_sums_byte_identical),
         ("cleanup scratch", case_cleanup_scratch),
         ("gitlab ci runner placement", case_gitlab_ci_runner_placement),
+        ("a host that stumbles", case_stumbling_host),
     ]
     passed = 0
     failures = []
