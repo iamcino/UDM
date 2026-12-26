@@ -122,6 +122,8 @@ export component AppWindow inherits Window {
     in-out property <int> set-sounds: 1;
     in-out property <bool> set-extract-on-complete: false;
     in-out property <bool> set-keep-awake: true;
+    in-out property <bool> set-draw-on-cpu;
+    in property <bool> has-card: true;
     in-out property <bool> set-auto-retry: true;
     in-out property <bool> set-resume-on-start: false;
     in property <[string]> set-speed-limit-options: ["Off"];
@@ -665,6 +667,8 @@ export component AppWindow inherits Window {
                             sounds <=> root.set-sounds;
                             extract-on-complete <=> root.set-extract-on-complete;
                             keep-awake <=> root.set-keep-awake;
+                            draw-on-cpu <=> root.set-draw-on-cpu;
+                            has-card: root.has-card;
                             auto-retry <=> root.set-auto-retry;
                             resume-on-start <=> root.set-resume-on-start;
                             speed-limit-options: root.set-speed-limit-options;

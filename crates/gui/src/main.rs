@@ -312,7 +312,7 @@ fn main() {
     let integration = integration_boot::start(&integration_paths, engine.clone());
 
     // W4: kit corner preference from the first HWND frame.
-    kit_frame::select_backend();
+    kit_frame::select_backend(engine.settings().draw_on_cpu);
     let ui = match AppWindow::new() {
         Ok(ui) => ui,
         Err(e) => {

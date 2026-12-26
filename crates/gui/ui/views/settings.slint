@@ -597,6 +597,9 @@ export component SettingsView inherits Rectangle {
     in-out property <int> sounds;
     in-out property <bool> extract-on-complete;
     in-out property <bool> keep-awake;
+    in-out property <bool> draw-on-cpu;
+    // Off where the processor draws anyway: then there is nothing to choose.
+    in property <bool> has-card: true;
     in-out property <bool> auto-retry;
     in-out property <bool> resume-on-start;
     // Total speed limit: "Off", the presets, and a stored custom value
@@ -718,6 +721,7 @@ export component SettingsView inherits Rectangle {
     changed sounds => { root.queue-save(); }
     changed extract-on-complete => { root.queue-save(); }
     changed keep-awake => { root.queue-save(); }
+    changed draw-on-cpu => { root.queue-save(); }
     changed auto-retry => { root.queue-save(); }
     changed resume-on-start => { root.queue-save(); }
     changed speed-limit-index => { root.queue-save(); }
@@ -890,7 +894,7 @@ export component SettingsView inherits Rectangle {
                                 glyph: Glyphs.programs;
                                 title: I18n.tr("When you close the window");
                                 note: root.close-to-tray ? I18n.tr("UDM keeps downloading in the tray.") : "";
-                                last: !root.close-to-tray;
+                                last: !root.close-to-tray && !root.has-card;
                                 Segmented {
                                     options: [I18n.tr("Keep in tray"), I18n.tr("Quit")];
                                     current: root.close-to-tray ? 0 : 1;
@@ -904,8 +908,15 @@ export component SettingsView inherits Rectangle {
                                 has-glyph: false;
                                 indent: true;
                                 title: I18n.tr("Minimizing also goes to the tray");
-                                last: true;
+                                last: !root.has-card;
                                 Switch { checked <=> root.minimize-to-tray; }
+                            }
+                            if root.has-card: SetRow {
+                                glyph: Glyphs.appearance;
+                                title: I18n.tr("Save memory");
+                                note: I18n.tr("Draws without the graphics card, a little less smoothly. From the next start.");
+                                last: true;
+                                Switch { checked <=> root.draw-on-cpu; }
                             }
                         }
                     }

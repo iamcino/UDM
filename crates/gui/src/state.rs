@@ -3990,6 +3990,7 @@ fn save_settings_with(g: &Rc<Gui>, quiet: bool) {
     ui.global::<crate::Material>().set_touch_sounds(crate::sound::touches());
     s.extract_on_complete = ui.get_set_extract_on_complete();
     s.keep_awake = ui.get_set_keep_awake();
+    s.draw_on_cpu = ui.get_set_draw_on_cpu();
     s.user_agent = ui.get_set_user_agent().to_string();
     s.chrome_extension_id = ui.get_set_chrome_extension_id().to_string();
     s.log_level = match ui.get_set_log_index() {
@@ -5290,6 +5291,8 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
     ui.set_set_sounds(choice.unwrap_or(1) as i32);
     ui.set_set_extract_on_complete(s.extract_on_complete);
     ui.set_set_keep_awake(s.keep_awake);
+    ui.set_set_draw_on_cpu(s.draw_on_cpu);
+    ui.set_has_card(crate::kit_frame::has_card(s.draw_on_cpu));
     ui.set_set_auto_retry(s.auto_retry);
     ui.set_set_resume_on_start(s.resume_on_start);
     ui.set_set_startup_location_warn(crate::startup::exe_in_temp_or_downloads());

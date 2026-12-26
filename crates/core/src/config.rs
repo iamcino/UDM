@@ -371,6 +371,10 @@ pub struct Settings {
     /// Keep the computer from going to sleep by itself while something
     /// downloads. Absent from 0.13 settings JSON, which loads it on.
     pub keep_awake: bool,
+    /// Draw the windows without the graphics card, which takes far less
+    /// memory. Counts from the next start. Absent from 0.15 settings JSON,
+    /// which loads it off.
+    pub draw_on_cpu: bool,
     /// Library group in the sidebar is collapsed. Absent from 0.3.0
     /// settings JSON, which loads expanded (false). The sidebar UI
     /// reads this later; Save must keep the stored value.
@@ -433,6 +437,7 @@ impl Default for Settings {
             auto_retry: true,
             resume_on_start: false,
             keep_awake: true,
+            draw_on_cpu: false,
             sidebar_library_collapsed: false,
             sidebar_categories_collapsed: false,
         }
@@ -623,7 +628,8 @@ impl Settings {
             | "auto_retry"
             | "extract_on_complete"
             | "resume_on_start"
-            | "keep_awake" => {
+            | "keep_awake"
+            | "draw_on_cpu" => {
                 let b = parse_bool(value)
                     .ok_or_else(|| Error::Other(format!("`{value}` is not true/false")))?;
                 match key {
@@ -642,6 +648,7 @@ impl Settings {
                     "extract_on_complete" => self.extract_on_complete = b,
                     "resume_on_start" => self.resume_on_start = b,
                     "keep_awake" => self.keep_awake = b,
+                    "draw_on_cpu" => self.draw_on_cpu = b,
                     _ => unreachable!(),
                 }
             }
