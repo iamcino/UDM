@@ -1151,8 +1151,7 @@ mod tests {
         table.iter().unwrap().count()
     }
 
-    fn raw_old(db: &Database) -> Vec<(&'static str, Vec<(Vec<u8>, Vec<u8>)>)> {
-        let txn = db.begin_read().unwrap();
+    fn raw_old(txn: redb::ReadTransaction) -> Vec<(&'static str, Vec<(Vec<u8>, Vec<u8>)>)> {
         let mut out = Vec::new();
         {
             let table = txn.open_table(TASKS).unwrap();
@@ -1360,7 +1359,7 @@ mod tests {
             .unwrap();
         }
         txn.commit().unwrap();
-        let snapshot = raw_old(&db);
+        let snapshot = raw_old(db.begin_read().unwrap());
         assert_eq!(read_marker(&db), 4);
         drop(db);
         snapshot
@@ -1411,7 +1410,7 @@ mod tests {
         let before = write_v4(&path);
         let store = Store::open(&path).unwrap();
         assert_eq!(marker(&store), 5);
-        assert_eq!(raw_old(&store.db), before);
+        assert_eq!(raw_old(store.db.begin_read().unwrap()), before);
         assert_eq!(u64_len(&store, QUEUES), 0);
         assert_eq!(u64_len(&store, QUEUE_MEMBERS), 0);
         assert_eq!(u64_len(&store, RUN_LEDGER), 0);
@@ -1432,7 +1431,7 @@ mod tests {
         drop(store);
 
         let store = Store::open(&path).unwrap();
-        assert_eq!(raw_old(&store.db), before);
+        assert_eq!(raw_old(store.db.begin_read().unwrap()), before);
         assert_eq!(store.load_managed().unwrap(), ManagedSnapshot::disabled());
     }
 
@@ -1453,7 +1452,7 @@ mod tests {
         );
         let db = Database::open(&path).unwrap();
         assert_eq!(read_marker(&db), 4, "{definition_name}: marker moved");
-        assert_eq!(raw_old(&db), before, "{definition_name}: old bytes changed");
+        assert_eq!(raw_old(db.begin_read().unwrap()), before, "{definition_name}: old bytes changed");
     }
 
     #[test]

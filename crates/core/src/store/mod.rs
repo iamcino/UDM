@@ -24,6 +24,7 @@ use redb::{
 };
 use serde::{Deserialize, Serialize};
 
+mod db;
 pub mod managed;
 pub mod records;
 
@@ -100,7 +101,7 @@ pub struct StoreStats {
 /// Cheap to clone-by-`Arc`; all operations are short transactions.
 #[derive(Debug)]
 pub struct Store {
-    db: Database,
+    db: db::Db,
     path: PathBuf,
     /// In-memory mirror of the `Alt-Svc` table so transport selection never
     /// blocks on a read transaction.
@@ -204,7 +205,7 @@ impl Store {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).map_err(|e| Error::io(parent.to_path_buf(), e))?;
         }
-        let db = match Database::create(&path) {
+        let db = match db::Db::create(&path) {
             Ok(db) => db,
             Err(first) => {
                 // A hard process abort (the pre-fix GUI overflowed its main
@@ -230,7 +231,7 @@ impl Store {
                     "database header unreadable - moving the damaged file aside and starting fresh"
                 );
                 fs::rename(&path, &quarantined).map_err(|e| Error::io(path.clone(), e))?;
-                Database::create(&path).map_err(|e| map_db_error(&path, e))?
+                db::Db::create(&path).map_err(|e| map_db_error(&path, e))?
             }
         };
         let store = Store {
@@ -250,6 +251,12 @@ impl Store {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// True once after the file was opened again because a write had failed.
+    /// Records saved without a flush are gone then and need a new save.
+    pub(crate) fn take_reopened(&self) -> bool {
+        self.db.take_reopened()
     }
 
     /// Database file size in bytes.

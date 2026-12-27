@@ -1422,6 +1422,12 @@ impl SharedState {
     /// fair price for not re-downloading gigabytes.
     pub fn flush_dirty(&self) {
         let _persistence = self.persistence.lock();
+        // Opening the database again drops what was saved without a flush.
+        if self.store.take_reopened() {
+            for cell in self.cells.read().values() {
+                cell.dirty.store(true, Ordering::Relaxed);
+            }
+        }
         let dirty: Vec<Arc<TaskCell>> = self
             .cells
             .read()
