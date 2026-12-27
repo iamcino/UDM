@@ -74,6 +74,11 @@ pub struct IntegrationIntent {
     /// The browser saw a playlist here: take the stream, not the list.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub media: bool,
+    /// The link that redirected the browser to `url`. Asked again when `url`
+    /// has expired; not part of the fingerprint, because it names no other
+    /// download.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original_url: Option<String>,
 }
 
 impl IntegrationIntent {
@@ -561,6 +566,7 @@ impl EnginePort for EngineAdapter {
             let choice = decision.and_then(|decision| decision.media.clone());
             request.media = Some(choice.unwrap_or_default());
         }
+        request.original_url = intent.original_url.clone();
         request = request.integration_tx(tx.to_string());
         self.engine.add(request)
     }
@@ -600,6 +606,7 @@ impl EnginePort for EngineAdapter {
             let choice = decision.and_then(|decision| decision.media.clone());
             request.media = Some(choice.unwrap_or_default());
         }
+        request.original_url = intent.original_url.clone();
         request = request
             .integration_tx(tx.to_string())
             .context(context.clone());
@@ -2712,6 +2719,7 @@ mod tests {
             dest_dir: None,
             referrer: None,
             body_sha256: None,
+            original_url: None,
             media: false,
         };
         coordinator
@@ -2788,6 +2796,7 @@ mod tests {
             dest_dir: None,
             referrer: None,
             body_sha256: None,
+            original_url: None,
             media: false,
         };
         let reply = coordinator

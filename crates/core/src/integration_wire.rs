@@ -446,6 +446,8 @@ impl Offer {
                 .filter(|s| !s.trim().is_empty()),
             body_sha256: None,
             media: self.hints.media,
+            original_url: Some(self.request.url.clone())
+                .filter(|url| self.method() == "GET" && url != self.effective_url()),
         }
     }
 
