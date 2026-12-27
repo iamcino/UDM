@@ -2,6 +2,21 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.16.0
+
+### Thay đổi
+
+- Khi có bản mới, cửa sổ chính hiện nút **Cập nhật**.
+- Tải xong, bên cạnh nút **Mở tệp** có thêm nút **Mở thư mục**, và phần chi tiết cho biết dung lượng cùng thời gian tải.
+- Icon ở khay hệ thống theo theme bạn chọn. Icon của chương trình nay là chú thỏ Than.
+- Theme Tết bản tối bớt bụi vàng sau chữ.
+
+### Sửa lỗi
+
+- Sau một lần ổ đĩa đầy, UDM lưu tiếp ngay khi có chỗ trống, không cần mở lại. Thông báo cũng nói rõ là ổ đĩa đã đầy.
+- Khi trang web đòi đăng nhập lại giữa chừng, UDM giữ phần đã tải. Trước đây trang đăng nhập có thể bị lưu thành file tải xong.
+- Khi địa chỉ của file tải từ trình duyệt hết hạn, UDM lấy địa chỉ mới từ đường dẫn bạn đã bấm rồi tải tiếp.
+
 ## 0.15.1
 
 ### Thay đổi

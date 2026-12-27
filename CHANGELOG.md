@@ -2,6 +2,21 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.16.0
+
+### Changed
+
+- When a new version is waiting, the main window shows an **Update** button.
+- An **Open Folder** button sits beside **Open File** once a download is done, and the details then show the file's size and how long it took.
+- The tray icon follows your theme. The program's own icon is now the Cinder rabbit.
+- The dark Tết theme has less gold dust behind text.
+
+### Fixed
+
+- After the disk was full once, UDM saves again as soon as there is space, without a restart. The message now says plainly that the disk is full.
+- When a site asks you to sign in again halfway, UDM keeps what it downloaded. Before, the sign-in page could be saved as the finished file.
+- When the address of a download from the browser expires, UDM gets a new one from the link you clicked and goes on.
+
 ## 0.15.1
 
 ### Changed
