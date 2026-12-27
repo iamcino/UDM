@@ -29,6 +29,8 @@ struct Origin {
     redirect_gone: AtomicBool,
     /// The redirect answers with a page to sign in on.
     sign_in: AtomicBool,
+    /// An expired signature answers with that page too, not with 403.
+    page_when_expired: AtomicBool,
     /// Paths asked for with a cookie.
     cookies: Mutex<Vec<String>>,
     /// Body bytes sent by `/direct`.
@@ -44,6 +46,7 @@ impl Origin {
             budget: AtomicU64::new(budget),
             redirect_gone: AtomicBool::new(false),
             sign_in: AtomicBool::new(false),
+            page_when_expired: AtomicBool::new(false),
             cookies: Mutex::new(Vec::new()),
             direct_sent: AtomicU64::new(0),
         });
@@ -94,7 +97,11 @@ impl Origin {
             )
         };
         let signature = self.signature.load(Ordering::SeqCst);
-        if path == "/file" && self.sign_in.load(Ordering::SeqCst) {
+        let signed = path.starts_with("/signed/");
+        let expired = signed && path != format!("/signed/{signature}");
+        if path == "/file" && self.sign_in.load(Ordering::SeqCst)
+            || expired && self.page_when_expired.load(Ordering::SeqCst)
+        {
             return write!(
                 out,
                 "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 7\r\nConnection: close\r\n\r\nsign in"
@@ -109,8 +116,7 @@ impl Origin {
                 "HTTP/1.1 302 Found\r\nLocation: /signed/{signature}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
             );
         }
-        let signed = path.starts_with("/signed/");
-        if signed && path != format!("/signed/{signature}") {
+        if expired {
             return status(&mut out, "403 Forbidden");
         }
         let direct = path.starts_with("/direct");
@@ -328,6 +334,50 @@ fn a_page_to_sign_in_on_is_not_saved_as_the_file() {
     let done = wait_end(&e, id);
     assert_payload(&done);
     assert_resumed(&origin, task.received);
+}
+
+/// No link to go back to: the page must not replace what is on disk, and the
+/// file goes on once the site gives it again.
+#[test]
+fn a_page_in_the_middle_of_a_download_costs_nothing() {
+    for segments in [1, 4] {
+        let root = tempfile::tempdir().unwrap();
+        let origin = Origin::start(SIZE as u64 / 2);
+        origin.page_when_expired.store(true, Ordering::SeqCst);
+        let e = engine(root.path());
+        let mut settings = e.settings();
+        settings.segments_per_task = segments;
+        e.update_settings(settings).unwrap();
+        let id = e
+            .add(AddRequest::new(origin.url("/signed/1")).filename("f.bin"))
+            .unwrap();
+        let task = wait_end(&e, id);
+        assert_eq!(task.state, TaskState::Failed, "{segments} segments");
+        assert!(task.error.unwrap().contains("web page"));
+        assert!(task.received > 0, "the bytes on disk are kept");
+        // Asking again while the page is still there changes nothing.
+        e.resume(id).unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        assert_eq!(wait_end(&e, id).received, task.received);
+        origin.signature.store(1, Ordering::SeqCst);
+        e.resume(id).unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        assert_payload(&wait_end(&e, id));
+    }
+}
+
+/// A site can move a signed link to a page without ever saying 403.
+#[test]
+fn a_page_sends_the_download_back_to_its_own_link() {
+    let root = tempfile::tempdir().unwrap();
+    let origin = Origin::start(SIZE as u64 / 2);
+    origin.page_when_expired.store(true, Ordering::SeqCst);
+    let e = engine(root.path());
+    let id = e
+        .add(AddRequest::new(origin.url("/file")).filename("f.bin"))
+        .unwrap();
+    assert_payload(&wait_end(&e, id));
+    assert_eq!(origin.signature.load(Ordering::SeqCst), 2, "it did expire");
 }
 
 #[cfg(windows)]

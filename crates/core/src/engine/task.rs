@@ -401,20 +401,37 @@ fn keep_context_home(cell: &TaskCell, url: &str, headers: &mut Vec<(String, Stri
     }
 }
 
-/// An expired session often answers the original link with a page to sign in
-/// on. That page is not the file.
-fn is_page_instead_of_file(cell: &TaskCell, request_url: &str, probe: &ProbeInfo) -> bool {
-    let record = cell.record.read();
-    let html = |kind: &Option<String>| {
-        kind.as_deref()
-            .is_some_and(|kind| kind.trim_start().to_ascii_lowercase().starts_with("text/html"))
+/// An expired session, or a network that wants a sign-in first, answers with
+/// a page where the file was. That page is not the file.
+fn is_page_instead_of_file(cell: &TaskCell, request_url: &str, kind: Option<&str>) -> bool {
+    let html = |kind: &str| {
+        kind.trim_start()
+            .to_ascii_lowercase()
+            .starts_with("text/html")
     };
+    if !kind.is_some_and(html) {
+        return false;
+    }
+    let record = cell.record.read();
     let name = record.filename.to_ascii_lowercase();
-    record.original_url.as_deref() == Some(request_url)
-        && html(&probe.content_type)
-        && !html(&record.content_type)
+    // Only an earlier answer tells what the file is. The link the browser
+    // clicked needs none: the browser already got a download from it.
+    let known = record.content_type.is_some()
+        || record.representation_bound.is_some()
+        || record.original_url.as_deref() == Some(request_url);
+    known
+        && !record.content_type.as_deref().is_some_and(html)
         && !name.ends_with(".html")
         && !name.ends_with(".htm")
+}
+
+/// The same for the answer to one segment, before any byte of it is written.
+fn refuse_page(cell: &TaskCell, plan: &Plan, opened: &Opened) -> Result<()> {
+    let kind = opened.header(&http::header::CONTENT_TYPE);
+    if is_page_instead_of_file(cell, &plan.request_url, kind.as_deref()) {
+        return Err(Error::WebPage);
+    }
+    Ok(())
 }
 
 /// Headers for a probe: Referer, the D5 context, and the capture-store
@@ -726,8 +743,8 @@ async fn execute(
         });
     }
 
-    if is_page_instead_of_file(cell, &request_url, &probe) {
-        return Err(Error::DifferentFile);
+    if is_page_instead_of_file(cell, &request_url, probe.content_type.as_deref()) {
+        return Err(Error::WebPage);
     }
 
     // G2: a task whose route is not durably locked owns no partial, so a
@@ -1325,6 +1342,7 @@ async fn transfer(
                         ) {
                             return Err(Error::UnsupportedCoding);
                         }
+                        refuse_page(cell, &plan, &opened)?;
                         validate_response(&opened, &plan, 0, 0)?;
                         let mut probe_plan = plan.clone();
                         confirm_segment_representation(ctx, cell, &mut probe_plan, &opened)?;
@@ -2230,6 +2248,7 @@ async fn run_segment(
                     retry_after: crate::util::retry_after_for(opened.status, &opened.headers),
                 });
             }
+            refuse_page(&cell, &plan, &opened)?;
             let response_length = validate_range_response(&opened, &plan, offset, end, true)?;
             // Content-Length framing defines the body end: exact length is
             // terminal even if the origin holds the socket. Chunked framing
