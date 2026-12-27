@@ -11,6 +11,7 @@ pub fn vi(key: &str) -> &str {
         "No release site answered. Check your connection and try again." => "Không kết nối được. Hãy xem lại mạng rồi thử lại.",
         "The release sites could not say what the latest version is. Try again later." => "Trang phát hành đang trục trặc. Hãy thử lại sau.",
         "Download page" => "Trang tải",
+        "Update" => "Cập nhật",
         "The new version did not start, perhaps because of an antivirus. The one you had is back." => "Bản mới không mở được, có thể do phần mềm diệt virus. UDM đã trở lại bản cũ.",
         "Free space" => "Còn trống",
         "Enter at least one download URL" => "Nhập ít nhất một URL tải xuống",
