@@ -4841,6 +4841,7 @@ fn start_update_check(g: &Rc<Gui>) {
                 return;
             };
             ui.set_update_check_busy(false);
+            ui.set_update_version(outcome.version.clone().unwrap_or_default().into());
             ui.set_update_available(outcome.kind == CheckKind::Available);
             ui.set_update_by_hand(outcome.kind == CheckKind::Failed);
             ui.set_update_result(told(&ui, &outcome).into());
@@ -4962,6 +4963,7 @@ fn start_automatic_check(g: &Rc<Gui>) {
                         *slot = version;
                     }
                     if let Some(ui) = weak.upgrade() {
+                        ui.set_update_version(outcome.version.clone().unwrap_or_default().into());
                         ui.set_update_available(true);
                         ui.set_update_by_hand(false);
                         ui.set_update_result(told(&ui, &outcome).into());

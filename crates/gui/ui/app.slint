@@ -323,6 +323,7 @@ export component AppWindow inherits Window {
     // the install base; it is not a Settings field and Save never writes it.
     in-out property <bool> set-checks-enabled: false;
     in-out property <bool> update-available: false;
+    in property <string> update-version;
     in-out property <bool> update-check-busy: false;
     in-out property <string> update-result: "";
     in-out property <bool> update-by-hand: false;
@@ -815,6 +816,9 @@ export component AppWindow inherits Window {
             filter <=> root.filter;
             filter-focus-token: root.filter-focus-token;
             buttons: 3 * root.frame.button-width;
+            // The Updates page has the same button in its own row.
+            update: root.update-available && !(root.view == 2 && root.settings-page == SettingsPages.updates) ? root.update-version : "";
+            install-update => { root.update-apply-clicked(); }
             go(view, library) => {
                 root.library = library;
                 if (library != 2) { root.category = ""; }

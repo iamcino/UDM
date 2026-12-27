@@ -3,7 +3,7 @@
 //! Every assertion reads the real AppWindow: rendered pixels, measured text
 //! or the callbacks a real pointer/key event reaches. Nothing here stubs the
 //! layout it judges. Set UDM_REDESIGN_RENDER_DIR to keep the frames.
-use crate::{AppWindow, I18n, StatusInfo, TaskRow};
+use crate::{AppWindow, I18n, StatusInfo, TaskRow, Theme};
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, ModelRc, Rgb8Pixel, VecModel};
@@ -163,7 +163,7 @@ fn rig(language: i32, theme: i32, rows: Vec<TaskRow>) -> Rig {
         on_open_folder => "folder", on_pause => "pause", on_cancel => "cancel");
     note0!(on_quick_add_requested => "quick-add", on_add_submitted => "add",
         on_clear_finished => "clear-finished", on_strip_resume => "strip-resume",
-        on_strip_pause => "strip-pause");
+        on_strip_pause => "strip-pause", on_update_apply_clicked => "update");
     ui.set_view(0);
     ui.show().unwrap();
     Rig { ui, window, log }
@@ -353,6 +353,46 @@ fn u1_three_pages_lead_and_settings_sit_at_the_right() {
             let settings = pages.iter().find(|(_, p)| p.0 == 2).unwrap().0;
             assert!(settings > w - 230, "Settings at {settings} of {w}");
         }
+    }
+}
+
+#[test]
+fn u1_a_new_version_shows_a_button_that_installs_it() {
+    // Vietnamese has the longer label.
+    let r = rig(1, 0, samples());
+    r.ui.set_update_version("0.16.0".into());
+    // Where a click in the caption row reaches the button.
+    let button = |w: u32| -> Vec<u32> {
+        r.frame("u1-update", w, 600);
+        (4..w - 142)
+            .step_by(4)
+            .filter(|x| {
+                r.ui.set_view(0);
+                r.hit(*x, 22) == ["update"]
+            })
+            .collect()
+    };
+    assert!(button(1060).is_empty(), "no new version, no button");
+    r.ui.set_update_available(true);
+    for w in [1060, 1280] {
+        let hits = button(w);
+        let wide = hits.len() as u32 * 4;
+        assert!(wide >= 100, "the button is {wide}px wide at {w}");
+        assert_eq!(hits.last().unwrap() - hits[0], wide - 4, "one button");
+    }
+    // Text at 225% leaves room for the icon only, clear of the tabs.
+    r.ui.global::<Theme>().set_text_scale(2.25);
+    let hits = button(1060);
+    assert!((4..=20).contains(&hits.len()), "at 225% text: {hits:?}");
+    assert_eq!(hits.last().unwrap() - hits[0], hits.len() as u32 * 4 - 4);
+    r.ui.global::<Theme>().set_text_scale(1.0);
+    // The page with the updates has the button in its own row.
+    r.ui.set_view(2);
+    r.ui.set_settings_page(6);
+    r.frame("u1-update-page", 1060, 600);
+    for x in (500..1060 - 142).step_by(4) {
+        assert!(r.hit(x, 22).is_empty(), "a second button at {x}");
+        r.ui.set_view(2);
     }
 }
 
@@ -1344,6 +1384,8 @@ fn themes_render_dump() {
             r.ui.set_theme_family(family);
             r.ui.set_col_size_sort(2);
             r.ui.set_accent_index(2);
+            r.ui.set_update_version("0.16.0".into());
+            r.ui.set_update_available(true);
             r.ui.invoke_apply_native_theme();
             crate::glyphs::dress(&r.ui.global(), &r.ui.global(), &r.ui.global(), &r.ui.global());
             crate::land::wire_pictures(&r.ui.global());

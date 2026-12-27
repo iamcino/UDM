@@ -561,6 +561,8 @@ component ModeSegmented {
 // Settings view is open; SettingsView shows the page it is given.
 export global SettingsPages {
     out property <[string]> names: [I18n.tr("General"), I18n.tr("Downloads"), I18n.tr("Categories"), I18n.tr("Connection"), I18n.tr("Browser"), I18n.tr("Clipboard"), I18n.tr("Updates & data")];
+    // The place of the last one.
+    out property <int> updates: 6;
     public pure function icon(i: int) -> IconData {
         if (i == 0) { return Glyphs.general; }
         if (i == 1) { return Glyphs.all-downloads; }
@@ -1499,7 +1501,7 @@ export component SettingsView inherits Rectangle {
                 }
 
                 // ----------------------------------------- Updates & data
-                if root.page == 6: VerticalLayout {
+                if root.page == SettingsPages.updates: VerticalLayout {
                     spacing: 20px;
                     alignment: LayoutAlignment.start;
                     PageHeader { inset: false; title: I18n.tr("Updates & data"); description: I18n.tr("New versions, your settings and the project."); }

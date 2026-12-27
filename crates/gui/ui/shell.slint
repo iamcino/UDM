@@ -7,7 +7,7 @@ import { LandPage } from "land_state.slint";
 import { UdmMark } from "brand.slint";
 import { I18n } from "i18n.slint";
 import { Glyphs } from "glyphs.slint";
-import { ToolbarField, SquircleButton, ThemeKey } from "widgets.slint";
+import { ActionButton, ToolbarField, SquircleButton, ThemeKey } from "widgets.slint";
 
 export component PageTab inherits Rectangle {
     in property <IconData> icon;
@@ -116,7 +116,10 @@ export component CaptionRow inherits Rectangle {
     in property <int> filter-focus-token;
     // Room of the window's own buttons at the right.
     in property <length> buttons;
+    // The version that waits to be installed; empty when there is none.
+    in property <string> update;
     callback go(int, int);
+    callback install-update();
     out property <CaptionParts> parts: {
         left: left.x / 1px,
         left-end: (left.x + left.width) / 1px,
@@ -187,6 +190,19 @@ export component CaptionRow inherits Rectangle {
         width: self.preferred-width;
         height: 32px + Theme.line-grow;
         spacing: 4px;
+        // The one filled button up here. Large text leaves room for its icon only.
+        if root.update != "": VerticalLayout {
+            padding-right: 4px;
+            alignment: center;
+            ActionButton {
+                label: I18n.tr("Update") + " " + root.update;
+                icon: Glyphs.update;
+                icon-only: root.width - root.buttons - left.x - left.width - field.width - finder.width - gear.width - 40px < 160px * UdmState.text-scale;
+                tooltip: self.icon-only;
+                primary: true;
+                clicked => { root.install-update(); }
+            }
+        }
         field := Rectangle {
             property <int> ask;
             width: root.searching ? 220px : 0px;
