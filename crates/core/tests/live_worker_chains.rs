@@ -851,7 +851,7 @@ fn chain_enospc_keeps_prior_coverage() {
     let task = wait_fired(&engine, id);
     assert_eq!(task.state, TaskState::Failed, "{:?}", task.error);
     let error = task.error.unwrap_or_default();
-    assert!(error.contains("injected ENOSPC"), "{error}");
+    assert!(error.starts_with("the disk is full"), "{error}");
     let stored = wait_store_state(&engine, id, TaskState::Failed);
     assert_eq!(stored.representation_restarts, 0);
     assert_eq!(stored.attempts, 1);
