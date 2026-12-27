@@ -14,7 +14,8 @@ its colour:
 | Christmas | A knitted jumper and a pompom |
 
 `src/logo.rs` draws it from the outline in `parts.tsv`, at the exact pixel size
-and once for each theme. Up to 48 px the drawing is a bolder one. `UdmMark`
+and once for each theme. Up to 48 px the drawing is a bolder one; the Cinder
+rabbit, which is also the taskbar's, sits with its paws down there. `UdmMark`
 (`ui/brand.slint`) shows it in the windows, without a tile.
 
 ## The fixed icon

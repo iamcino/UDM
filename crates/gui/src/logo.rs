@@ -7,13 +7,13 @@
 //! fire. Its outline is in `assets/logo/parts.tsv`, on a canvas of 1024.
 //!
 //! Up to 48 pixels the drawing is a bolder one: what is thinner than a pixel
-//! would only turn into grey.
+//! would only turn into grey. Cinder, UDM's icon, has a pose of its own there.
 
 use std::f32::consts::{PI, TAU};
 
 use tiny_skia::{
     Color, FillRule, GradientStop, LineCap, LineJoin, Mask, Paint, Path, PathBuilder, Pixmap,
-    Point, RadialGradient, SpreadMode, Stroke, Transform,
+    Point, RadialGradient, Rect, SpreadMode, Stroke, Transform,
 };
 
 /// What the icons are made of.
@@ -396,6 +396,9 @@ fn plain(look: Look, dark: bool, size: u32, small: bool) -> Option<Pixmap> {
 /// at the tips, with a line of charcoal around it. It only stands for Cinder;
 /// it is a flat badge, not a real coal.
 fn cinder(small: bool, n: usize, dark: bool) -> Option<Pixmap> {
+    if small {
+        return little_cinder(n, dark);
+    }
     let mut out = Pixmap::new(n as u32, n as u32)?;
     let view = view(n);
     let stop = |at: f32, [r, g, b]: V| Some(GradientStop::new(at, Color::from_rgba(r, g, b, 1.0)?));
@@ -425,20 +428,91 @@ fn cinder(small: bool, n: usize, dark: bool) -> Option<Pixmap> {
             out.stroke_path(&path, paint, &round_line(edge), view, None);
         }
     };
-    if small {
-        fill("whole", &line, 30.0);
-        fill("whole", &fur, 0.0);
-        fill("ears", &ears, 10.0);
-        fill("rim", &cloud, 0.0);
-    } else {
-        fill("whole", &line, 0.0);
-        fill("limbs", &fur, 0.0);
-        fill("main", &fur, 0.0);
-        fill("ears", &ears, 0.0);
-        fill("shine", &paint_of(hex(0xffe9b8), 1.0), 0.0);
-        fill("rim", &line, 0.0);
-        fill("tail", &cloud, 0.0);
+    fill("whole", &line, 0.0);
+    fill("limbs", &fur, 0.0);
+    fill("main", &fur, 0.0);
+    fill("ears", &ears, 0.0);
+    fill("shine", &paint_of(hex(0xffe9b8), 1.0), 0.0);
+    fill("rim", &line, 0.0);
+    fill("tail", &cloud, 0.0);
+    Some(out)
+}
+
+/// The same rabbit for the tray and the taskbar. At 16 pixels raised paws melt
+/// into the body and make a star of it, so here it sits: a round body, two
+/// ears that stand clear of it, and the tail.
+fn little_cinder(n: usize, dark: bool) -> Option<Pixmap> {
+    let mut out = Pixmap::new(n as u32, n as u32)?;
+    let zoom = n as f32 / 840.0;
+    let view = Transform::from_translate(-92.0, -100.0).post_scale(zoom, zoom);
+    let stop = |at: f32, [r, g, b]: V| Some(GradientStop::new(at, Color::from_rgba(r, g, b, 1.0)?));
+    let warm = Point::from_xy(512.0, 700.0);
+    let mut fur = paint_of(hex(0xff9a35), 1.0);
+    fur.shader = RadialGradient::new(
+        warm,
+        0.0,
+        warm,
+        620.0,
+        vec![
+            stop(0.0, hex(0xffc05a))?,
+            stop(0.38, hex(0xff9a35))?,
+            stop(1.0, hex(0xea5312))?,
+        ],
+        SpreadMode::Pad,
+        Transform::identity(),
+    )?;
+    // Ears are lines; they start at `root`, inside the body or above it.
+    let up = |root: f32| {
+        let mut path = PathBuilder::new();
+        path.move_to(412.0, root);
+        path.line_to(364.0, 205.0);
+        path.finish()
+    };
+    let folded = |root: f32| {
+        let mut path = PathBuilder::new();
+        path.move_to(604.0, root);
+        path.cubic_to(600.0, 380.0, 632.0, 262.0, 706.0, 246.0);
+        path.cubic_to(772.0, 234.0, 812.0, 270.0, 806.0, 330.0);
+        path.finish()
+    };
+    let egg = |x: f32, y: f32, rx: f32, ry: f32| {
+        PathBuilder::from_oval(Rect::from_ltrb(x - rx, y - ry, x + rx, y + ry)?)
+    };
+    let mut rabbit = |fur: &Paint, feet: &Paint, more: f32| {
+        out.stroke_path(
+            &up(500.0)?,
+            fur,
+            &round_line(128.0 + 2.0 * more),
+            view,
+            None,
+        );
+        out.stroke_path(
+            &folded(500.0)?,
+            fur,
+            &round_line(118.0 + 2.0 * more),
+            view,
+            None,
+        );
+        for x in [382.0, 642.0] {
+            let foot = egg(x, 862.0, 112.0 + more, 52.0 + more)?;
+            out.fill_path(&foot, feet, FillRule::Winding, view, None);
+        }
+        let body = egg(512.0, 640.0, 285.0 + more, 238.0 + more)?;
+        out.fill_path(&body, fur, FillRule::Winding, view, None);
+        Some(())
+    };
+    if !dark {
+        // A light ground swallows the edge without a line.
+        let line = paint_of(hex(0x5a2410), 1.0);
+        rabbit(&line, &line, 32.0)?;
     }
+    rabbit(&fur, &paint_of(hex(0xee7420), 1.0), 0.0)?;
+    let inner = paint_of(hex(0xffdc94), 1.0);
+    out.stroke_path(&up(440.0)?, &inner, &round_line(44.0), view, None);
+    out.stroke_path(&folded(440.0)?, &inner, &round_line(44.0), view, None);
+    let tail = PathBuilder::from_circle(512.0, 712.0, 112.0)?;
+    let cloud = paint_of(hex(0xfff6e0), 1.0);
+    out.fill_path(&tail, &cloud, FillRule::Winding, view, None);
     Some(out)
 }
 
