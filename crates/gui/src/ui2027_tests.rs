@@ -288,6 +288,8 @@ fn detail_footer_and_escape_survive_small_windows_and_long_metadata() {
                 ui.set_can_pause(state == "active");
                 ui.set_can_cancel(state == "active");
                 ui.set_can_open_folder(state == "done");
+                ui.set_can_open_file(state == "done");
+                ui.set_can_open_udm(state == "done");
                 let key = match state {
                     "waiting" => "Waiting for recovery",
                     "active" => "Downloading",

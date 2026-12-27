@@ -177,6 +177,18 @@ fn window_themes_render_dump() {
             ui.set_parts(crate::land::parts_text(&parts).as_str().into());
             shoot!(ui, "chi-tiet", invoke_apply_appearance, 560, ui.get_fit_height().round());
 
+            let ui = build_detail(1, theme);
+            crate::land::wire_pictures(&ui.global());
+            ui.set_status_text("Đã xong".into());
+            ui.set_percent_text("100%".into());
+            ui.set_percent_value(1.0);
+            ui.set_can_pause(false);
+            ui.set_can_resume(false);
+            ui.set_can_cancel(false);
+            ui.set_can_open_file(true);
+            ui.set_done(true);
+            shoot!(ui, "chi-tiet-xong", invoke_apply_appearance, 560, ui.get_fit_height().round());
+
             let ui = build_quickadd(1, theme);
             ui.set_url_text(url.into());
             ui.set_filename_text(iso.into());
@@ -549,6 +561,33 @@ fn detail_footer_spreads_full_content_width() {
         "spread footer must reach content right: right={right}, limit={}",
         width - content_right - 6
     );
+}
+
+#[test]
+fn finished_detail_opens_the_folder_and_the_file() {
+    install();
+    let ui = build_detail(1, 0);
+    ui.set_can_pause(false);
+    ui.set_can_resume(false);
+    ui.set_can_cancel(false);
+    ui.set_can_open_file(true);
+    ui.set_done(true);
+    let window = crate::state::test_platform::latest_window();
+    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let log = opened.clone();
+    ui.on_open_folder(move || log.borrow_mut().push("folder"));
+    let log = opened.clone();
+    ui.on_open_file(move || log.borrow_mut().push("file"));
+    let _initial_layout = render_frame(&window, 560, 476);
+    click(ui.window(), slint::LogicalPosition::new(6.0, 200.0));
+    // After the two copy buttons: there is no Cancel download to stop at.
+    for _ in 0..3 {
+        key(ui.window(), Key::Tab.into());
+    }
+    key(ui.window(), " ".into());
+    key(ui.window(), Key::Tab.into());
+    key(ui.window(), " ".into());
+    assert_eq!(*opened.borrow(), ["folder", "file"]);
 }
 
 #[test]

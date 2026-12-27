@@ -485,8 +485,10 @@ export component DetailWindow inherits Window {
                     Rectangle { vertical-stretch: 1; }
                 }
 
-                // Footer: Cancel download in red on the left; Open folder,
-                // Open UDM and the one Pause/Resume/Retry toggle on the right.
+                // Footer: Cancel download in red on the left; Open UDM, Open
+                // Folder and the one Pause/Resume/Retry toggle on the right. A
+                // finished download has nothing to cancel, and Open File takes
+                // the place of the toggle.
                 Rectangle { height: 1px; background: Theme.separator; }
                 HorizontalLayout {
                     // The first button has no outline: its glyph, not its edge,
@@ -499,7 +501,7 @@ export component DetailWindow inherits Window {
                         label: I18n.tr("Cancel download");
                         icon: Glyphs.stop;
                         tint: UdmState.err;
-                        shown: !root.can-retry;
+                        shown: !root.can-retry && !root.done;
                         is-enabled: root.can-cancel;
                         clicked => { root.cancel(); }
                     }
@@ -520,14 +522,21 @@ export component DetailWindow inherits Window {
                     }
                     ActionButton {
                         horizontal-stretch: 0;
-                        secondary: !(root.done && root.can-open-file);
-                        label: root.done ? I18n.tr("Open File") : I18n.tr("Open Folder");
-                        icon: root.done ? Glyphs.open : Glyphs.folder;
-                        is-enabled: root.done ? root.can-open-file : root.can-open-folder;
-                        primary: root.done && root.can-open-file;
-                        clicked => {
-                            if (root.done) { root.open-file(); } else { root.open-folder(); }
-                        }
+                        secondary: true;
+                        label: I18n.tr("Open Folder");
+                        icon: Glyphs.folder;
+                        is-enabled: root.can-open-folder;
+                        clicked => { root.open-folder(); }
+                    }
+                    ActionButton {
+                        horizontal-stretch: 0;
+                        shown: root.done;
+                        secondary: !root.can-open-file;
+                        label: I18n.tr("Open File");
+                        icon: Glyphs.open;
+                        is-enabled: root.can-open-file;
+                        primary: root.can-open-file;
+                        clicked => { root.open-file(); }
                     }
                     ActionButton {
                         horizontal-stretch: 0;
