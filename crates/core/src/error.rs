@@ -44,6 +44,10 @@ pub enum Error {
     #[error("the new link points to a different file; what was already downloaded is kept")]
     DifferentFile,
 
+    /// A page to sign in on, for example. The partial is kept.
+    #[error("the site sent a web page instead of the file; what was already downloaded is kept")]
+    WebPage,
+
     #[error("server ignored the Range request and sent the whole body again")]
     RangeIgnored,
 
@@ -177,6 +181,7 @@ impl Error {
                 | Error::UnsupportedScheme(_)
                 | Error::RemoteChanged
                 | Error::DifferentFile
+                | Error::WebPage
                 | Error::RangeIgnored
                 | Error::RangeNotSatisfiable
                 | Error::UnsupportedCoding
@@ -197,7 +202,7 @@ impl Error {
             Error::HttpStatus {
                 status: 401 | 403 | 404 | 410,
                 ..
-            }
+            } | Error::WebPage
         )
     }
 

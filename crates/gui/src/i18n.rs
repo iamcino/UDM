@@ -184,6 +184,7 @@ pub fn vi(key: &str) -> &str {
         "Checking the new link" => "Đang kiểm tra đường dẫn mới",
         "Enter an HTTP or HTTPS link" => "Hãy nhập đường dẫn HTTP hoặc HTTPS",
         "This download cannot take a new link now" => "Lượt tải này hiện chưa đổi được đường dẫn",
+        "the site sent a web page instead of the file; what was already downloaded is kept" => "trang web trả về một trang thay vì file, có thể cần đăng nhập lại; phần đã tải vẫn được giữ lại",
         "the new link points to a different file; what was already downloaded is kept" => "đường dẫn mới trỏ tới một tệp khác; phần đã tải vẫn được giữ lại",
         "Copy Destination" => "Sao chép đích đến",
         "Ctrl+V works in the URL box; the file is verified before it is renamed." => "Dán đường dẫn bằng Ctrl+V. Tệp được kiểm tra trước khi đổi tên.",
