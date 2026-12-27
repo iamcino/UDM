@@ -5,7 +5,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use usagi::store::TaskState;
@@ -27,6 +27,10 @@ struct Origin {
     budget: AtomicU64,
     /// The redirect itself is gone too.
     redirect_gone: AtomicBool,
+    /// The redirect answers with a page to sign in on.
+    sign_in: AtomicBool,
+    /// Paths asked for with a cookie.
+    cookies: Mutex<Vec<String>>,
     /// Body bytes sent by `/direct`.
     direct_sent: AtomicU64,
 }
@@ -39,6 +43,8 @@ impl Origin {
             signature: AtomicUsize::new(1),
             budget: AtomicU64::new(budget),
             redirect_gone: AtomicBool::new(false),
+            sign_in: AtomicBool::new(false),
+            cookies: Mutex::new(Vec::new()),
             direct_sent: AtomicU64::new(0),
         });
         let shared = origin.clone();
@@ -72,6 +78,9 @@ impl Origin {
                 break;
             }
             let lower = header.trim().to_ascii_lowercase();
+            if lower.starts_with("cookie:") {
+                self.cookies.lock().unwrap().push(path.clone());
+            }
             if let Some(spec) = lower.strip_prefix("range: bytes=") {
                 let (from, to) = spec.split_once('-').unwrap();
                 let from: usize = from.parse().unwrap();
@@ -85,6 +94,12 @@ impl Origin {
             )
         };
         let signature = self.signature.load(Ordering::SeqCst);
+        if path == "/file" && self.sign_in.load(Ordering::SeqCst) {
+            return write!(
+                out,
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 7\r\nConnection: close\r\n\r\nsign in"
+            );
+        }
         if path == "/file" {
             if self.redirect_gone.load(Ordering::SeqCst) {
                 return status(&mut out, "403 Forbidden");
@@ -265,4 +280,69 @@ fn a_finished_or_unknown_task_takes_no_new_link() {
     assert!(e.replace_url(id, &origin.url("/direct/b")).is_err());
     assert!(e.replace_url(id + 100, &origin.url("/direct/b")).is_err());
     assert!(e.replace_url(id, "not a link").is_err());
+}
+
+/// What the browser hands over: the signed address it was sent to, and the
+/// link it started from, which is on another site.
+fn from_browser(origin: &Origin) -> AddRequest {
+    let mut request = AddRequest::new(origin.url("/signed/1"))
+        .filename("f.bin")
+        .integration_tx("tx-1");
+    request.original_url = Some(origin.url("/file").replace("127.0.0.1", "localhost"));
+    request
+}
+
+#[test]
+fn a_browser_download_goes_back_to_the_link_that_was_clicked() {
+    let root = tempfile::tempdir().unwrap();
+    let origin = Origin::start(SIZE as u64 / 2);
+    let e = engine(root.path());
+    let id = e.add(from_browser(&origin)).unwrap();
+    let task = wait_end(&e, id);
+    assert_payload(&task);
+    assert_eq!(origin.signature.load(Ordering::SeqCst), 2, "it did expire");
+    assert!(task.url.ends_with("/file"), "Copy URL gives a link that lasts");
+}
+
+#[test]
+fn a_browser_download_that_waited_too_long_still_starts() {
+    let root = tempfile::tempdir().unwrap();
+    let origin = Origin::start(u64::MAX);
+    origin.signature.store(5, Ordering::SeqCst);
+    let e = engine(root.path());
+    let id = e.add(from_browser(&origin)).unwrap();
+    assert_payload(&wait_end(&e, id));
+}
+
+#[test]
+fn a_page_to_sign_in_on_is_not_saved_as_the_file() {
+    let root = tempfile::tempdir().unwrap();
+    let origin = Origin::start(SIZE as u64 / 2);
+    origin.sign_in.store(true, Ordering::SeqCst);
+    let e = engine(root.path());
+    let id = e.add(from_browser(&origin)).unwrap();
+    let task = wait_end(&e, id);
+    assert_eq!(task.state, TaskState::Failed);
+    assert!(task.received > 0, "the bytes on disk are kept");
+    e.replace_url(id, &origin.url("/direct/f.bin")).unwrap();
+    let done = wait_end(&e, id);
+    assert_payload(&done);
+    assert_resumed(&origin, task.received);
+}
+
+#[cfg(windows)]
+#[test]
+fn cookies_of_the_signed_address_never_reach_the_other_site() {
+    let root = tempfile::tempdir().unwrap();
+    let origin = Origin::start(SIZE as u64 / 2);
+    let e = engine(root.path());
+    let context = usagi::request_context::RequestContext {
+        cookies: Some("session=1".into()),
+        ..Default::default()
+    };
+    let id = e.add(from_browser(&origin).context(context)).unwrap();
+    assert_payload(&wait_end(&e, id));
+    let seen = origin.cookies.lock().unwrap().clone();
+    assert!(seen.iter().any(|path| path == "/signed/1"), "{seen:?}");
+    assert!(!seen.iter().any(|path| path == "/file"), "{seen:?}");
 }

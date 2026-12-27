@@ -127,6 +127,7 @@ pub struct SegmentRetry {
 #[derive(Clone, Debug)]
 pub struct TaskSnapshot {
     pub id: u64,
+    /// The link a person would use again: the one before any redirect.
     pub url: String,
     pub filename: String,
     pub dest_dir: String,
@@ -191,6 +192,8 @@ pub struct AddRequest {
     /// Browser-integration transaction creating this task (G5); written
     /// into the durable record in the same store write as the task.
     pub integration_tx: Option<String>,
+    /// The link that redirected the browser to `url`.
+    pub original_url: Option<String>,
     /// Captured browser request context (0.7.0); sealed into the record.
     pub context: Option<crate::request_context::RequestContext>,
     /// Browser-capture request context (0.7.0 U2/U3). Sealed with DPAPI
@@ -215,6 +218,7 @@ impl AddRequest {
             note: String::new(),
             referer: None,
             integration_tx: None,
+            original_url: None,
             context: None,
             capture: None,
             media: None,
@@ -568,7 +572,7 @@ impl TaskCell {
         let observed = ranges_observed(&record, &segments);
         TaskSnapshot {
             id: record.id,
-            url: record.url.clone(),
+            url: record.original_url.as_ref().unwrap_or(&record.url).clone(),
             filename: record.filename.clone(),
             dest_dir: record.dest_dir.clone(),
             state: record.state,
@@ -2062,6 +2066,13 @@ impl Engine {
         record.integration_tx = request.integration_tx.clone();
         let has_body = request.capture.as_ref().is_some_and(|c| c.post_body.is_some())
             || request.context.as_ref().is_some_and(|c| c.post.is_some());
+        record.original_url = request
+            .original_url
+            .as_deref()
+            .filter(|_| !has_body)
+            .and_then(|link| crate::net::stack::validate(link).ok())
+            .map(|link| link.to_string())
+            .filter(|link| *link != url);
         record.media = request
             .media
             .clone()
@@ -3372,6 +3383,7 @@ fn replace_url(state: &Arc<SharedState>, id: u64, url: String) -> Result<()> {
         let _segments = cell.segments.write();
         record.url = url.clone();
         record.final_url = url;
+        record.original_url = None;
         record.link_refresh = crate::store::records::LinkRefresh::Replaced;
         if !same_origin {
             record.context_sealed = None;

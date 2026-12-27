@@ -138,6 +138,12 @@ fn post_intent_targets_original_url_not_redirect_final() {
 
     let get = Offer::parse(&offer("t-get", 2)).expect("offer parses");
     assert_eq!(get.intent("t-get").url, "https://cdn.example/x.zip");
+    assert_eq!(
+        get.intent("t-get").original_url.as_deref(),
+        Some("https://h.example/x?sig=1"),
+        "kept for the day the signed address expires"
+    );
+    assert_eq!(intent.original_url, None);
 }
 
 /// A1: a v0.6.x extension's v1 requests produce exactly the 0.6.x reply

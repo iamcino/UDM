@@ -29,6 +29,7 @@ fn intent() -> IntegrationIntent {
         dest_dir: Some("C:/from-browser".to_string()),
         referrer: None,
         body_sha256: None,
+        original_url: None,
         media: false,
     }
 }

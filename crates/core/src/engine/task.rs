@@ -276,18 +276,26 @@ pub(super) async fn run(ctx: Arc<RunCtx>, id: u64, token: CancellationToken) {
     }
 }
 
-/// Send the next attempt back to the task's own URL. `false` when the failed
-/// request already went there.
+/// Send the next attempt back to the link the download started from: the one
+/// the browser clicked, or else the task's own URL. When that link is the one
+/// that failed, a browser download has its own URL left to try; any other task
+/// has nothing, and the answer is `false`.
 fn revisit_original(ctx: &RunCtx, cell: &TaskCell) -> bool {
     let mut record = cell.record.write();
     let _segments = cell.segments.write();
     if cell.fence(ctx.generation).is_err()
         || record.final_url.trim().is_empty()
-        || record.final_url == record.url
     {
         return false;
     }
-    record.final_url = record.url.clone();
+    let mut start = record.original_url.as_ref().unwrap_or(&record.url);
+    if *start == record.final_url {
+        start = &record.url;
+    }
+    if *start == record.final_url {
+        return false;
+    }
+    record.final_url = start.clone();
     if record.link_refresh == LinkRefresh::None {
         record.link_refresh = LinkRefresh::Revisit;
     }
@@ -380,9 +388,38 @@ fn d5_context(cell: &TaskCell) -> Option<crate::request_context::RequestContext>
         .and_then(crate::request_context::RequestContext::unseal)
 }
 
+/// The captured cookies and headers belong to the task's own URL. The link
+/// before the redirect can be on another site, which gets only what any
+/// request carries.
+fn keep_context_home(cell: &TaskCell, url: &str, headers: &mut Vec<(String, String)>) {
+    let record = cell.record.read();
+    let origin = |url: &str| Url::parse(url).ok().map(|url| url.origin());
+    if record.original_url.is_some() && origin(&record.url) != origin(url) {
+        headers.retain(|(name, _)| {
+            name.eq_ignore_ascii_case("user-agent") || name.eq_ignore_ascii_case("referer")
+        });
+    }
+}
+
+/// An expired session often answers the original link with a page to sign in
+/// on. That page is not the file.
+fn is_page_instead_of_file(cell: &TaskCell, request_url: &str, probe: &ProbeInfo) -> bool {
+    let record = cell.record.read();
+    let html = |kind: &Option<String>| {
+        kind.as_deref()
+            .is_some_and(|kind| kind.trim_start().to_ascii_lowercase().starts_with("text/html"))
+    };
+    let name = record.filename.to_ascii_lowercase();
+    record.original_url.as_deref() == Some(request_url)
+        && html(&probe.content_type)
+        && !html(&record.content_type)
+        && !name.ends_with(".html")
+        && !name.ends_with(".htm")
+}
+
 /// Headers for a probe: Referer, the D5 context, and the capture-store
 /// context (cookie/headers/UA), capture winning any name it supplies.
-fn task_headers(ctx: &RunCtx, cell: &TaskCell) -> Result<Vec<(String, String)>> {
+fn task_headers(ctx: &RunCtx, cell: &TaskCell, url: &str) -> Result<Vec<(String, String)>> {
     let capture = capture_context(ctx, cell)?;
     let mut headers: Vec<(String, String)> = cell
         .record
@@ -408,6 +445,7 @@ fn task_headers(ctx: &RunCtx, cell: &TaskCell) -> Result<Vec<(String, String)>> 
             headers.push(("User-Agent".to_string(), ua.clone()));
         }
     }
+    keep_context_home(cell, url, &mut headers);
     Ok(headers)
 }
 
@@ -477,6 +515,7 @@ fn spec_with_task_headers(
         }
         capture.apply_headers(&mut spec);
     }
+    keep_context_home(cell, &spec.url, &mut spec.extra_headers);
     Ok(spec)
 }
 
@@ -531,7 +570,7 @@ async fn acquire_probe(
     let probe = ctx
         .state
         .net
-        .probe_with_headers(request_url, pref, &task_headers(ctx, cell)?)
+        .probe_with_headers(request_url, pref, &task_headers(ctx, cell, request_url)?)
         .await?;
     if is_integration && (200..300).contains(&probe.status) {
         *cell.recorded_probe.write() = Some(probe.clone());
@@ -685,6 +724,10 @@ async fn execute(
             url: probe.final_url.clone(),
             retry_after: crate::util::retry_after_for(probe.status, &probe.headers),
         });
+    }
+
+    if is_page_instead_of_file(cell, &request_url, &probe) {
+        return Err(Error::DifferentFile);
     }
 
     // G2: a task whose route is not durably locked owns no partial, so a

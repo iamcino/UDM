@@ -424,6 +424,11 @@ pub struct TaskRecord {
     /// Set until a probe accepts the new URL. Missing on older rows.
     #[serde(default)]
     pub link_refresh: LinkRefresh,
+    /// The link the browser started from, when it was redirected to `url`
+    /// before the hand-over. `url` may be a signed address that expires;
+    /// this one is asked for a new one. Missing on older rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original_url: Option<String>,
 
     /// HTTP Referer carried by probes and byte-range requests. Missing on
     /// every row written before referer carriage.
@@ -521,6 +526,7 @@ impl TaskRecord {
             representation_bound: None,
             logical_url_identity: true,
             link_refresh: LinkRefresh::None,
+            original_url: None,
             referer: None,
             context_sealed: None,
             integration_tx: None,
