@@ -2,6 +2,13 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.16.1
+
+### Fixed
+
+- Files from servers that only send a file whole, such as the Cloudflare WARP installer, download again. They failed with "server ignored the Range request".
+- When the connection to such a server breaks, UDM starts the file over by itself instead of giving up.
+
 ## 0.16.0
 
 ### Changed

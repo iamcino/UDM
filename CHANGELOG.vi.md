@@ -2,6 +2,13 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.16.1
+
+### Sửa lỗi
+
+- Tải lại được file từ những máy chủ chỉ gửi cả file một lần, như bộ cài Cloudflare WARP. Trước đây lượt tải báo lỗi "server ignored the Range request".
+- Khi kết nối tới máy chủ loại này bị đứt, UDM tự tải lại từ đầu thay vì bỏ cuộc.
+
 ## 0.16.0
 
 ### Thay đổi
