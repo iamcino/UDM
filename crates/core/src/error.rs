@@ -10,6 +10,10 @@ use std::time::Duration;
 /// server's own Retry-After.
 pub const RATE_LIMIT_RETRIES: u32 = 10;
 
+/// The app translates this text.
+const DISK_FULL: &str =
+    "the disk is full; free some space and resume, what was already downloaded is kept";
+
 /// Convenience alias.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
@@ -247,6 +251,12 @@ impl Error {
 
     /// One-line description suitable for the UI's status column.
     pub fn short(&self) -> String {
+        // Windows says it in its own words and with a code.
+        if let Error::Io(source) | Error::IoPath { source, .. } = self {
+            if source.kind() == std::io::ErrorKind::StorageFull {
+                return DISK_FULL.into();
+            }
+        }
         let s = self.to_string();
         s.chars().take(160).collect()
     }

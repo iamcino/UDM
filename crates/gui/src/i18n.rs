@@ -124,6 +124,7 @@ pub fn vi(key: &str) -> &str {
         "Images" => "Hình ảnh",
         "Archives" => "Tệp nén",
         "Programs" => "Chương trình",
+        "the disk is full; free some space and resume, what was already downloaded is kept" => "ổ đĩa đã đầy; hãy giải phóng dung lượng rồi tải tiếp, phần đã tải vẫn được giữ lại",
         "Disk images" => "Ảnh đĩa",
         "Other" => "Khác",
         "A browser integration expired before it was confirmed. The file was not downloaded." => "Lượt bàn giao từ trình duyệt đã hết hạn trước khi được xác nhận. Tệp chưa được tải.",
