@@ -213,15 +213,9 @@ where
     let _ = ui;
 }
 
-/// The `ICON` resource id in packaging/windows/udm.rc, for the season.
+/// The `ICON` resource id in packaging/windows/udm.rc.
 #[cfg(windows)]
-fn icon_resource() -> u16 {
-    if crate::season::christmas() {
-        env!("UDM_CHRISTMAS_ICON").parse().unwrap_or(4)
-    } else {
-        3
-    }
-}
+const ICON_RESOURCE: u16 = 3;
 /// Icon sizes at 100%: the title bar and Alt+Tab, and the taskbar button.
 #[cfg(any(windows, test))]
 const TITLE_ICON_DIP: u32 = 16;
@@ -242,7 +236,7 @@ fn exe_icon(dip: u32) -> Option<slint::winit_030::winit::window::Icon> {
         dpi::PhysicalSize, platform::windows::IconExtWindows, window::Icon,
     };
     let px = icon_px(dip, crate::tray::taskbar_dpi());
-    Icon::from_resource(icon_resource(), Some(PhysicalSize::new(px, px))).ok()
+    Icon::from_resource(ICON_RESOURCE, Some(PhysicalSize::new(px, px))).ok()
 }
 
 /// UDM's icon on a window that is about to be made.

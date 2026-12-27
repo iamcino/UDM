@@ -153,16 +153,8 @@ Var WindowExit
 !define NO_WINDOW 99
 ; First in the archive: the window needs it before anything else.
 ReserveFile "..\..\dist\${EXE}"
-; Setup built in December wears the Christmas jumper, as UDM.exe does
-; (crates/gui/src/season.rs).
-!define /date UDM_MONTH "%m"
-!if "${UDM_MONTH}" == "12"
-  !define UDM_ICON "..\..\crates\gui\assets\icon-christmas.ico"
-  !define UDM_ART "art\christmas"
-!else
-  !define UDM_ICON "..\..\crates\gui\assets\icon.ico"
-  !define UDM_ART "art"
-!endif
+!define UDM_ICON "..\..\crates\gui\assets\icon.ico"
+!define UDM_ART "art"
 !define MUI_ICON "${UDM_ICON}"
 !define MUI_UNICON "${UDM_ICON}"
 !define MUI_ABORTWARNING

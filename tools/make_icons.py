@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
-"""Render every UDM icon: the paper rabbit, and the knitted one for Christmas.
+"""Render every UDM icon: the Cinder rabbit, which is UDM's own mark.
 
 crates/gui/src/logo.rs draws the rabbits; crates/gui/examples/mark.rs writes
 one as a PNG at the size asked for, so no icon is reduced from a larger one.
 The rabbit stands on a tile with the shape of Cino-UI's AccentLogo (border of
-width/160, corner radius 0.22 x width): graphite for paper, pine green for
-Christmas.
+width/160, corner radius 0.22 x width), in charcoal.
 
 Writes, under crates/gui/assets:
   icon-256.png    notifications, README
   icon.ico        exe, taskbar, title bar, installer
-  icons/tray.bin  art for cino_ui::tray::TrayArt: per size the
-                  icon, the rim mask (as in Cino-UI's
-                  tools/make_icons.py) and the rabbit's mask
-and the same three for December: icon-christmas-256.png, icon-christmas.ico
-and icons/tray-christmas.bin (crates/gui/src/season.rs).
+  icons/tray.bin  art for cino_ui::tray::TrayArt: per size the empty tile
+                  and the rim mask (as in Cino-UI's tools/make_icons.py).
+                  UDM puts the rabbit of the theme on it (src/tray.rs), so
+                  the logo mask is empty.
 
 With --extension it also writes extension/icons, with the rabbit of each theme.
 That changes the extension package, so use it only when a new package goes to
@@ -46,10 +44,11 @@ EXTENSION_SIZES = [16, 32, 48, 64, 128]
 THEME_SIZE = 96
 THEMES = ["cinder", "porcelain", "glass", "paper", "ink", "christmas", "tet"]
 
-# The tile of each rabbit: top, bottom, border.
+# The tiles: top, bottom, border. The tray's has no warmth of its own, because
+# seven rabbits stand on it.
 TILES = {
-    "paper": ("#1b1e24", "#121418", "#2e323a"),
-    "christmas": ("#1c4a39", "#10332a", "#2f6b55"),
+    "cinder": ("#241c1a", "#151110", "#3d2d27"),
+    "tray": ("#1b1e24", "#121418", "#2e323a"),
 }
 # How much of the tile the rabbit's square takes.
 SHARE = 0.80
@@ -98,11 +97,11 @@ def rabbit(size, look, ground="dark"):
         return Image.open(file).convert("RGBA")
 
 
-def render(size, look="paper", with_tile=True):
-    """The icon (or the rabbit alone) at `size` px, straight alpha."""
+def render(size, look="cinder"):
+    """The icon at `size` px, straight alpha."""
     # An even rest puts the rabbit in the middle.
     own = size - 2 * round(size * (1 - SHARE) / 2)
-    out = tile(size, look) if with_tile else Image.new("RGBA", (size, size))
+    out = tile(size, look)
     out.alpha_composite(rabbit(own, look), ((size - own) // 2,) * 2)
     return out
 
@@ -124,11 +123,11 @@ def rim(size, look):
     return Image.fromarray(mask.round().astype(np.uint8)).resize((size, size), Image.LANCZOS)
 
 
-def write_ico(path, look):
+def write_ico(path):
     frames, entries, offset = [], [], 6 + 16 * len(ICO_SIZES)
     for n in ICO_SIZES:
         buf = io.BytesIO()
-        render(n, look).save(buf, format="PNG", optimize=True)
+        render(n).save(buf, format="PNG", optimize=True)
         data = buf.getvalue()
         entries.append(struct.pack("<BBBBHHII", n % 256, n % 256, 0, 0, 1, 32, len(data), offset))
         frames.append(data)
@@ -136,14 +135,14 @@ def write_ico(path, look):
     path.write_bytes(struct.pack("<HHH", 0, 1, len(ICO_SIZES)) + b"".join(entries + frames))
 
 
-def write_tray(path, look):
+def write_tray(path):
     with open(path, "wb") as f:
         f.write(struct.pack("<I", len(TRAY_SIZES)))
         for n in TRAY_SIZES:
             f.write(struct.pack("<I", n))
-            f.write(render(n, look).tobytes())
-            f.write(rim(n, look).tobytes())
-            f.write(render(n, look, with_tile=False).getchannel("A").tobytes())
+            f.write(tile(n, "tray").tobytes())
+            f.write(rim(n, "tray").tobytes())
+            f.write(bytes(n * n))
 
 
 def main():
@@ -151,10 +150,9 @@ def main():
     ap.add_argument("--extension", action="store_true", help="also write extension/icons")
     args = ap.parse_args()
 
-    for look, name in (("paper", ""), ("christmas", "-christmas")):
-        render(256, look).save(ASSETS / f"icon{name}-256.png", optimize=True)
-        write_ico(ASSETS / f"icon{name}.ico", look)
-        write_tray(ASSETS / f"icons/tray{name}.bin", look)
+    render(256).save(ASSETS / "icon-256.png", optimize=True)
+    write_ico(ASSETS / "icon.ico")
+    write_tray(ASSETS / "icons/tray.bin")
     if args.extension:
         for n in EXTENSION_SIZES:
             render(n).save(ROOT / f"extension/icons/icon{n}.png", optimize=True)

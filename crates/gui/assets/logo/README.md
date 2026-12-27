@@ -19,19 +19,18 @@ and once for each theme. Up to 48 px the drawing is a bolder one. `UdmMark`
 
 ## The fixed icon
 
-Windows shows one icon for the program: the paper rabbit, and the Christmas one
-in December (`src/season.rs`). It stands on a tile.
+The program has one icon, on every theme: the Cinder rabbit on a charcoal tile.
+Exe, windows, taskbar, notices and setup show it. The tray is the exception: it
+shows the rabbit of the theme, on a tile that follows the taskbar.
 
 | File | Use |
 |---|---|
-| `../icon.ico`, `../icon-christmas.ico` | Exe, title bar, taskbar and installer icon, one frame per display scale. |
-| `../icon-256.png`, `../icon-christmas-256.png` | Notifications; the first also the README. |
-| `../icons/tray.bin`, `../icons/tray-christmas.bin` | Tray art for `cino_ui::tray::TrayArt`: 16 to 64 px with rim and logo masks. |
+| `../icon.ico` | Exe, title bar, taskbar and installer icon, one frame per display scale. |
+| `../icon-256.png` | Notifications, the README. |
+| `../icons/tray.bin` | The empty tray tile for `cino_ui::tray::TrayArt`: 16 to 64 px with the rim mask. `src/tray.rs` puts the rabbit on it. |
 | `../icon-source.png`, `udm-mark.svg` | The first colour rabbit and its vector tracing. `parts.tsv` holds the same paths, so nothing is rendered from these files. |
 | `legacy/*.svg` | The older brown-tile Usagi vector set, kept for reference; nothing is rendered from it. |
 
-The taskbar, tray and notices change with the date. The icon inside the exe and
-the setup can't, so a build made in December carries the Christmas one there.
 Windows get theirs at the exact size (`kit_frame::exe_icon`); do not set `icon:`
 on a Slint window, because Windows would then shrink one large picture itself.
 
