@@ -393,10 +393,6 @@ export component IntegrationWindow inherits Window {
                                         if root.countdown-text != "": HorizontalLayout {
                                             horizontal-stretch: 0;
                                             spacing: 4px;
-                                            VerticalLayout {
-                                                alignment: center;
-                                                Icon { width: 13px; height: 13px; icon: Glyphs.queued; color: Theme.label2; }
-                                            }
                                             Text {
                                                 text: root.countdown-text;
                                                 color: root.expired || root.countdown-low ? UdmState.warn : Theme.label2;
@@ -467,7 +463,8 @@ export component IntegrationWindow inherits Window {
                                     if (!root.expired) { root.download(); }
                                 }
                             }
-                            if root.recent-labels.length > 0: Flickable {
+                            // The folder in the field needs no chip of its own.
+                            if root.recent-labels.length > 1 || (root.recent-labels.length == 1 && root.recent-labels[0] != root.dir-text): Flickable {
                                 min-height: 28px;
                                 max-height: 28px;
                                 vertical-stretch: 0;

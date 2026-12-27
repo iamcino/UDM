@@ -1009,9 +1009,15 @@ export component LabeledIconButton inherits Rectangle {
 
 // What a window stands on, under everything else: the ground of the material.
 export component WindowGround inherits Rectangle {
+    // A window that is all words: the gold dust of dark lacquer steps back, or
+    // a grain beside a letter reads as an accent mark.
+    in property <bool> quiet: true;
     if UdmState.material: MaterialGround {
         width: 100%;
         height: 100%;
         see-through: UdmState.see-through;
+    }
+    if UdmState.material && Material.tet && Theme.dark && root.quiet: Rectangle {
+        background: @linear-gradient(180deg, #0a0605b8 0%, #180a07b8 100%);
     }
 }

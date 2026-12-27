@@ -717,6 +717,7 @@ pub(crate) fn apply_model(window: &crate::DetailWindow, model: &DetailModel) {
     window.set_transport_text(SharedString::from(model.transport_text.as_str()));
     window.set_started_text(SharedString::from(model.started_text.as_str()));
     window.set_average_text(SharedString::from(model.average_text.as_str()));
+    window.set_took_text(SharedString::from(model.took_text.as_str()));
     window.set_connections_help(SharedString::from(model.connections_help.as_str()));
     window.set_checksum_text(SharedString::from(model.checksum_text.as_str()));
 }

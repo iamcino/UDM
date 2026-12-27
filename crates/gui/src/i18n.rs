@@ -375,6 +375,7 @@ pub fn vi(key: &str) -> &str {
         "Download details" => "Chi tiết lượt tải",
         "of" => "trên",
         "average" => "trung bình",
+        "Time taken" => "Thời gian tải",
         "Use one * for the number. Nothing downloads until you press Download." => "Dùng một dấu * để đánh số. Không tải gì cho đến khi bạn bấm Tải xuống.",
         "From" => "Từ",
         "to" => "đến",

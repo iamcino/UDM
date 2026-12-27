@@ -368,6 +368,8 @@ pub struct DetailModel {
     pub started_text: String,
     /// Average speed since the transfer started, empty when unknown.
     pub average_text: String,
+    /// How long a finished download took, pauses included.
+    pub took_text: String,
     /// Every connection by address family, for the tooltip.
     pub connections_help: String,
     /// What came of the checksum; empty when there is none.
@@ -491,6 +493,7 @@ fn waiting_model(
         transport_text: String::new(),
         started_text: MISSING.into(),
         average_text: String::new(),
+        took_text: String::new(),
         connections_help: String::new(),
         checksum_text: String::new(),
     }
@@ -531,6 +534,7 @@ fn closed_model(identity: &DetailIdentity<'_>, message: &str, vietnamese: bool) 
         transport_text: String::new(),
         started_text: MISSING.into(),
         average_text: String::new(),
+        took_text: String::new(),
         connections_help: String::new(),
         checksum_text: String::new(),
     }
@@ -571,6 +575,7 @@ fn gone_model(identity: &DetailIdentity<'_>, vietnamese: bool) -> DetailModel {
         transport_text: String::new(),
         started_text: MISSING.into(),
         average_text: String::new(),
+        took_text: String::new(),
         connections_help: String::new(),
         checksum_text: String::new(),
     }
@@ -668,6 +673,7 @@ fn live_model(
             .map(util::format_timestamp)
             .unwrap_or_else(|| MISSING.into()),
         average_text: average_speed_text(snapshot, util::now_millis()),
+        took_text: took_text(snapshot),
         connections_help: crate::state::connection_text(snapshot, vietnamese),
         checksum_text: match (&snapshot.expected_hash, &snapshot.computed_hash) {
             (None, None) => String::new(),
@@ -695,6 +701,22 @@ pub fn average_speed_text(snapshot: &TaskSnapshot, _now_ms: i64) -> String {
             }
             _ => String::new(),
         },
+        _ => String::new(),
+    }
+}
+
+/// From start to finish, as `0:02` or `1:03:20`; empty until it is finished.
+fn took_text(snapshot: &TaskSnapshot) -> String {
+    match (snapshot.state, snapshot.started_at, snapshot.finished_at) {
+        (TaskState::Completed, Some(start), Some(end)) if end >= start => {
+            let secs = ((end - start + 500) / 1000).max(1);
+            let (hours, minutes, secs) = (secs / 3600, secs / 60 % 60, secs % 60);
+            if hours > 0 {
+                format!("{hours}:{minutes:02}:{secs:02}")
+            } else {
+                format!("{minutes}:{secs:02}")
+            }
+        }
         _ => String::new(),
     }
 }
@@ -1699,8 +1721,12 @@ mod tests {
         live.state = TaskState::Completed;
         live.finished_at = Some(11_000);
         assert_eq!(average_speed_text(&live, 90_000), crate::num::human_speed(1024.0 * 1024.0));
+        assert_eq!(took_text(&live), "0:10");
+        live.finished_at = Some(3_801_000);
+        assert_eq!(took_text(&live), "1:03:20");
         live.started_at = None;
         assert_eq!(average_speed_text(&live, 11_000), "");
+        assert_eq!(took_text(&live), "");
 
         let mut book = Book::default();
         open_download(&mut book, "chrome", "tx-canvas");

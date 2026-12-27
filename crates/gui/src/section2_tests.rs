@@ -110,7 +110,8 @@ fn build_integration(language: i32, theme: i32, expired: bool, countdown_low: bo
     ui.set_category_labels(labels(&["Documents", "Programs", "Videos"]));
     ui.set_category_index(0);
     ui.set_dir_text("C:\\Users\\Cino\\Downloads".into());
-    ui.set_recent_labels(labels(&["C:\\Users\\Cino\\Downloads"]));
+    ui.set_recent_labels(labels(&["C:\\Users\\Cino\\Downloads", "D:\\Phim"]));
+    ui.set_recent_names(labels(&["Downloads", "Phim"]));
     ui.set_filename_text("udm-manual.pdf".into());
     ui.set_preview_text("C:\\Users\\Cino\\Downloads\\udm-manual.pdf".into());
     ui.set_expired(expired);
@@ -180,6 +181,12 @@ fn window_themes_render_dump() {
             let ui = build_detail(1, theme);
             crate::land::wire_pictures(&ui.global());
             ui.set_status_text("Đã xong".into());
+            ui.set_tone(2);
+            ui.set_downloaded_text("24,6 MiB".into());
+            ui.set_size_text("24,6 MiB".into());
+            ui.set_average_text("6,75 MiB/s".into());
+            ui.set_took_text("0:04".into());
+            ui.set_eta_text("".into());
             ui.set_percent_text("100%".into());
             ui.set_percent_value(1.0);
             ui.set_can_pause(false);
