@@ -50,8 +50,11 @@ TILES = {
     "cinder": ("#241c1a", "#151110", "#3d2d27"),
     "tray": ("#1b1e24", "#121418", "#2e323a"),
 }
-# How much of the tile the rabbit's square takes.
-SHARE = 0.80
+
+
+def share(size):
+    """How much of the tile the rabbit's square takes: more where pixels are few."""
+    return 0.84 if size <= 48 else 0.80
 
 
 @functools.cache
@@ -67,7 +70,6 @@ def painter():
         if message.get("executable") and message["target"]["name"] == "mark":
             return message["executable"]
     raise SystemExit("cargo did not say where the example is")
-
 
 def tile(size, look):
     """The empty tile."""
@@ -88,7 +90,6 @@ def tile(size, look):
     big = Image.open(io.BytesIO(png)).convert("RGBA").convert("RGBa")
     return big.resize((size, size), Image.BOX).convert("RGBA")
 
-
 def rabbit(size, look, ground="dark"):
     """The rabbit alone, in the colours for a light or a dark ground."""
     with tempfile.TemporaryDirectory() as folder:
@@ -96,19 +97,16 @@ def rabbit(size, look, ground="dark"):
         subprocess.run([painter(), look, ground, str(size), str(file)], check=True)
         return Image.open(file).convert("RGBA")
 
-
 def render(size, look="cinder"):
     """The icon at `size` px, straight alpha."""
     # An even rest puts the rabbit in the middle.
-    own = size - 2 * round(size * (1 - SHARE) / 2)
+    own = size - 2 * round(size * (1 - share(size)) / 2)
     out = tile(size, look)
     out.alpha_composite(rabbit(own, look), ((size - own) // 2,) * 2)
     return out
 
-
 def odd(n):
     return max(3, 2 * int(n) + 1)
-
 
 def rim(size, look):
     """A bright line along the tile edge with a soft glow falling inward."""
@@ -122,7 +120,6 @@ def rim(size, look):
     mask = np.maximum(line, np.minimum(glow.astype(np.float32), shape) * 0.7)
     return Image.fromarray(mask.round().astype(np.uint8)).resize((size, size), Image.LANCZOS)
 
-
 def write_ico(path):
     frames, entries, offset = [], [], 6 + 16 * len(ICO_SIZES)
     for n in ICO_SIZES:
@@ -134,7 +131,6 @@ def write_ico(path):
         offset += len(data)
     path.write_bytes(struct.pack("<HHH", 0, 1, len(ICO_SIZES)) + b"".join(entries + frames))
 
-
 def write_tray(path):
     with open(path, "wb") as f:
         f.write(struct.pack("<I", len(TRAY_SIZES)))
@@ -143,7 +139,6 @@ def write_tray(path):
             f.write(tile(n, "tray").tobytes())
             f.write(rim(n, "tray").tobytes())
             f.write(bytes(n * n))
-
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -161,7 +156,6 @@ def main():
         for look in THEMES:
             for ground in ("light", "dark"):
                 rabbit(THEME_SIZE, look, ground).save(folder / f"{look}-{ground}.webp", quality=88, method=6)
-
 
 if __name__ == "__main__":
     main()

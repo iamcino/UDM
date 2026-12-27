@@ -191,52 +191,51 @@ pub struct TrayLook {
 /// (`cino_ui::tray::TrayArt`). Written by tools/make_icons.py.
 pub static TRAY_BIN: &[u8] = include_bytes!("../assets/icons/tray.bin");
 
-/// The rabbit of a theme on the tray's tile: straight RGBA and where it is.
-/// It is drawn for the ground it stands on, a dark tile or a light one.
+/// Puts the rabbit of a theme on the tray's tile (straight RGBA). It is drawn
+/// for the ground it stands on, a dark tile or a light one.
 #[cfg(any(windows, test))]
-fn stand_rabbit(tile: &[u8], size: usize, theme: i32, light: bool) -> Option<(Vec<u8>, Vec<u8>)> {
+fn stand_rabbit(tile: &mut [u8], size: usize, theme: i32, light: bool) -> Option<()> {
     use crate::logo::Look;
     let look = match Look::of_theme(theme) {
         Look::Plain => Look::Cinder,
         look => look,
     };
     // An even rest puts the rabbit in the middle, as in tools/make_icons.py.
-    let rest = (size as f32 * 0.1).round() as usize;
+    let rest = (size as f32 * 0.08).round() as usize;
     let own = size - 2 * rest;
     let rabbit = crate::logo::draw(look, !light, own as u32)?;
-    let (mut rgba, mut mask) = (tile.to_vec(), vec![0; size * size]);
     for (k, pixel) in rabbit.data().chunks_exact(4).enumerate() {
-        let i = (k / own + rest) * size + k % own + rest;
-        let cover = u16::from(pixel[3]);
-        mask[i] = pixel[3];
+        let i = ((k / own + rest) * size + k % own + rest) * 4;
+        let left = 255 - u16::from(pixel[3]);
         for c in 0..3 {
-            let under = u16::from(rgba[i * 4 + c]) * (255 - cover) / 255;
-            rgba[i * 4 + c] = (u16::from(pixel[c]) + under).min(255) as u8;
+            let under = u16::from(tile[i + c]) * left / 255;
+            tile[i + c] = (u16::from(pixel[c]) + under).min(255) as u8;
         }
     }
-    Some((rgba, mask))
+    Some(())
 }
 
 /// RGBA for `look` at the frame for `target_px`. The rabbit is the theme's
 /// and keeps its colours (`Recolor::None`): only the tile follows the taskbar
 /// and the rim the accent. The update mark is Cino-UI's Windows 11 style dot in
-/// Fluent blue (`Badge::Dot`, `DOT_BLUE`), the hue of the in-app update glyph.
+/// Fluent blue (`DOT_BLUE`), the hue of the in-app update glyph.
 #[cfg(any(windows, test))]
 pub fn build_tray_rgba(target_px: u32, look: TrayLook) -> Option<(Vec<u8>, u32, u32)> {
-    use cino_ui::tray::{Badge, Look, Recolor, Taskbar, TrayArt, DOT_BLUE};
+    use cino_ui::tray::{paint_update_dot, Look, Recolor, Taskbar, TrayArt, DOT_BLUE};
     let art = TrayArt::parse(TRAY_BIN).ok()?;
-    let mut frame = art.pick(target_px as usize);
-    let (rgba, mask) = stand_rabbit(frame.rgba, frame.size, look.theme, look.light)?;
-    (frame.rgba, frame.logo) = (&rgba, &mask);
-    let mut rgba = frame.render_badged(
+    let frame = art.pick(target_px as usize);
+    let mut rgba = frame.render_on(
         &Look {
             accent: look.accent,
             recolor: Recolor::None,
-            badge: look.badge,
+            badge: false,
         },
         Taskbar::from_light(look.light),
-        Badge::Dot { fill: DOT_BLUE },
     );
+    stand_rabbit(&mut rgba, frame.size, look.theme, look.light)?;
+    if look.badge {
+        paint_update_dot(&mut rgba, frame.size, DOT_BLUE);
+    }
     // At 96 DPI the antialiased arrow loses its shoulders. Snap the ink to
     // the pixel grid inside the kit's dot, leaving its rim and gap intact.
     if look.badge && frame.size == 16 {
@@ -1415,6 +1414,18 @@ mod tray_art_tests {
         TrayArt::parse(super::TRAY_BIN).expect("tray.bin parses")
     }
 
+    /// The pixels no part of the default rabbit reaches.
+    fn bare(size: usize, light: bool) -> Vec<bool> {
+        let on = |ground: u8| {
+            let mut tile = vec![ground; size * size * 4];
+            stand_rabbit(&mut tile, size, 0, light).unwrap();
+            tile
+        };
+        let (black, white) = (on(0), on(255));
+        let clear = |i: usize| (0..3).all(|c| black[i * 4 + c] == 0 && white[i * 4 + c] == 255);
+        (0..size * size).map(clear).collect()
+    }
+
     fn luma(px: &[u8]) -> f32 {
         0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32
     }
@@ -1443,7 +1454,7 @@ mod tray_art_tests {
     #[test]
     fn light_taskbar_lightens_the_tile() {
         let frame = art().pick(32);
-        let mask = stand_rabbit(frame.rgba, frame.size, 0, false).unwrap().1;
+        let (night, day) = (bare(32, false), bare(32, true));
         let dark = build_tray_rgba(32, TrayLook::default()).unwrap().0;
         let light = build_tray_rgba(
             32,
@@ -1457,7 +1468,7 @@ mod tray_art_tests {
         let mut tile = 0;
         for i in 0..32 * 32 {
             let px = i * 4;
-            if mask[i] == 0 && frame.rim[i] < 32 && dark[px + 3] == 255 {
+            if night[i] && day[i] && frame.rim[i] < 32 && dark[px + 3] == 255 {
                 tile += 1;
                 assert!(luma(&dark[px..px + 3]) < 50.0, "dark tile at {i}");
                 assert!(luma(&light[px..px + 3]) > 200.0, "light tile at {i}");
@@ -1627,7 +1638,7 @@ mod tray_art_tests {
         let edge = cino_ui::tray::LIGHT_EDGE;
         for size in [48usize, 64] {
             let frame = art().pick(size);
-            let mask = stand_rabbit(frame.rgba, size, 0, true).unwrap().1;
+            let bare = bare(size, true);
             let light = build_tray_rgba(
                 size as u32,
                 TrayLook {
@@ -1647,7 +1658,7 @@ mod tray_art_tests {
                         let (nx, ny) = (x + dx, y + dy);
                         (0..size as isize).contains(&nx)
                             && (0..size as isize).contains(&ny)
-                            && mask[ny as usize * size + nx as usize] != 0
+                            && !bare[ny as usize * size + nx as usize]
                     })
                 });
                 if near_rabbit || frame.rim[i] >= 32 || frame.rgba[i * 4 + 3] != 255 {
