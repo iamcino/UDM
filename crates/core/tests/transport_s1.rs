@@ -87,7 +87,7 @@ async fn completed(e: &Engine, id: u64) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a1_s1_two_real_families_disjoint_ranges() {
     for repetition in 0..3 {
         let Some(f) = Fixture::start().await else {
@@ -166,7 +166,7 @@ async fn a1_s1_two_real_families_disjoint_ranges() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a2_a9_s1_join_reclaim_both_directions_three_stages() {
     for repetition in 0..3 {
         for victim in 0..2 {
@@ -280,7 +280,7 @@ async fn a2_a9_s1_join_reclaim_both_directions_three_stages() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a3_a4_a5_s1_reject_bad_family_responses() {
     for repetition in 0..3 {
         for victim in 0..2 {
@@ -357,7 +357,7 @@ async fn a3_a4_a5_s1_reject_bad_family_responses() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a10_s1_cancel_and_pause_drain_both_writers() {
     for repetition in 0..3 {
         for cancel in [false, true] {
@@ -415,7 +415,7 @@ async fn a10_s1_cancel_and_pause_drain_both_writers() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a10_s1_sync_and_store_failures_stop_without_route_repair() {
     for repetition in 0..3 {
         for fault in [
@@ -452,8 +452,8 @@ async fn a10_s1_sync_and_store_failures_stop_without_route_repair() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
-async fn a11_s1_single_family_and_proxy_enabled_ineligible() {
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
+async fn a11_s1_single_family_ineligible() {
     for repetition in 0..3 {
         for proxy in [false, true] {
             let Some(f) = Fixture::start().await else {
@@ -481,11 +481,9 @@ async fn a11_s1_single_family_and_proxy_enabled_ineligible() {
                 .await;
                 e.net().install_test_root_der(f.ca.ca_der()).unwrap();
             }
-            let url = if proxy {
-                f.url()
-            } else {
-                f.url().replace("localhost", "127.0.0.1")
-            };
+            // The proxy setting alone changes nothing: a request that really
+            // goes through a proxy is a11_s1_configured_proxy_... below.
+            let url = f.url().replace("localhost", "127.0.0.1");
             let id = e
                 .add(
                     AddRequest::new(url)
@@ -508,7 +506,7 @@ async fn a11_s1_single_family_and_proxy_enabled_ineligible() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a9_s1_checkpoint_boundaries_keep_committed_prefix() {
     for repetition in 0..3 {
         for victim in 0..2 {
@@ -623,7 +621,7 @@ async fn a9_s1_checkpoint_boundaries_keep_committed_prefix() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a9_s1_complete_unflushed_drain_without_redundant_reclaim() {
     for repetition in 0..3 {
         for victim in 0..2 {
@@ -752,7 +750,7 @@ async fn s1_crash_actor() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a10_s1_process_kill_recovery() {
     for repetition in 0..3 {
         for victim in 0..2 {
@@ -854,7 +852,7 @@ async fn a10_s1_process_kill_recovery() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn s1_two_paths_consume_one_queue_slot() {
     let Some(f) = Fixture::start().await else {
         return;
@@ -910,7 +908,7 @@ async fn s1_two_paths_consume_one_queue_slot() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a10_s1_periodic_checkpoint_failure_drains_both_paths() {
     for repetition in 0..3 {
         for fault in [
@@ -974,7 +972,7 @@ async fn a10_s1_periodic_checkpoint_failure_drains_both_paths() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a5_a11_s1_unbound_tasks_never_admit_family_paths() {
     for repetition in 0..3 {
         for fault in ["no-validator", "weak-bound", "vary-bound"] {
@@ -1001,7 +999,7 @@ async fn a5_a11_s1_unbound_tasks_never_admit_family_paths() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a9_s1_goaway_and_reset_reclaim_on_other_family() {
     for repetition in 0..3 {
         for victim in 0..2 {
@@ -1031,7 +1029,7 @@ async fn a9_s1_goaway_and_reset_reclaim_on_other_family() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a11_s1_configured_proxy_is_used_without_origin_bypass() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     for repetition in 0..3 {

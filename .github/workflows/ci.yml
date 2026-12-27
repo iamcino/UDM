@@ -232,6 +232,7 @@ jobs:
     outputs:
       engine: ${{ steps.plan.outputs.engine }}
       gui: ${{ steps.plan.outputs.gui }}
+      transport: ${{ steps.plan.outputs.transport }}
       compile: ${{ steps.plan.outputs.compile }}
       extension: ${{ steps.plan.outputs.extension }}
       tooling: ${{ steps.plan.outputs.tooling }}
@@ -258,7 +259,7 @@ jobs:
   # ------------------------------------------------------- engine, host, CLI
   # On Windows only: that is where UDM runs, and the release build no longer
   # repeats these tests. The heavy measurement tests are left out here (list in
-  # tools/release-core.py); battery-nightly.yml runs them.
+  # tools/release-core.py); battery.yml runs them by hand.
   engine:
     name: Engine tests (Windows)
     needs: changes
@@ -282,6 +283,20 @@ jobs:
       - name: Update from the published release
         if: ${{ needs.changes.outputs.engine != '' && needs.changes.outputs.update == 'true' }}
         run: cargo test -p usagi --lib --locked --no-default-features -- --ignored --exact --nocapture updater::tests::the_published_release_installs
+
+  # On Linux: its runners have an IPv6 loopback, which these suites need.
+  transport:
+    name: Transport suites
+    needs: changes
+    if: ${{ needs.changes.outputs.transport == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Full transport suites
+        run: cargo test -p usagi --test transport_s1 --test transport_s2 --test transport_s3 --locked --no-default-features --no-fail-fast -- --include-ignored --skip s1_crash_actor --skip s3_crash_actor
 
   # ------------------------------------------------------------------- app
   windows-msvc:

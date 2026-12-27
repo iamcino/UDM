@@ -49,7 +49,7 @@ DEFAULT_LEDGER_DB = Path("C:/ProgramData/orch/ledger.db")
 DEFAULT_ORCH_SRC = Path("C:/projects/orch/src")
 
 # Matches the heavy timing-sensitive usagi tests skipped in per-push CI
-# (.github/workflows/ci.yml); full battery runs in battery-nightly.yml.
+# (.github/workflows/ci.yml); full battery runs in battery.yml.
 USAGI_PER_PUSH_SKIP = [
     "unlimited_file_override_obeys_app_cap",
     "windowed_workloads_survive_full_attempt_exposure",

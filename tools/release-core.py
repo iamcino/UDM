@@ -17,7 +17,7 @@ import zipfile
 
 
 # Long-running throughput tests the release test pass leaves to
-# battery-nightly.yml. .github/workflows/ci.yml reads this list for its engine
+# battery.yml. .github/workflows/ci.yml reads this list for its engine
 # tests (tools/test-release-github-build.py checks that it does).
 RELEASE_TEST_SKIPS = (
     "unlimited_file_override_obeys_app_cap",
@@ -213,7 +213,7 @@ def invoke_udm_release_build(repo, ref, commit, version, work_name, out_dir, sig
             step("Testing")
             # The b3 measurement battery runs for ~30 minutes on a Windows
             # runner and pushed the release job toward its timeout. CI skips
-            # the same tests and battery-nightly.yml runs them every night.
+            # the same tests and battery.yml runs them by hand.
             skips = [arg for name in RELEASE_TEST_SKIPS for arg in ("--skip", name)]
             result = subprocess.run(["cargo", "test", "--workspace", "--locked", "--no-default-features", "--", *skips], cwd=work, env=env)
             if result.returncode != 0:

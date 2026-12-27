@@ -40,7 +40,7 @@ def main():
     check("empty stored body", "", lf, False)
 
     # CI and the release skip the same tests (the b3 measurement battery, run
-    # nightly by battery-nightly.yml): CI has no list of its own.
+    # by hand with battery.yml): CI has no list of its own.
     root = Path(__file__).resolve().parent.parent
     spec = importlib.util.spec_from_file_location("release_core", root / "tools" / "release-core.py")
     core = importlib.util.module_from_spec(spec)

@@ -218,9 +218,9 @@ commits and tags.
   release. Files that already passed are not tested again: not by a later push
   to the pull request, not by main when it lands the same tree, and not by the
   release build of that tree. Every run has the author guard and the leak
-  guard. The full measurement battery lives in
-  `.github/workflows/battery-nightly.yml`; a night without an engine change is
-  skipped.
+  guard. A change to the transfer code also runs the full transport suites on
+  Linux. The half-hour measurement battery is started by hand
+  (`.github/workflows/battery.yml`); nothing runs on a schedule.
 
 Upgrade evidence for an ordinary release is the automated update journey
 (previous published release -> candidate setup): settings and queue/task
