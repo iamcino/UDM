@@ -183,30 +183,51 @@ pub struct TrayLook {
     pub accent: Option<[u8; 3]>,
     pub badge: bool,
     pub light: bool,
-    /// The Christmas rabbit instead of the paper one.
-    pub christmas: bool,
+    /// The theme's place in `usagi::config::THEME_NAMES`: whose rabbit.
+    pub theme: i32,
 }
 
-/// The rabbit on the graphite tile at every tray size, with Cino-UI's rim
-/// and logo masks (`cino_ui::tray::TrayArt`). Written by
-/// tools/make_icons.py.
+/// The empty graphite tile at every tray size, with Cino-UI's rim mask
+/// (`cino_ui::tray::TrayArt`). Written by tools/make_icons.py.
 pub static TRAY_BIN: &[u8] = include_bytes!("../assets/icons/tray.bin");
-pub static TRAY_CHRISTMAS_BIN: &[u8] = include_bytes!("../assets/icons/tray-christmas.bin");
 
-/// RGBA for `look` at the frame for `target_px`. The rabbit keeps its
-/// colours (`Recolor::None`): only the tile follows the taskbar and the rim
-/// the accent. The update mark is Cino-UI's Windows 11 style dot in
+/// The rabbit of a theme on the tray's tile: straight RGBA and where it is.
+/// It is drawn for the ground it stands on, a dark tile or a light one.
+#[cfg(any(windows, test))]
+fn stand_rabbit(tile: &[u8], size: usize, theme: i32, light: bool) -> Option<(Vec<u8>, Vec<u8>)> {
+    use crate::logo::Look;
+    let look = match Look::of_theme(theme) {
+        Look::Plain => Look::Cinder,
+        look => look,
+    };
+    // An even rest puts the rabbit in the middle, as in tools/make_icons.py.
+    let rest = (size as f32 * 0.1).round() as usize;
+    let own = size - 2 * rest;
+    let rabbit = crate::logo::draw(look, !light, own as u32)?;
+    let (mut rgba, mut mask) = (tile.to_vec(), vec![0; size * size]);
+    for (k, pixel) in rabbit.data().chunks_exact(4).enumerate() {
+        let i = (k / own + rest) * size + k % own + rest;
+        let cover = u16::from(pixel[3]);
+        mask[i] = pixel[3];
+        for c in 0..3 {
+            let under = u16::from(rgba[i * 4 + c]) * (255 - cover) / 255;
+            rgba[i * 4 + c] = (u16::from(pixel[c]) + under).min(255) as u8;
+        }
+    }
+    Some((rgba, mask))
+}
+
+/// RGBA for `look` at the frame for `target_px`. The rabbit is the theme's
+/// and keeps its colours (`Recolor::None`): only the tile follows the taskbar
+/// and the rim the accent. The update mark is Cino-UI's Windows 11 style dot in
 /// Fluent blue (`Badge::Dot`, `DOT_BLUE`), the hue of the in-app update glyph.
 #[cfg(any(windows, test))]
 pub fn build_tray_rgba(target_px: u32, look: TrayLook) -> Option<(Vec<u8>, u32, u32)> {
     use cino_ui::tray::{Badge, Look, Recolor, Taskbar, TrayArt, DOT_BLUE};
-    let art = if look.christmas {
-        TRAY_CHRISTMAS_BIN
-    } else {
-        TRAY_BIN
-    };
-    let art = TrayArt::parse(art).ok()?;
-    let frame = art.pick(target_px as usize);
+    let art = TrayArt::parse(TRAY_BIN).ok()?;
+    let mut frame = art.pick(target_px as usize);
+    let (rgba, mask) = stand_rabbit(frame.rgba, frame.size, look.theme, look.light)?;
+    (frame.rgba, frame.logo) = (&rgba, &mask);
     let mut rgba = frame.render_badged(
         &Look {
             accent: look.accent,
@@ -549,7 +570,6 @@ mod imp {
     impl Tray {
         pub fn new(vi: bool) -> Option<Tray> {
             let want = super::TrayLook {
-                christmas: crate::season::christmas(),
                 light: cino_ui::windows::taskbar_prefers_light(),
                 ..Default::default()
             };
@@ -717,6 +737,12 @@ mod imp {
             self.apply_look();
         }
 
+        /// Show the rabbit of this theme. Identical state is a no-op.
+        pub fn set_theme(&mut self, theme: i32) {
+            self.want.theme = theme;
+            self.apply_look();
+        }
+
         /// Light the tile's rim in `accent` while downloads run (`None`
         /// when idle). Identical state is a no-op.
         pub fn set_activity(&mut self, accent: Option<[u8; 3]>) {
@@ -782,7 +808,6 @@ mod imp {
             let setting_changed = DPI_OR_SETTING_FLAG.swap(false, Ordering::Relaxed);
             if setting_changed || self.taskbar_read.elapsed() >= std::time::Duration::from_secs(2) {
                 self.want.light = cino_ui::windows::taskbar_prefers_light();
-                self.want.christmas = crate::season::christmas();
                 self.taskbar_read = std::time::Instant::now();
             }
             if setting_changed {
@@ -1024,6 +1049,8 @@ mod imp {
         pub fn set_summary(&mut self, _total: &str, _files: &[String], _tooltip: Option<&str>) {}
 
         pub fn set_update_badge(&mut self, _on: bool) {}
+
+        pub fn set_theme(&mut self, _theme: i32) {}
 
         pub fn set_activity(&mut self, _accent: Option<[u8; 3]>) {}
 
@@ -1377,7 +1404,8 @@ mod paired_release_tests {
 #[cfg(test)]
 mod tray_art_tests {
     use super::{
-        build_tray_rgba, icon_is_stale, select_frame_size, target_icon_px_for_dpi, TrayLook,
+        build_tray_rgba, icon_is_stale, select_frame_size, stand_rabbit, target_icon_px_for_dpi,
+        TrayLook,
     };
     use cino_ui::tray::TrayArt;
 
@@ -1395,8 +1423,6 @@ mod tray_art_tests {
     fn tray_bin_parses_with_all_sizes() {
         let sizes: Vec<u32> = art().sizes().map(|s| s as u32).collect();
         assert_eq!(sizes, super::TRAY_SIZES.to_vec());
-        let christmas = TrayArt::parse(super::TRAY_CHRISTMAS_BIN).expect("it parses");
-        assert!(christmas.sizes().eq(art().sizes()));
         for size in super::TRAY_SIZES {
             let (rgba, w, h) = build_tray_rgba(size, TrayLook::default()).unwrap();
             assert_eq!((w, h), (size, size));
@@ -1415,8 +1441,9 @@ mod tray_art_tests {
     }
 
     #[test]
-    fn light_taskbar_lightens_tile_keeps_rabbit() {
+    fn light_taskbar_lightens_the_tile() {
         let frame = art().pick(32);
+        let mask = stand_rabbit(frame.rgba, frame.size, 0, false).unwrap().1;
         let dark = build_tray_rgba(32, TrayLook::default()).unwrap().0;
         let light = build_tray_rgba(
             32,
@@ -1427,27 +1454,50 @@ mod tray_art_tests {
         )
         .unwrap()
         .0;
-        let (mut tile, mut rabbit) = (0, 0);
+        let mut tile = 0;
         for i in 0..32 * 32 {
             let px = i * 4;
-            if frame.logo[i] == 0 && frame.rim[i] < 32 && dark[px + 3] == 255 {
+            if mask[i] == 0 && frame.rim[i] < 32 && dark[px + 3] == 255 {
                 tile += 1;
                 assert!(luma(&dark[px..px + 3]) < 50.0, "dark tile at {i}");
                 assert!(luma(&light[px..px + 3]) > 200.0, "light tile at {i}");
             }
-            // The rim glow reaches a little way in (and is drawn in the
-            // light edge colour on a light taskbar), so only pixels clear of
-            // it must be untouched.
-            if frame.logo[i] == 255 && frame.rim[i] == 0 {
-                rabbit += 1;
-                assert_eq!(
-                    dark[px..px + 4],
-                    light[px..px + 4],
-                    "rabbit pixel {i} changed"
+        }
+        assert!(tile > 20, "tile {tile}");
+    }
+
+    /// Seven themes, seven rabbits, each readable on both tiles.
+    #[test]
+    fn every_theme_has_its_own_rabbit() {
+        for light in [false, true] {
+            let mut seen: Vec<Vec<u8>> = Vec::new();
+            for theme in 0..usagi::config::THEME_NAMES.len() as i32 {
+                let look = TrayLook {
+                    light,
+                    theme,
+                    ..Default::default()
+                };
+                let rgba = build_tray_rgba(16, look).unwrap().0;
+                let tile = if light { 236.0 } else { 24.0 };
+                let clear = rgba
+                    .chunks_exact(4)
+                    .filter(|px| px[3] == 255 && (luma(px) - tile).abs() > 60.0)
+                    .count();
+                assert!(
+                    clear >= 30,
+                    "theme {theme}, light {light}: {clear} pixels stand out"
                 );
+                assert!(!seen.contains(&rgba), "theme {theme} looks like another");
+                seen.push(rgba);
             }
         }
-        assert!(tile > 20 && rabbit > 20, "tile {tile}, rabbit {rabbit}");
+        // A theme that is not in the table gets UDM's own rabbit.
+        let own = build_tray_rgba(24, TrayLook::default()).unwrap();
+        let other = TrayLook {
+            theme: 99,
+            ..Default::default()
+        };
+        assert_eq!(build_tray_rgba(24, other).unwrap(), own);
     }
 
     #[test]
@@ -1577,6 +1627,7 @@ mod tray_art_tests {
         let edge = cino_ui::tray::LIGHT_EDGE;
         for size in [48usize, 64] {
             let frame = art().pick(size);
+            let mask = stand_rabbit(frame.rgba, size, 0, true).unwrap().1;
             let light = build_tray_rgba(
                 size as u32,
                 TrayLook {
@@ -1589,15 +1640,14 @@ mod tray_art_tests {
             // Per row: the sum and count of (got - want) over tile pixels.
             let mut rows = vec![(0f32, 0u32); size];
             for i in 0..size * size {
-                // Skip the rabbit and a 1px ring round it: Lanczos ringing of
-                // the outline lands there with the logo mask already at 0.
+                // Skip the rabbit and a 1px ring round it.
                 let (x, y) = ((i % size) as isize, (i / size) as isize);
                 let near_rabbit = (-1..=1).any(|dy| {
                     (-1..=1).any(|dx| {
                         let (nx, ny) = (x + dx, y + dy);
                         (0..size as isize).contains(&nx)
                             && (0..size as isize).contains(&ny)
-                            && frame.logo[ny as usize * size + nx as usize] != 0
+                            && mask[ny as usize * size + nx as usize] != 0
                     })
                 });
                 if near_rabbit || frame.rim[i] >= 32 || frame.rgba[i * 4 + 3] != 255 {
@@ -1639,8 +1689,18 @@ mod tray_art_tests {
         };
         const K: usize = 4;
         const CELL: usize = 32 * K + 16;
+        let on = |theme| TrayLook {
+            theme,
+            ..Default::default()
+        };
         let looks = [
-            TrayLook::default(),
+            on(0),
+            on(1),
+            on(2),
+            on(3),
+            on(4),
+            on(5),
+            on(6),
             TrayLook {
                 accent: Some(PINK),
                 ..Default::default()

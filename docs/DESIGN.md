@@ -118,8 +118,8 @@ notices and, if chosen, for presses, and only while a UDM window is in front.
 Otherwise the Windows notification makes its own sound, so Do not disturb keeps
 working.
 
-The icon on the taskbar, in the tray and in notices does not follow the theme:
-it is the paper rabbit, and the knitted one in December. See
+The tray shows the rabbit of the theme. The icon of the program itself, on the
+taskbar, in Explorer, in notices and in setup, is always the Cinder rabbit. See
 [assets/logo](../crates/gui/assets/logo/README.md).
 
 Header and rows read one column struct and one alignment table, so they

@@ -35,7 +35,6 @@ pub const REG_PARENT: &str = r"Software\Classes\AppUserModelId";
 /// The toast icon, written into the data directory for `IconUri`.
 pub const ICON_FILE: &str = "notify-icon.png";
 const ICON_PNG: &[u8] = include_bytes!("../assets/icon-256.png");
-const CHRISTMAS_PNG: &[u8] = include_bytes!("../assets/icon-christmas-256.png");
 
 /// The toast XML for one notification: the ToastGeneric template with the
 /// title and body lines. No `scenario` (default toasts go to Action
@@ -275,14 +274,9 @@ impl SystemToaster {
         let data_dir = &self.data_dir;
         let result = self.registered.get_or_insert_with(|| {
             let icon = data_dir.join(ICON_FILE);
-            let picture = if crate::season::christmas() {
-                CHRISTMAS_PNG
-            } else {
-                ICON_PNG
-            };
-            if std::fs::read(&icon).ok().as_deref() != Some(picture) {
+            if std::fs::read(&icon).ok().as_deref() != Some(ICON_PNG) {
                 std::fs::create_dir_all(data_dir)
-                    .and_then(|()| std::fs::write(&icon, picture))
+                    .and_then(|()| std::fs::write(&icon, ICON_PNG))
                     .map_err(|e| format!("cannot write {}: {e}", icon.display()))?;
             }
             platform::register(

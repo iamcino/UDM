@@ -1,12 +1,4 @@
-//! The season UDM's own icon is dressed for.
-//!
-//! The rabbit on the taskbar, in the tray and in notices is folded from
-//! paper. In December it wears a jumper. The logo inside the windows follows
-//! the theme instead (`logo.rs`).
-//!
-//! The icon in the file itself (Explorer, shortcuts, setup) can't change by
-//! date, so a release built in December carries the jumper there
-//! (`build.rs`, `installer.nsi`) and the next one takes it off.
+//! Today's date, for the seasonal look of the setup window.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -33,11 +25,6 @@ pub fn today() -> (i32, u32, u32) {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
     date(now.as_secs() / 86_400)
-}
-
-/// December.
-pub fn christmas() -> bool {
-    today().1 == 12
 }
 
 #[cfg(test)]

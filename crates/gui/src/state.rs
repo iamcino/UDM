@@ -1434,6 +1434,9 @@ fn snapshot_normal_rect(g: &Rc<Gui>, ui: &AppWindow) {
 fn tray_poll(g: &Rc<Gui>) {
     use crate::tray::TrayAction;
     if let Some(tray) = g.tray.borrow_mut().as_mut() {
+        if let Some(ui) = g.ui.upgrade() {
+            tray.set_theme(ui.get_theme_family());
+        }
         tray.refresh_icon_if_needed();
     }
     let actions = match g.tray.borrow().as_ref() {
