@@ -41,7 +41,7 @@ fn build() -> Fixture {
     ui.set_category_labels(labels(&["Documents", "Programs", "Videos"]));
     ui.set_category_index(0);
     ui.set_dir_text("C:\\Users\\Cino\\Downloads".into());
-    ui.set_recent_labels(labels(&["C:\\Users\\Cino\\Downloads"]));
+    ui.set_recent_labels(labels(&["C:\\Users\\Cino\\Videos"]));
     ui.set_filename_text("udm-manual.pdf".into());
     let f = Fixture {
         copy: Rc::new(Cell::new(0)),
