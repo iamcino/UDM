@@ -302,7 +302,7 @@ async fn a1_a7_a8_s2_mixed_success_keeps_v6_and_frozen_endpoint() {
     }
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn r1_s2_never_h3_h3_only_and_same_family_transport_fallback() {
     timing::install();
     for rep in 0..3 {
@@ -344,7 +344,7 @@ async fn r1_s2_never_h3_h3_only_and_same_family_transport_fallback() {
     }
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a6_s2_relative_redirect_uses_logical_base_on_every_hop() {
     for rep in 0..3 {
         let Some(f) = Fixture::start().await else {
@@ -388,7 +388,7 @@ async fn a6_s2_relative_redirect_uses_logical_base_on_every_hop() {
     }
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a6_a7_s2_alternate_port_redirect_and_certificate_fail_closed() {
     for rep in 0..3 {
         for mode in ["absolute-alternate", "certificate", "different-host"] {
@@ -483,7 +483,7 @@ fn seed_legacy(f: &Fixture, root: &Path, synthetic: bool) {
     store.save(&[r], &[(id, vec![segment])], true).unwrap();
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a13_s2_synthetic_url_discards_coverage_without_spending_restart() {
     for rep in 0..3 {
         for mismatch in ["none", "etag", "total", "redirect"] {
@@ -577,7 +577,7 @@ async fn a13_s2_synthetic_url_discards_coverage_without_spending_restart() {
     }
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn r1_s2_mixed_representation_negatives_both_paths() {
     for rep in 0..3 {
         for victim in [1, 2] {
@@ -636,7 +636,7 @@ async fn r1_s2_mixed_representation_negatives_both_paths() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn a7_s2_committed_checkpoint_fingerprint_uses_logical_url() {
     use usagi::engine::proof::{ProofBarrier, ProofPoint};
     for rep in 0..3 {
@@ -693,7 +693,7 @@ async fn a7_s2_committed_checkpoint_fingerprint_uses_logical_url() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn r1_s2_h3_only_failure_and_disabled_h3_do_not_fallback() {
     for rep in 0..3 {
         for mode in ["dead-endpoint", "disabled"] {
@@ -729,7 +729,7 @@ async fn r1_s2_h3_only_failure_and_disabled_h3_do_not_fallback() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn r1_s2_success_then_same_family_fallback_retains_one_path_and_history() {
     use usagi::engine::proof::{ProofBarrier, ProofPoint};
     for rep in 0..3 {
@@ -797,7 +797,7 @@ async fn r1_s2_success_then_same_family_fallback_retains_one_path_and_history() 
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "f86f79 L1: full transport suites run at battery-nightly + the pre-release gate leg"]
+#[ignore = "f86f79 L1: full transport suites run in CI when the transfer code changes"]
 async fn s2_exact_original_legacy_url_preserves_proven_checkpoint_prefix() {
     for rep in 0..3 {
         for pref in [TransportPref::Auto, TransportPref::NoHttp3] {

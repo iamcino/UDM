@@ -4,7 +4,7 @@
 # primary host and runs the full CI battery; this GitLab side runs integrity only -
 # the mirror main tip must equal GitHub main - plus the automatic release mirror and the
 # runner preflight it depends on. The full test/battery legs moved to GitHub Actions
-# (.github/workflows/ci.yml per push, .github/workflows/battery-nightly.yml nightly).
+# (.github/workflows/ci.yml per push, .github/workflows/battery.yml by hand).
 #
 # Mirror-integrity and the non-tag preflight run on the self-hosted Windows runner
 # tagged "udm-windows" (build PC, shell executor, PowerShell, running as LocalSystem;
@@ -74,7 +74,7 @@ variables:
 # primary host and carries the full CI; this GitLab side only proves the mirror main
 # tip equals GitHub main. git ls-remote reads both hosts anonymously - no API token,
 # no API rate limit. Strict equality: a diverged, GitLab-only, or behind tip fails
-# here. Runs on main pushes and on the nightly schedule.
+# here. Runs on main pushes.
 mirror-integrity:
   stage: preflight
   rules:

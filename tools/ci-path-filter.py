@@ -3,7 +3,6 @@
 
 Usage:
   ci-path-filter.py --plan              ci.yml: write the plan to $GITHUB_OUTPUT
-  ci-path-filter.py --nightly           battery-nightly.yml: engine=true|false
   ci-path-filter.py --run engine|gui    ci.yml: run the tests named in $TESTS
   ci-path-filter.py --tested COMMIT     exit 0 when CI already passed on this
                                         exact tree, 1 when it did not
@@ -23,6 +22,7 @@ Two questions, in this order.
               uses them directly (tools/ci_related.py), not whole suites. All
               tests run for a change of dependencies or toolchain, or for a
               file nobody names.
+   transport  the full transport suites: the transfer code or their tests changed
    compile    type check of the whole workspace, real .slint sources included
    extension  the extension's tests
    tooling    tests of the release and installer scripts
@@ -72,8 +72,10 @@ UPDATE_FILES = (
 )
 # Nothing here is compiled, packaged or run by a test.
 INERT = (".gitattributes", ".gitignore", ".gitlab-ci.yml", "LICENSE", "deny.toml")
+TRANSPORT = re.compile(
+    r"crates/core/(src/(engine|net|store)/|tests/(transport_|common/))")
 CAPTURE_VECTORS = "crates/core/tests/data/capture_rules_vectors.json"
-KEYS = ("engine", "gui", "compile", "extension", "tooling", "update", "warm")
+KEYS = ("engine", "gui", "transport", "compile", "extension", "tooling", "update", "warm")
 ENGINE_CRATES = ("-p", "usagi", "-p", "udm-host", "-p", "udm-cli")
 EVERY_TEST = {"unit": True, "tests": True}
 # Enough to see that a changed job still works.
@@ -119,6 +121,8 @@ def classify(paths, bump_update=False, jobs=()):
                 "tools/", ".github/", "extension/", "packaging/", "crates/gui/examples/"))
         ):
             continue
+        if TRANSPORT.match(path):
+            plan["transport"] = True
         if not re.match(r"crates/\w+/tests/", path):
             plan["compile"] = True
         if path in ("crates/gui/Cargo.toml", "crates/gui/build.rs"):
@@ -131,6 +135,7 @@ def classify(paths, bump_update=False, jobs=()):
             # Dependencies, toolchain, a new crate or an unknown path.
             everything = True
     if everything:
+        plan["transport"] = True
         chosen = {"engine": EVERY_TEST, "gui": EVERY_TEST}
     else:
         chosen = ci_related.select(ROOT, rust)
@@ -142,6 +147,7 @@ def classify(paths, bump_update=False, jobs=()):
     for job, key in (
         ("engine", "engine"), ("windows-msvc", "gui"), ("extension-tests", "extension"),
         ("release-tooling", "tooling"), ("update-journey", "update"),
+        ("transport", "transport"),
     ):
         if job in jobs:
             plan[key] = plan[key] or TRIAL.get(key, True)
@@ -351,22 +357,6 @@ def write_outputs(plan):
         out.write("\n".join(lines) + "\n")
 
 
-def nightly():
-    """Did the engine change since the last scheduled run that passed?"""
-    engine = True
-    try:
-        runs = api("actions/workflows/battery-nightly.yml/runs?status=success&event=schedule&per_page=1")
-        last = runs["workflow_runs"][0]["head_sha"]
-        engine = any(
-            re.match(r"crates/core/|Cargo\.|rust-toolchain", p)
-            for p in changed_paths(last, "HEAD")[0]
-        )
-        print(f"last passed at {last}")
-    except (OSError, KeyError, IndexError, ValueError, subprocess.SubprocessError) as error:
-        print(f"last run unknown ({type(error).__name__}): running")
-    write_outputs({"engine": engine})
-
-
 def tested(commit):
     run = ask_github(same_tree_run, commit)
     print(f"passed: {run['html_url']}" if run else "no passed CI run for this tree")
@@ -389,10 +379,10 @@ def self_test():
         ("inert files", [".gitignore", "deny.toml", "LICENSE"], *none, ""),
         ("installer", ["packaging/windows/installer.nsi"], *none, "tooling update"),
         ("journey", ["tools/test-update-journey.py"], *none, "tooling update"),
-        ("dependencies", ["Cargo.lock"], *every, "compile"),
+        ("dependencies", ["Cargo.lock"], *every, "compile transport"),
         ("app manifest", ["crates/gui/Cargo.toml"], "", "ALL", "compile"),
-        ("toolchain", ["rust-toolchain.toml"], *every, "compile"),
-        ("unknown path", ["new/thing.bin"], *every, "compile"),
+        ("toolchain", ["rust-toolchain.toml"], *every, "compile transport"),
+        ("unknown path", ["new/thing.bin"], *every, "compile transport"),
         ("app code", ["crates/gui/src/lens.rs"], "", "lens:: land:: !state:: !toast::", "compile"),
         ("app screen", ["crates/gui/ui/droptarget.slint"], "", "drop_target:: !land::", "compile"),
         ("app picture data", ["crates/gui/assets/glyphs/set.tsv"], "", "glyphs:: !state::", "compile"),
@@ -403,11 +393,11 @@ def self_test():
         ("private module", ["crates/core/src/media/ts.rs"],
          "media:: media media_task !updater:: !transport_s1", "media_pick:: !toast::", "compile"),
         ("engine core", ["crates/core/src/engine/task.rs"], "engine:: segment_retry !updater::",
-         "state:: !lens::", "compile"),
+         "state:: !lens::", "compile transport"),
         ("updater", ["crates/core/src/updater.rs"], "updater:: !engine:: !media",
          "state:: !lens::", "compile tooling update"),
         ("one engine test", ["crates/core/tests/media.rs"], "media !media:: !media_task", "", ""),
-        ("test helper", ["crates/core/tests/common/b3_origin.rs"], "u1_partial_collision !media", "", ""),
+        ("test helper", ["crates/core/tests/common/b3_origin.rs"], "u1_partial_collision !media", "", "transport"),
         ("shared vectors", [CAPTURE_VECTORS], "capture_rules !media", "", "extension"),
         ("host", ["crates/host/src/zone.rs"], "zone:: launch_stdio !engine::", "", "compile"),
         ("command line", ["crates/cli/src/main.rs"], "queue !engine::", "", "compile"),
@@ -465,9 +455,6 @@ def main(argv):
         return self_test()
     if argv == ["--plan"]:
         write_outputs(make_plan(os.environ))
-        return 0
-    if argv == ["--nightly"]:
-        nightly()
         return 0
     if len(argv) == 2 and argv[0] == "--run" and argv[1] in TRIAL:
         return run_tests(argv[1])
