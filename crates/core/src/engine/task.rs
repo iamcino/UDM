@@ -1143,7 +1143,10 @@ async fn build_plan(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, probe: &ProbeInfo) 
     // `reset_progress` stores `segments_planned = 1`, so the restart is
     // one stream. A bad Vary or a non-identity coding stays one segment.
     let bound_ready = bound.is_some();
+    // Asking a server without ranges for the rest only gets the whole file
+    // again, so it starts over.
     let reusable = bound_ready
+        && probe.accept_ranges
         && !existing.is_empty()
         && match total {
             Some(total) => {
@@ -1311,7 +1314,9 @@ async fn transfer(
                 .is_some_and(|host| host.parse::<std::net::IpAddr>().is_err())
             && ctx.state.net.effective_pref(plan.pref) != TransportPref::Http3Only
             && plan.bound.is_some()
-            && plan.total.is_some();
+            && plan.total.is_some()
+            // Two paths share one file by ranges.
+            && cell.record.read().accept_ranges;
         if eligible {
             let paths = if let Some((paths, _lease)) = &experiment {
                 if settings.http3_enabled {
@@ -1343,7 +1348,20 @@ async fn transfer(
                             return Err(Error::UnsupportedCoding);
                         }
                         refuse_page(cell, &plan, &opened)?;
-                        validate_response(&opened, &plan, 0, 0)?;
+                        match validate_response(&opened, &plan, 0, 0) {
+                            // The server claims ranges and sends the file
+                            // whole. One ordinary path still gets it.
+                            Err(Error::RangeIgnored) => {
+                                opened.body.abort();
+                                ctx.state.log(
+                                    LogLevel::Info,
+                                    format!("#{} family paths ineligible: no ranges", cell.id),
+                                );
+                                admitted = false;
+                                break;
+                            }
+                            other => other?,
+                        };
                         let mut probe_plan = plan.clone();
                         confirm_segment_representation(ctx, cell, &mut probe_plan, &opened)?;
                         let mut bytes = 0;
@@ -1408,7 +1426,7 @@ async fn transfer(
             ctx.state.log(
                 LogLevel::Info,
                 format!(
-                    "#{} family paths ineligible: proxy, H3 policy or unbound representation",
+                    "#{} family paths ineligible: proxy, H3 policy, no ranges or unbound representation",
                     cell.id
                 ),
             );
@@ -1520,7 +1538,12 @@ async fn transfer(
                 | Error::Http3(_)
                 | Error::BudgetClientReopen
         );
+        // Without ranges nothing can go on from the middle: the task-level
+        // loop starts the file over, and counts that as one of its retries.
+        let resumable = cell.record.read().accept_ranges
+            || cell.segments.read().get(index).is_none_or(|s| s.done == 0);
         let give_up = abort
+            || !resumable
             || token.is_cancelled()
             || !retryable
             || seg_retries[index] >= ctx.settings.max_retries;
