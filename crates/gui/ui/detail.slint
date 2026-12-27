@@ -168,6 +168,7 @@ export component DetailWindow inherits Window {
     in-out property <WindowFrame> frame: { active: true, resizable: false, minimize: true, maximize: false, radius: 8px, caption-height: 32px, button-width: 46px };
 
     property <bool> has-message: root.waiting || root.notice-text != "" || root.error-text != "";
+    property <string> bar-parts: root.done ? "1000,1000" : root.parts;
     property <bool> has-size: root.size-text != "" && root.size-text != "\u{2014}";
 
     in property <string> filename-text;
@@ -195,6 +196,8 @@ export component DetailWindow inherits Window {
     in property <string> transport-text;
     in property <string> started-text;
     in property <string> average-text;
+    // From its start to its end, once it is finished.
+    in property <string> took-text;
     // The file as its parts, see LandPage.parts; empty when there is no plan.
     in property <string> parts;
     in property <string> checksum-text;
@@ -320,7 +323,7 @@ export component DetailWindow inherits Window {
                                 spacing: 6px;
                                 alignment: start;
                                 Badge { icon: root.tone-icon; text: root.status-text; color: root.tone-ink; }
-                                if root.resumable: Badge {
+                                if root.resumable && !root.done: Badge {
                                     icon: Glyphs.verified;
                                     text: I18n.tr("Can resume");
                                     color: UdmState.ok;
@@ -364,12 +367,12 @@ export component DetailWindow inherits Window {
                                 horizontal-alignment: right;
                             }
                         }
-                        // Each part fills from its own start.
-                        if root.parts != "": Image {
+                        // Each part fills from its own start. A finished file is one piece.
+                        if root.bar-parts != "": Image {
                             width: root.width - 40px;
                             height: 24px;
                             image-fit: ImageFit.fill;
-                            source: LandPage.parts(root.parts, (root.width - 40px) / 1px, 24, 1px / 1phx,
+                            source: LandPage.parts(root.bar-parts, (root.width - 40px) / 1px, 24, 1px / 1phx,
                                 UdmState.material ? UdmState.theme-family : -1, Theme.dark,
                                 root.failed ? UdmState.err : root.tone == 4 ? UdmState.warn : Material.words, Material.words);
                             accessible-role: progress-indicator;
@@ -378,7 +381,7 @@ export component DetailWindow inherits Window {
                             accessible-value-maximum: 1;
                             accessible-value: max(0, root.percent-value);
                         }
-                        if root.parts == "": VerticalLayout { padding-top: 9px; padding-bottom: 9px; ProgressBar {
+                        if root.bar-parts == "": VerticalLayout { padding-top: 9px; padding-bottom: 9px; ProgressBar {
                             value: max(0, root.percent-value);
                             state: root.failed ? ProgressState.error
                                 : root.done ? ProgressState.success
@@ -391,7 +394,7 @@ export component DetailWindow inherits Window {
 
                     // Three stat tiles, or what went wrong: a stopped download
                     // has no speed or connections to show.
-                    if !root.has-message: HorizontalLayout {
+                    if !root.has-message && !root.done: HorizontalLayout {
                         vertical-stretch: 0;
                         spacing: 10px;
                         StatTile {
@@ -427,6 +430,32 @@ export component DetailWindow inherits Window {
                             value: root.connections-text;
                             Tooltip { text: @markdown("\{root.connections-help}"); }
                             note: root.transport-text;
+                        }
+                    }
+
+                    // Nothing moves any more: what came of it.
+                    if !root.has-message && root.done: HorizontalLayout {
+                        vertical-stretch: 0;
+                        spacing: 10px;
+                        StatTile {
+                            fill: UdmState.card;
+                            dense: true;
+                            horizontal-stretch: 1;
+                            preferred-width: 0px;
+                            icon: Glyphs.finished;
+                            label: I18n.tr("Size");
+                            value: root.has-size ? root.size-text : root.downloaded-text;
+                            note: root.transport-text;
+                        }
+                        if root.took-text != "": StatTile {
+                            fill: UdmState.card;
+                            dense: true;
+                            horizontal-stretch: 1;
+                            preferred-width: 0px;
+                            icon: Glyphs.speed;
+                            label: I18n.tr("Time taken");
+                            value: root.took-text;
+                            note: root.average-text == "" ? "" : I18n.tr("average") + " " + root.average-text;
                         }
                     }
 
