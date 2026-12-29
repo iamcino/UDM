@@ -65,6 +65,7 @@ UPDATE_FILES = (
     "crates/gui/src/setup/scene.rs",
     "crates/gui/src/setup/shell.rs",
     "crates/gui/src/setup/stage.rs",
+    "rust-toolchain.toml",  # another compiler makes another program
     "tools/ensure-nsis.py",
     "tools/test-installer-cmdline-dir.py",
     "tools/test-update-journey.py",
@@ -381,7 +382,7 @@ def self_test():
         ("journey", ["tools/test-update-journey.py"], *none, "tooling update"),
         ("dependencies", ["Cargo.lock"], *every, "compile transport"),
         ("app manifest", ["crates/gui/Cargo.toml"], "", "ALL", "compile"),
-        ("toolchain", ["rust-toolchain.toml"], *every, "compile transport"),
+        ("toolchain", ["rust-toolchain.toml"], *every, "compile transport update"),
         ("unknown path", ["new/thing.bin"], *every, "compile transport"),
         ("app code", ["crates/gui/src/lens.rs"], "", "lens:: land:: !state:: !toast::", "compile"),
         ("app screen", ["crates/gui/ui/droptarget.slint"], "", "drop_target:: !land::", "compile"),
