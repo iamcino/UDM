@@ -66,7 +66,7 @@ fn server(
         for index in 0..2 {
             let mut stream = loop {
                 match listener.accept() {
-                    Ok((s, _)) => break s,
+                    Ok((s, from)) => { eprintln!("{:?} accepted {from}", std::time::SystemTime::now()); break s }
                     Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                         assert!(Instant::now() < deadline, "server accept timed out");
                         thread::sleep(Duration::from_millis(10));
@@ -152,6 +152,10 @@ fn seed_checkpointed(root: &Path, url: &str) -> u64 {
 
 #[test]
 fn regression_missing_part_resets_progress_to_zero() {
+    let _ = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::TRACE)
+        .with_writer(std::io::stderr)
+        .try_init();
     let dir = tempfile::tempdir().unwrap();
     // Missing .part must restart from byte 0, requesting 0-7 instead of 4-7
     let (url, server) = server(8, 0, b"ABCDEFGH".to_vec(), "206 Partial Content");

@@ -6538,6 +6538,7 @@ dependencies = [
  "tower-layer",
  "tower-service",
  "tracing",
+ "tracing-subscriber",
  "url",
  "winapi-util",
  "windows-sys 0.52.0",

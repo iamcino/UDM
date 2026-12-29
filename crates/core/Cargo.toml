@@ -43,6 +43,7 @@ url = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+tracing-subscriber = { workspace = true }
 # B3 fake-clock tests only (already locked; no new dependency edge).
 tokio = { workspace = true, features = ["test-util"] }
 # I1 dev harness only. These crates are not linked into `udm` or `udm-cli`.
