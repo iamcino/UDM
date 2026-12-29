@@ -321,7 +321,8 @@ pub const HEADER_SCOPE_NONE: &str = "none";
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepresentationBound {
     pub final_url: String,
-    /// Verbatim strong ETag. Never a `W/` value, never canonicalized.
+    /// The strong ETag, or the `Last-Modified` date where there is none
+    /// (`net::validator`). Verbatim: never a `W/` value, never canonicalized.
     pub strong_etag: String,
     pub total_size: Option<u64>,
     /// Slice 4b locks this to [`HEADER_SCOPE_NONE`].

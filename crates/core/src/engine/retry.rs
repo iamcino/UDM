@@ -77,6 +77,7 @@ impl FailureClass {
             | E::Stall { .. }
             | E::Timeout { .. }
             | E::BudgetClientReopen
+            | E::EndedEarly(_)
             | E::Http3(_) => Self::Transport,
             _ => Self::Permanent,
         }

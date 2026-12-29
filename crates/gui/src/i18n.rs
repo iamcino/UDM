@@ -125,7 +125,7 @@ pub fn vi(key: &str) -> &str {
         "Images" => "Hình ảnh",
         "Archives" => "Tệp nén",
         "Programs" => "Chương trình",
-        "the disk is full; free some space and resume, what was already downloaded is kept" => "ổ đĩa đã đầy; hãy giải phóng dung lượng rồi tải tiếp, phần đã tải vẫn được giữ lại",
+        "the disk is full; free some space, what was already downloaded is kept" => "ổ đĩa đã đầy; hãy giải phóng dung lượng, phần đã tải vẫn được giữ lại",
         "Disk images" => "Ảnh đĩa",
         "Other" => "Khác",
         "A browser integration expired before it was confirmed. The file was not downloaded." => "Lượt bàn giao từ trình duyệt đã hết hạn trước khi được xác nhận. Tệp chưa được tải.",
@@ -625,12 +625,38 @@ pub fn vi(key: &str) -> &str {
         "Source code" => "Mã nguồn",
         "Files that match no other category" => "Tệp không khớp danh mục nào khác",
         "All settings" => "Toàn bộ cài đặt",
+        "Cannot write the file" => "Không ghi được tệp",
+        "There is already a file here" => "Ở đây đã có tệp",
+        "Cannot save the list of downloads" => "Không lưu được danh sách lượt tải",
+        "The connection was cut before the file was complete" => "Kết nối bị ngắt khi tệp chưa tải xong",
+        "Cannot connect to the server" => "Không kết nối được tới máy chủ",
+        "The address was not found. Check the link and your network" => "Không tìm thấy địa chỉ. Hãy xem lại đường dẫn và mạng",
+        "No secure connection. Check your network and the date of this PC" => "Không kết nối an toàn được. Hãy xem lại mạng và ngày giờ của máy",
+        "The connection was cut" => "Kết nối bị ngắt",
+        "The server stopped sending" => "Máy chủ ngừng gửi dữ liệu",
+        "The server took too long to answer" => "Máy chủ trả lời quá lâu",
+        "The file on the server has changed. Download it again" => "Tệp trên máy chủ đã thay đổi. Hãy tải lại",
+        "The server cannot go on from the middle. Download it again" => "Máy chủ không cho tải tiếp từ giữa tệp. Hãy tải lại",
+        "The server sent an answer UDM cannot use" => "Máy chủ trả lời sai cách nên UDM không dùng được",
+        "The file is not the one its checksum names" => "Tệp không khớp mã kiểm tra",
+        "Another program is using the unfinished file" => "Chương trình khác đang dùng tệp tải dở",
+        "This link is not valid" => "Đường dẫn không hợp lệ",
+        "The site wants a login. Add one in Settings > Connection > Sites" => "Trang web cần đăng nhập. Hãy thêm ở Cài đặt > Kết nối > Trang web",
+        "The site refuses this link. It may have expired or need a login" => "Trang web từ chối đường dẫn này. Có thể đường dẫn đã hết hạn hoặc cần đăng nhập",
+        "The file is no longer at this link" => "Tệp không còn ở đường dẫn này nữa",
+        "The proxy wants a login" => "Proxy cần đăng nhập",
+        "The site wants fewer requests. Try again later" => "Trang web đang giới hạn lượt truy cập. Hãy thử lại sau",
+        "The server has a problem. Try again later" => "Máy chủ đang trục trặc. Hãy thử lại sau",
+        "The server refused the download" => "Máy chủ từ chối lượt tải",
         _ => key,
     }
 }
 
 /// Why something failed, in the user's words when there are any.
 pub fn reason(error: &str, tr: impl Fn(&str) -> String) -> String {
+    if let Some(words) = crate::why::plain(error, &tr) {
+        return words;
+    }
     let plain = error.strip_prefix("not supported: ").unwrap_or(error);
     let told = tr(plain);
     if told != plain {

@@ -123,6 +123,7 @@ mod ui2027_tests;
 mod unit1_rigs;
 mod win32_theme;
 mod unpack;
+mod why;
 mod window_ops;
 
 use std::sync::Arc;

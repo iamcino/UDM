@@ -79,6 +79,9 @@ enum Outcome {
     Stopped,
 }
 
+/// Time for a server to count out a connection that has just ended.
+const CROWDED: Duration = Duration::from_millis(400);
+
 /// What we remembered before probing, used to detect a changed remote file.
 #[derive(Clone, Debug, Default)]
 struct Previous {
@@ -1363,7 +1366,20 @@ async fn transfer(
                             other => other?,
                         };
                         let mut probe_plan = plan.clone();
-                        confirm_segment_representation(ctx, cell, &mut probe_plan, &opened)?;
+                        match confirm_segment_representation(ctx, cell, &mut probe_plan, &opened) {
+                            // This path leads to a server that names the file
+                            // differently. The ordinary path checks for itself.
+                            Err(Error::RemoteChanged) => {
+                                opened.body.abort();
+                                ctx.state.log(
+                                    LogLevel::Info,
+                                    format!("#{} family paths ineligible: two versions", cell.id),
+                                );
+                                admitted = false;
+                                break;
+                            }
+                            other => other?,
+                        }
                         let mut bytes = 0;
                         loop {
                             let chunk = tokio::select! {
@@ -1468,6 +1484,11 @@ async fn transfer(
     ) {
         let mut attempt = plan.clone();
         attempt.allocation_epoch = cell.allocation_epochs.lock()[index];
+        if cell.segments.read().len() == 1 {
+            // The first answer may have named another version (`adopt_version`).
+            attempt.bound = cell.record.read().representation_bound.clone();
+            attempt.if_range = attempt.bound.as_ref().map(|b| b.strong_etag.clone());
+        }
         let ctx = ctx.clone();
         let cell = cell.clone();
         let token = token.clone();
@@ -1488,6 +1509,10 @@ async fn transfer(
 
     let mut errors: Vec<Error> = Vec::new();
     let mut abort = false;
+    // Some servers allow one address only so many connections and refuse the
+    // rest. Those ranges wait until a connection that works has ended.
+    let mut waiting: Vec<usize> = Vec::new();
+    let mut one_ended = false;
     while let Some(joined) = set.join_next().await {
         let (index, result) = match joined {
             Ok(pair) => pair,
@@ -1507,6 +1532,13 @@ async fn transfer(
                     *note = None;
                 }
             }
+            one_ended = true;
+            if !abort && !token.is_cancelled() {
+                if let Some(next) = waiting.pop() {
+                    spawn_segment(&mut set, ctx, cell, &plan, token, next, CROWDED);
+                    continue;
+                }
+            }
             // Dynamic work-stealing: when a worker finishes its range on a
             // multi-segment download, split the largest remaining segment so
             // idle connections help finish slow tails.
@@ -1522,6 +1554,20 @@ async fn transfer(
         if segment_done {
             continue;
         }
+        if e.is_crowded() && !abort && !token.is_cancelled() {
+            if !set.is_empty() {
+                waiting.push(index);
+                continue;
+            }
+            // Alone and still refused: the last connection may not have been
+            // counted out yet.
+            if one_ended && seg_retries[index] < ctx.settings.max_retries.min(3) {
+                seg_retries[index] += 1;
+                let delay = CROWDED * 2u32.pow(seg_retries[index]);
+                spawn_segment(&mut set, ctx, cell, &plan, token, index, delay);
+                continue;
+            }
+        }
         // Only transport-class errors are retried at segment level:
         // stalls, timeouts, connect/DNS failures and body-stream errors
         // (which the reqwest conversion reports as Http3). An HTTP status
@@ -1536,6 +1582,7 @@ async fn transfer(
                 | Error::Connect(_)
                 | Error::Dns(_)
                 | Error::Http3(_)
+                | Error::EndedEarly(_)
                 | Error::BudgetClientReopen
         );
         // Without ranges nothing can go on from the middle: the task-level
@@ -1684,8 +1731,9 @@ async fn transfer_families(
                             | Error::Dns(_)
                             | Error::Timeout { .. }
                             | Error::Stall { .. }
+                            | Error::EndedEarly(_)
                             | Error::Http3(_)
-                    );
+                    ) || error.is_crowded();
                     if (budget_reopen || (route_loss && alive[1 - family]))
                         && failure.is_none()
                         && !token.is_cancelled()
@@ -2519,7 +2567,7 @@ async fn run_segment(
             }
 
             if !stolen_cutoff && response_length.is_some_and(|len| flushed - done != len) {
-                return Err(Error::Other(format!(
+                return Err(Error::EndedEarly(format!(
                     "segment {index} response ended early"
                 )));
             }
@@ -2540,7 +2588,7 @@ async fn run_segment(
                 Some(len) if flushed == len => {
                     mark_finished_epoch(&ctx, &cell, index, plan.allocation_epoch)
                 }
-                Some(len) if flushed < len => Err(Error::Other(format!(
+                Some(len) if flushed < len => Err(Error::EndedEarly(format!(
                     "segment {index} ended early ({flushed} of {len} bytes)",
                 ))),
                 Some(len) => Err(Error::Other(format!(
@@ -2614,21 +2662,19 @@ fn validate_range_response(
             if first != offset {
                 return Err(invalid("Content-Range starts at the wrong offset"));
             }
-            if let Some(expected) = plan.total {
-                match total {
-                    Some(actual) => match util::guard_content_range_total(expected, actual) {
-                        util::RangeTotalGuard::Accept => {}
-                        // The run loop treats this as a representation restart.
-                        // reset_progress then stores segments_planned = 1, so
-                        // the next plan is a single stream. Bytes are not
-                        // written: this check runs before the body is copied.
-                        util::RangeTotalGuard::ReplanSingle => return Err(Error::RemoteChanged),
-                    },
-                    None => return Err(invalid("Content-Range omits the expected total")),
+            // `/*` is legal: the server does not know the size at this point.
+            if let (Some(expected), Some(actual)) = (plan.total, total) {
+                match util::guard_content_range_total(expected, actual) {
+                    util::RangeTotalGuard::Accept => {}
+                    // The run loop treats this as a representation restart.
+                    // reset_progress then stores segments_planned = 1, so
+                    // the next plan is a single stream. Bytes are not
+                    // written: this check runs before the body is copied.
+                    util::RangeTotalGuard::ReplanSingle => return Err(Error::RemoteChanged),
                 }
             }
             let expected_end = if end == OPEN_ENDED {
-                total.and_then(|size| size.checked_sub(1))
+                total.or(plan.total).and_then(|size| size.checked_sub(1))
             } else {
                 Some(end)
             };
@@ -2856,10 +2902,9 @@ fn bindable_bound(probe: &ProbeInfo) -> Option<crate::store::records::Representa
     if !crate::net::vary_allows_none_scope(crate::net::vary(&probe.headers).as_deref()) {
         return None;
     }
-    let strong = crate::net::strong_etag(probe.etag.as_deref()?)?;
     Some(crate::store::records::RepresentationBound::none_scope(
         probe.final_url.clone(),
-        strong,
+        probe.validator()?,
         probe.size,
     ))
 }
@@ -2884,12 +2929,9 @@ fn compare_bound(
     if bound.final_url != probe.final_url && refresh == LinkRefresh::None {
         return BoundCompare::Mismatch("final_url");
     }
-    match probe.etag.as_deref() {
-        Some(raw) => match crate::net::strong_etag(raw) {
-            Some(strong) if strong == bound.strong_etag => {}
-            _ => return BoundCompare::Mismatch(etag_difference(&bound.strong_etag, raw)),
-        },
-        None => return BoundCompare::Mismatch("verbatim difference"),
+    let (etag, date) = (probe.etag.as_deref(), probe.last_modified.as_deref());
+    if !crate::net::is_version(&bound.strong_etag, etag, date) {
+        return BoundCompare::Mismatch(etag_difference(&bound.strong_etag, etag.unwrap_or_default()));
     }
     match (bound.total_size, probe.size) {
         (Some(expected), Some(actual)) if expected == actual => BoundCompare::Same,
@@ -3067,21 +3109,19 @@ fn confirm_segment_representation(
         tracing::warn!("representation header scope mismatch");
         return Err(Error::RemoteChanged);
     }
-    match crate::net::etag(&opened.headers).as_deref() {
-        Some(raw) => match crate::net::strong_etag(raw) {
-            Some(strong) if strong == bound.strong_etag => {}
-            _ => {
-                tracing::warn!(
-                    difference = etag_difference(&bound.strong_etag, raw),
-                    "representation validator mismatch"
-                );
-                return Err(Error::RemoteChanged);
-            }
-        },
-        None => {
-            tracing::warn!("representation validator missing on the segment response");
-            return Err(Error::RemoteChanged);
+    let etag = crate::net::etag(&opened.headers);
+    let date = crate::net::last_modified(&opened.headers);
+    if !crate::net::is_version(&bound.strong_etag, etag.as_deref(), date.as_deref()) {
+        // The one answer that brings the whole file has nothing to disagree
+        // with. Servers behind one name often name the same file differently.
+        if adopt_version(ctx, cell, plan, opened, &bound)? {
+            return Ok(());
         }
+        tracing::warn!(
+            difference = etag_difference(&bound.strong_etag, etag.as_deref().unwrap_or_default()),
+            "representation validator mismatch"
+        );
+        return Err(Error::RemoteChanged);
     }
     let declared = match opened.status {
         206 => opened.content_range().and_then(|(_, _, total)| total),
@@ -3122,6 +3162,52 @@ fn confirm_segment_representation(
         _ => {}
     }
     Ok(())
+}
+
+/// Keep the version that `opened` names in place of `bound`, when nothing of
+/// the file is here yet and this answer is all of it.
+fn adopt_version(
+    ctx: &RunCtx,
+    cell: &TaskCell,
+    plan: &mut Plan,
+    opened: &Opened,
+    bound: &crate::store::records::RepresentationBound,
+) -> Result<bool> {
+    let Some(total) = bound.total_size else {
+        return Ok(false);
+    };
+    let (starts, declared) = match opened.status {
+        200 => (true, opened.content_length()),
+        _ => match opened.content_range() {
+            Some((first, last, _)) => (first == 0, last.checked_add(1)),
+            None => (false, None),
+        },
+    };
+    if !starts || declared != Some(total) || plan.route.is_some() || plan.family_paths.is_some() {
+        return Ok(false);
+    }
+    let next = crate::net::validator(&opened.headers).map(|version| {
+        crate::store::records::RepresentationBound {
+            strong_etag: version,
+            ..bound.clone()
+        }
+    });
+    {
+        let mut record = cell.record.write();
+        let segments = cell.segments.write();
+        cell.fence(ctx.generation)?;
+        if segments.len() != 1 || segments[0].done > 0 || segments[0].finished {
+            return Ok(false);
+        }
+        record.etag = crate::net::etag(&opened.headers);
+        record.last_modified = crate::net::last_modified(&opened.headers);
+        record.representation_bound = next.clone();
+        cell.bump_persist_epoch();
+    }
+    plan.if_range = next.as_ref().map(|bound| bound.strong_etag.clone());
+    plan.bound = next;
+    ctx.state.persist_owned(cell, true, Some(ctx.generation))?;
+    Ok(true)
 }
 
 fn updated_total(plan: &Plan) -> Option<u64> {
@@ -3444,8 +3530,8 @@ pub(super) fn publish_exit(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, kind: ExitKi
         ExitKind::Definitive(error) | ExitKind::Discarded(error) => Some(error.short()),
         ExitKind::Clean => None,
     };
-    let failure_class = match &kind {
-        ExitKind::Definitive(error) => Some(super::retry::FailureClass::of(error)),
+    let failure = match &kind {
+        ExitKind::Definitive(error) => Some(*error),
         ExitKind::Clean | ExitKind::Discarded(_) => None,
     };
     let mut record = cell.record.write();
@@ -3509,9 +3595,8 @@ pub(super) fn publish_exit(ctx: &Arc<RunCtx>, cell: &Arc<TaskCell>, kind: ExitKi
     // Armed before the failure is announced, so a listener that sees
     // TaskFailed can already tell whether it will be tried again.
     if final_state == TaskState::Failed {
-        if let Some(class) = failure_class {
-            ctx.state
-                .arm_auto_retry(cell.id, class, cell.received.load(Ordering::Relaxed));
+        if let Some(error) = failure {
+            ctx.state.arm_auto_retry(cell, error);
         }
     }
     announce_exit(ctx, cell, final_state, failed);

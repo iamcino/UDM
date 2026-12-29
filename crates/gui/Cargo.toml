@@ -66,9 +66,6 @@ windows-sys = { version = "0.52", features = ["Win32_Storage_FileSystem", "Win32
 tray-icon = "0.21"
 image = { version = "0.25", default-features = false, features = ["png"] }
 
-[target.'cfg(unix)'.dependencies]
-libc = "0.2"
-
 # Render-dump tests save PNG frames on every platform; the runtime
 # dependency above is Windows-only (tray icon decoding).
 [dev-dependencies]

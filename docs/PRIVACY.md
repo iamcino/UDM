@@ -17,7 +17,7 @@ in the link you originally pasted. DNS resolvers, proxies and destination
 servers observe the traffic they normally handle.
 
 Requests include a configurable User-Agent (default `udm/<version>`), normal
-HTTP headers and, where appropriate, range and strong-ETag validators. Your
+HTTP headers and, where appropriate, range validators (ETag or date). Your
 URL can itself contain a private token or identifying query parameters.
 HTTPS encrypts transport; it does not make the request anonymous to the server.
 

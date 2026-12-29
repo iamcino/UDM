@@ -158,9 +158,9 @@ Restart UDM. It reconciles finalization intents and recovers interrupted
 active tasks as **Paused**; they do not silently resume just because the app
 reopened. Resume a task to probe the server again and reuse eligible progress.
 
-Usagi requires a valid local checkpoint and a matching strong-ETag
-representation binding. Weak ETags, Last-Modified alone, changed final URLs
-or incompatible metadata may cause a restart from zero. The default
+Usagi requires a valid local checkpoint and a matching
+representation binding: a strong ETag, or a Last-Modified date older than the
+answer. Weak ETags alone, changed final URLs or incompatible metadata may cause a restart from zero. The default
 checkpoint cadence is one second, but disk failures or load can delay it;
 there is no fixed maximum number of bytes lost after a power cut.
 
@@ -200,7 +200,7 @@ limitation described in [its guide](../extension/README.md#recovery-and-current-
 | HTTP/3 is not used | Check the server's offer with `probe`; use `--h3` to try without a cached offer. H3 targeting requires HTTPS with a DNS hostname. For eligible targets, HTTP/3-only returns an H3 failure; plain HTTP/IP-literal URLs and globally disabled H3 still use TCP. See [Engine](ENGINE.md#3-choose-a-transport). |
 | Downloads fail on a proxy-only network | The system-proxy option defaults on and can be turned off; check that it is on. HTTP/3 then stays off for proxied addresses, unless the task is set to HTTP/3 only. |
 | A download fails because its link expired | UDM first asks the original link again. If that fails too, get a new link from the page you downloaded from, then choose **Replace link** on the failed or paused row, or in Download details. |
-| A resumed download starts from zero | The local checkpoint or remote representation did not meet reuse requirements. Last-Modified alone is insufficient. |
+| A resumed download starts from zero | The local checkpoint or remote representation did not meet reuse requirements: the server names no version of the file, by a strong ETag or a date, or it named another one. |
 | Progress is at 100% but task is not completed | EOF validation, disk sync, hashing or finalization may still be running. Check the state/error before treating the file as finished. |
 | Category routing did not move an old task | Routing is captured for eligible new tasks; existing/explicit destinations keep their route. |
 | Browser capture does nothing | Check the Browser integration rows in Settings (status light), the caller list, the matching data root and the running GUI; see [browser setup](../extension/README.md). |
