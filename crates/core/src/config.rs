@@ -104,6 +104,7 @@ pub const THEME_NAMES: &[&str] = &[
     "ink",
     "christmas",
     "tet",
+    "classic",
 ];
 
 /// What the extension shows for a theme it does not know: the plain theme in
@@ -117,6 +118,7 @@ fn for_extension<'a>(theme_name: &'a str, accent: &'a str) -> (&'a str, &'a str)
         "ink" => ("cinder", "purple"),
         "christmas" => ("cinder", "pink"),
         "tet" => ("cinder", "orange"),
+        "classic" => ("cinder", "blue"),
         _ => (theme_name, accent),
     }
 }
@@ -153,6 +155,8 @@ pub fn appearance_from_value(v: &serde_json::Value) -> serde_json::Value {
     let (theme_name, accent) = for_extension(theme_name, accent);
     let mut out = serde_json::json!({"theme": theme, "theme_name": theme_name, "frosted": frosted, "accent": accent});
     if let Some(material) = material {
+        // The extension has no Classic yet; white with blue is the nearest.
+        let material = if material == "classic" { "porcelain" } else { material };
         out["material"] = material.into();
     }
     out
@@ -292,6 +296,9 @@ pub struct Settings {
     /// Desktop accent: auto (the one Windows uses), blue, green, orange,
     /// pink, or purple.
     pub accent: String,
+    /// The same choice while the Classic theme is worn, which starts out blue.
+    /// `accent` on "auto" goes for both.
+    pub classic_accent: String,
     /// tracing level written to the local log file.
     pub log_level: String,
 
@@ -419,6 +426,7 @@ impl Default for Settings {
             frosted: false,
             language: "en".to_string(),
             accent: "orange".to_string(),
+            classic_accent: "blue".to_string(),
             log_level: "info".to_string(),
             integration_lease_secs: Some(60),
             recent_download_dirs: Vec::new(),
@@ -471,6 +479,12 @@ impl Settings {
             "auto" | "blue" | "green" | "orange" | "pink" | "purple"
         ) {
             self.accent = "orange".into();
+        }
+        if !matches!(
+            self.classic_accent.as_str(),
+            "blue" | "green" | "orange" | "pink" | "purple"
+        ) {
+            self.classic_accent = "blue".into();
         }
         if !SOUND_CHOICES.contains(&self.sounds.as_str()) {
             self.sounds = SOUND_CHOICES[1].into();
@@ -679,6 +693,7 @@ impl Settings {
             "theme_name" => self.theme_name = value.to_string(),
             "language" => self.language = value.to_string(),
             "accent" => self.accent = value.to_string(),
+            "classic_accent" => self.classic_accent = value.to_string(),
             "sounds" => self.sounds = value.to_string(),
             "log_level" => self.log_level = value.to_string(),
             other => {
@@ -1148,6 +1163,19 @@ mod tests {
         assert_eq!(s.segments_per_task, 16);
         assert!(!s.http3_enabled);
         assert!(s.apply_pair("nope", "1").is_err());
+    }
+
+    #[test]
+    fn classic_reaches_the_extension_as_its_nearest_look() {
+        let mut s = Settings::default();
+        s.theme_name = "classic".into();
+        s.classic_accent = "nothing".into();
+        s.sanitize();
+        assert_eq!((s.theme_name.as_str(), s.classic_accent.as_str()), ("classic", "blue"));
+        let sent = appearance_snapshot(&s);
+        assert_eq!(sent["material"], "porcelain");
+        assert_eq!(sent["accent"], "blue");
+        assert!(sent.get("classic_accent").is_none());
     }
 
     #[test]

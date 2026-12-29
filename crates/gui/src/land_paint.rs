@@ -50,7 +50,7 @@ pub struct Scene<'a> {
 /// time, ink dries slowest.
 pub fn hit_life(look: Look) -> f32 {
     match look {
-        Look::Plain => 1.0,
+        Look::Plain | Look::Classic => 1.0,
         Look::Cinder => 1.2,
         Look::Porcelain => 1.6,
         Look::Glass => 0.9,
@@ -83,7 +83,7 @@ fn shades(look: Look, dark: bool) -> [Rgb; 5] {
         (Look::Paper, true) => [0xc46832, 0x8c4826, 0x582f1e, 0xa8582c, 0x42261a],
         (Look::Wool, false) => [0xc92a24, 0x2f7d5c, 0xe0b252, 0x7c9cab, 0xd8cdb8],
         (Look::Wool, true) => [0xc8322b, 0x3c8a68, 0xd9ab4f, 0x5f8494, 0xcfc6b2],
-        (Look::Plain | Look::Cinder | Look::Ink | Look::Lacquer, _) => [0; 5],
+        (Look::Plain | Look::Classic | Look::Cinder | Look::Ink | Look::Lacquer, _) => [0; 5],
     };
     set.map(hex)
 }
@@ -110,7 +110,7 @@ fn ink(dark: bool) -> (Rgb, Rgb) {
 pub fn colour(slot: usize, look: Look, dark: bool, accent: Rgb) -> Rgb {
     let slot = slot.min(4);
     match look {
-        Look::Plain => {
+        Look::Plain | Look::Classic => {
             // Shades of the accent. Neighbours differ enough to be told apart.
             let paper = if dark { [32, 32, 34] } else { WHITE };
             let steps = if dark {
@@ -346,7 +346,7 @@ pub fn draw(scene: &Scene) -> Option<Pixmap> {
             Look::Paper => paper(&mut sheet, band),
             Look::Ink => ink_wash(&mut sheet, band, back),
             Look::Lacquer => lacquer(&mut sheet, band, back),
-            Look::Plain | Look::Wool => plain(&mut sheet, band, back),
+            Look::Plain | Look::Classic | Look::Wool => plain(&mut sheet, band, back),
         }
     }
     if scene.look == Look::Lacquer {
@@ -1496,7 +1496,7 @@ pub fn bar(b: &Bar) -> Option<Pixmap> {
                 }
             }
         }
-        Look::Plain | Look::Cinder => {
+        Look::Plain | Look::Classic | Look::Cinder => {
             fill(pill(0.0, 0.0, w, h), quiet(0.12));
             if reach > 0.5 {
                 fill(

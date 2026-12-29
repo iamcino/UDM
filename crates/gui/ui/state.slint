@@ -9,10 +9,13 @@ export global UdmState {
     in-out property <int> mode: 0;
     in-out property <int> accent-index: 0;
     // The theme, in the order of THEME_NAMES in crates/core/src/config.rs:
-    // charcoal, the kit's four materials, and the two of a season.
+    // charcoal, the kit's four materials, the two of a season, and Classic.
     in-out property <int> theme-family: 0;
     // Surfaces are drawn as a material.
-    out property <bool> material: !Theme.high-contrast;
+    out property <bool> material: !Theme.high-contrast && !root.classic;
+    // No material: the kit's Classic finish, and a layout of its own. Also
+    // under a contrast theme, where only the finish goes.
+    out property <bool> classic: root.theme-family == 7;
     // The first theme: coal under its own ash. It burns in the flame nearest
     // to the accent of the person.
     out property <bool> cinder: root.material && root.theme-family == 0;
@@ -24,6 +27,12 @@ export global UdmState {
     // colour; the accent of the person waits for the other themes.
     public function wear(family: int, dark: bool, accent: color) {
         root.theme-family = family;
+        Theme.classic = family == 7;
+        if (family == 7) {
+            Theme.dark = dark;
+            Theme.accent = root.classic-accent(accent);
+            return;
+        }
         root.tile-accent = accent;
         // The kit's kinds in its own order; Cinder is its last.
         Material.kind = family == 0 ? 6 : clamp(family - 1, 0, 5);
@@ -32,6 +41,14 @@ export global UdmState {
         Theme.accent = accent;
         Theme.accent = family == 0 ? Material.flame-fill(Material.burning)
             : dark ? root.material-night[clamp(family - 1, 0, 5)] : root.material-light[clamp(family - 1, 0, 5)];
+    }
+    // The five accents have a Classic shade each; the one of Windows stays.
+    pure function classic-accent(accent: color) -> color {
+        return accent == root.accents[0] ? Theme.accents[0]
+            : accent == root.accents[1] ? Theme.accents[1]
+            : accent == root.accents[2] ? Theme.accents[2]
+            : accent == root.accents[3] ? Theme.accents[3]
+            : accent == root.accents[4] ? Theme.accents[4] : accent;
     }
     // Windows is asked for no animations ("Animation effects" is off).
     public function calm(on: bool) { Motion.reduced = on; }
@@ -47,7 +64,7 @@ export global UdmState {
     // What is under the pointer, or a quiet key.
     out property <color> well: root.material ? Theme.label.with-alpha(Theme.dark ? 0.12 : 0.07) : Theme.group-alt;
     // What can be written in.
-    out property <color> field: root.material ? root.card : Theme.group-alt;
+    out property <color> field: root.material ? root.card : Theme.crafted ? Theme.field-bg : Theme.group-alt;
     // A menu or a bar that floats above everything.
     out property <color> pop: root.cinder ? Material.sheet
         : root.material
@@ -57,7 +74,7 @@ export global UdmState {
             : Material.kind == 3 ? (Theme.dark ? #26262a : #fbf9f4)
             : Material.kind == 5 ? (Theme.dark ? #2e1713 : #fffaee)
             : (Theme.dark ? #1c3d34 : #fffdf8))
-        : Theme.group;
+        : Theme.crafted ? Theme.popup-bg : Theme.group;
     // The same five as they burn now, by day or by night.
     out property <[color]> flames: [Material.flame-fill(3), Material.flame-fill(2), Material.flame-fill(0), Material.flame-fill(1), Material.flame-fill(4)];
     // Windows Text size (Theme.text-scale). Hardcoded px fonts multiply by
@@ -86,7 +103,7 @@ export global UdmState {
     // so the coloured inks fall back to Theme.label; bars, dots and icons
     // keep the colour.
     out property <bool> thin-glass: root.material && root.see-through && !Theme.dark;
-    out property <color> accent-hi: Theme.high-contrast ? Theme.accent-text
+    out property <color> accent-hi: Theme.high-contrast || root.classic ? Theme.accent-text
         : root.thin-glass ? Theme.label
         : Theme.dark ? Theme.accent.mix(#ffffff, 0.45) : Theme.accent;
     // Download speed is the number people watch, so it gets its own lime
@@ -94,16 +111,16 @@ export global UdmState {
     // Dark: lime-400, 9.2:1 on cards. Light: lime-700, since bright lime
     // on white is under 2:1; 5.0:1 on white, semibold. A material keeps to
     // its own colours.
-    out property <color> speed: Theme.high-contrast || root.material ? Theme.label
+    out property <color> speed: Theme.high-contrast || root.material || root.classic ? Theme.label
         : Theme.dark ? #a3e635 : #4d7c0f;
     out property <color> accent-soft: Theme.high-contrast ? transparent
         : Theme.accent.with-alpha(Theme.dark ? 0.18 : 0.12);
-    out property <color> text-faint: Theme.high-contrast ? Theme.label2
+    out property <color> text-faint: Theme.high-contrast || root.classic ? Theme.label2
         : Theme.dark ? Material.ink2 : Theme.label2;
-    out property <color> ok: Theme.high-contrast ? Theme.success
+    out property <color> ok: Theme.high-contrast || root.classic ? Theme.success-text
         : root.thin-glass ? Theme.label
         : Theme.dark ? Theme.success : #16743e;
-    out property <color> warn: Theme.high-contrast ? Theme.warning
+    out property <color> warn: Theme.high-contrast || root.classic ? Theme.warning-text
         : root.thin-glass ? Theme.label
         : Theme.dark ? Theme.warning : #8d5000;
     // UX-CONTRAST-01: the kit danger red is only 3.93:1 on the dark group
@@ -112,7 +129,7 @@ export global UdmState {
     // Under Windows contrast themes, Theme.dark can stay on while the
     // palette is Desert cream: follow Theme.danger (window-text) so Cancel
     // and Filter ink stay readable.
-    out property <color> err: Theme.high-contrast ? Theme.danger
+    out property <color> err: Theme.high-contrast || root.classic ? Theme.danger-text
         : root.thin-glass ? Theme.label
         : Theme.dark ? #ffbcb4 : #b42222;
     out property <length> gap: 12px;
@@ -122,6 +139,7 @@ export global UdmState {
     // well (Desert cream + dark ink was unreadable, Shen r4).
     out property <color> input-bg: Theme.high-contrast ? Theme.window-bg
         : root.material ? root.card
+        : root.classic ? Theme.field-bg
         : Theme.dark ? #1b1b1b : Theme.group-alt;
     // UI 2027 derived presentation tokens. No additional saved appearance input.
     out property <color> border-strong: Theme.high-contrast ? Theme.separator

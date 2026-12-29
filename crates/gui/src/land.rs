@@ -69,7 +69,7 @@ fn rgb(c: slint::Color) -> [u8; 3] {
     [c.red(), c.green(), c.blue()]
 }
 
-fn image(pixmap: tiny_skia::Pixmap) -> slint::Image {
+pub fn image(pixmap: tiny_skia::Pixmap) -> slint::Image {
     slint::Image::from_rgba8_premultiplied(slint::SharedPixelBuffer::clone_from_slice(
         pixmap.data(),
         pixmap.width(),
@@ -421,7 +421,8 @@ pub fn publish(g: &Rc<Gui>, ui: &crate::AppWindow, tasks: &[TaskSnapshot]) {
     page.set_open(open);
     page.set_share(share(tasks));
     page.set_gifts(g.land.borrow().gifts.min(9) as i32);
-    if !open {
+    // Classic has no landscape.
+    if !open || ui.get_theme_family() == crate::classic::FAMILY {
         return;
     }
     let vi = ui.get_language_index() == 1;
@@ -732,6 +733,9 @@ fn bar(width: f32, height: f32, scale: f32, done: f32, slot: i32, style: Style) 
 fn sample(theme: i32, size: (f32, f32), scale: f32, dark: bool, accent: [u8; 3]) -> slint::Image {
     let look = Look::of_theme(theme);
     let pixels = |v: f32| (v * scale).round().max(1.0) as u32;
+    if look == Look::Classic {
+        return crate::classic::sample(pixels(size.0), pixels(size.1), scale, dark, accent);
+    }
     let mut land = Land {
         size: (pixels(size.0), pixels(size.1)),
         scale: scale * 0.6,

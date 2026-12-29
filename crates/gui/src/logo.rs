@@ -30,6 +30,9 @@ pub enum Look {
     Wool,
     /// Sơn mài, for Tết.
     Lacquer,
+    /// No material: the kit's Classic finish. Icons are the plain ones, and
+    /// the logo is a tile of its own.
+    Classic,
 }
 
 type V = [f32; 3];
@@ -347,6 +350,9 @@ fn round_line(width: f32) -> Stroke {
 
 /// The rabbit in a square of `size` pixels, on nothing.
 pub fn draw(look: Look, dark: bool, size: u32) -> Option<Pixmap> {
+    if look == Look::Classic {
+        return tile(size);
+    }
     // Drawn larger and brought down, which is what keeps it smooth.
     let times = match size {
         0..=64 => 4,
@@ -382,6 +388,7 @@ fn plain(look: Look, dark: bool, size: u32, small: bool) -> Option<Pixmap> {
     let rabbit = || Rabbit::new(n, small);
     match look {
         Look::Plain => None,
+        Look::Classic => tile(size),
         Look::Cinder => cinder(small, n, dark),
         Look::Porcelain => porcelain(&rabbit()),
         Look::Glass => glass(&rabbit(), dark),
@@ -390,6 +397,24 @@ fn plain(look: Look, dark: bool, size: u32, small: bool) -> Option<Pixmap> {
         Look::Wool => wool(&rabbit(), dark),
         Look::Lacquer => lacquer(&rabbit(), dark),
     }
+}
+
+/// The Classic logo: the rabbit on an indigo tile, in light and dark alike.
+fn tile(size: u32) -> Option<Pixmap> {
+    svg(include_str!("../assets/logo/udm-classic.svg"), size, size)
+}
+
+/// Any drawing as pixels. `drawing` starts with its `<svg ` and has a view box.
+pub fn svg(drawing: &str, width: u32, height: u32) -> Option<Pixmap> {
+    let sized = drawing.replacen(
+        "<svg ",
+        &format!(r#"<svg width="{width}" height="{height}" "#),
+        1,
+    );
+    let image = slint::Image::load_from_svg_data(sized.as_bytes()).ok()?;
+    let pixels = image.to_rgba8_premultiplied()?;
+    let size = tiny_skia::IntSize::from_wh(pixels.width(), pixels.height())?;
+    Pixmap::from_vec(pixels.as_bytes().to_vec(), size)
 }
 
 /// UDM's first rabbit in the colours of a fire: warmest at the tail, ember red

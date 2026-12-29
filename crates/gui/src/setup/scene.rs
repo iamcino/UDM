@@ -94,7 +94,7 @@ fn bench(look: Look, dark: bool) -> &'static str {
         Look::Wool => bench!("christmas"),
         Look::Lacquer => bench!("tet"),
         Look::Cinder => bench!("cinder"),
-        Look::Porcelain | Look::Plain => bench!("porcelain"),
+        Look::Porcelain | Look::Plain | Look::Classic => bench!("porcelain"),
     }
 }
 

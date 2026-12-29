@@ -314,6 +314,9 @@ export component SetRow inherits Rectangle {
 
 component ThemeTile inherits Rectangle {
     in property <int> theme;
+    // Two themes are worn in the accent of the person, each in its own.
+    in property <color> cinder-tone;
+    in property <color> classic-tone;
     in property <string> label;
     in property <bool> current;
     callback chosen();
@@ -334,7 +337,7 @@ component ThemeTile inherits Rectangle {
             width: 100%;
             height: 100%;
             image-fit: ImageFit.fill;
-            source: LandPage.sample(root.theme, parent.width / 1px, parent.height / 1px, 1px / 1phx, Theme.dark, UdmState.tile-accent);
+            source: LandPage.sample(root.theme, parent.width / 1px, parent.height / 1px, 1px / 1phx, Theme.dark, root.theme == 7 ? root.classic-tone : root.cinder-tone);
         }
     }
     Rectangle {
@@ -385,8 +388,10 @@ component ThemeTile inherits Rectangle {
 // The theme, chosen by how it looks. One Tab stop; the arrows go through it.
 component ThemeTiles inherits Rectangle {
     in property <int> current;
+    in property <color> cinder-tone;
+    in property <color> classic-tone;
     callback picked(int);
-    property <[string]> names: [I18n.tr("Cinder"), I18n.tr("Porcelain"), I18n.tr("Glass"), I18n.tr("Paper"), I18n.tr("Ink"), I18n.tr("Christmas"), I18n.tr("Tết")];
+    property <[string]> names: [I18n.tr("Cinder"), I18n.tr("Porcelain"), I18n.tr("Glass"), I18n.tr("Paper"), I18n.tr("Ink"), I18n.tr("Christmas"), I18n.tr("Tết"), I18n.tr("Classic")];
     property <length> gap: 10px;
     property <int> across: 4;
     property <length> tile-w: (root.width - 32px - (root.across - 1) * root.gap) / root.across;
@@ -401,6 +406,8 @@ component ThemeTiles inherits Rectangle {
         width: root.tile-w;
         theme: i;
         label: name;
+        cinder-tone: root.cinder-tone;
+        classic-tone: root.classic-tone;
         current: root.current == i;
         chosen => { root.picked(i); }
         step(by) => {
@@ -610,6 +617,10 @@ export component SettingsView inherits Rectangle {
     in-out property <int> speed-limit-index;
     in property <bool> startup-location-warn;
     in-out property <int> accent-index;
+    // The accent of the theme that is not worn: Classic keeps one of its own.
+    in-out property <int> other-accent;
+    property <int> swapped;
+    property <[color]> shades: root.theme-family == 7 ? Theme.accents : UdmState.flames;
     in-out property <int> theme-family;
     in-out property <int> language-index;
     callback appearance-changed;
@@ -802,7 +813,18 @@ export component SettingsView inherits Rectangle {
                         SetCard {
                             ThemeTiles {
                                 current: root.theme-family;
-                                picked(i) => { root.theme-family = i; root.appearance-changed(); }
+                                cinder-tone: root.theme-family == 7 ? UdmState.accents[clamp(root.other-accent, 0, 4)] : UdmState.tile-accent;
+                                classic-tone: [#1a66e0, #1a7741, #b54a08, #c62a62, #8044cf][clamp(root.theme-family == 7 ? root.accent-index : root.other-accent, 0, 4)];
+                                picked(i) => {
+                                    // Classic and the coal have an accent each.
+                                    if ((i == 7) != (root.theme-family == 7)) {
+                                        root.swapped = root.accent-index;
+                                        root.accent-index = root.other-accent;
+                                        root.other-accent = root.swapped;
+                                    }
+                                    root.theme-family = i;
+                                    root.appearance-changed();
+                                }
                             }
                             SetRow {
                                 glyph: Glyphs.appearance;
@@ -824,21 +846,21 @@ export component SettingsView inherits Rectangle {
                                 }
                             }
                             // A material brings its own colour.
-                            if root.theme-family == 0: SetRow {
+                            if root.theme-family == 0 || root.theme-family == 7: SetRow {
                                 glyph: Glyphs.edit;
                                 title: I18n.tr("Accent color");
                                 note: I18n.tr("Used for main buttons, progress bars and the selection.");
                                 AccentPicker {
-                                    accents: UdmState.flames;
+                                    accents: root.shades;
                                     // Leaving Auto comes with a `picked`.
                                     auto-changed => {
                                         if (AppearanceEvents.auto-accent) { root.appearance-changed(); }
                                     }
                                     picked(c) => {
-                                        root.accent-index = c == UdmState.flames[1] ? 1
-                                            : c == UdmState.flames[2] ? 2
-                                            : c == UdmState.flames[3] ? 3
-                                            : c == UdmState.flames[4] ? 4 : 0;
+                                        root.accent-index = c == root.shades[1] ? 1
+                                            : c == root.shades[2] ? 2
+                                            : c == root.shades[3] ? 3
+                                            : c == root.shades[4] ? 4 : 0;
                                         root.appearance-changed();
                                     }
                                 }

@@ -240,25 +240,42 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
     }
 
     /// The dark and light value of a colour of the kit, through the private
-    /// name it may stand for.
-    fn theme_pair(source: &str, name: &str) -> (Rgba, Rgba) {
+    /// name it may stand for. Classic has its own pair in front.
+    fn theme_pair(source: &str, name: &str, classic: bool) -> (Rgba, Rgba) {
         let at = source
             .find(&format!("property <color> {name}:"))
             .unwrap_or_else(|| panic!("missing Theme.{name}"));
         let expr = source[at..].split(';').next().unwrap();
+        let expr = match expr.split_once("classic ? (") {
+            Some((_, rest)) => {
+                let (own, others) = rest.split_once(')').unwrap();
+                if classic {
+                    own
+                } else {
+                    others
+                }
+            }
+            None => expr,
+        };
         let Some((_, pair)) = expr.split_once("dark ? ") else {
-            return theme_pair(source, expr.rsplit(':').next().unwrap().trim());
+            return theme_pair(source, expr.rsplit(':').next().unwrap().trim(), classic);
         };
         let (dark, light) = pair.split_once(':').unwrap();
         (first_colour(dark), first_colour(light))
     }
 
-    fn accents(source: &str) -> Vec<Rgba> {
+    fn accents(source: &str, classic: bool) -> Vec<Rgba> {
         let start = source.find("out property <[color]> accents:").unwrap();
-        let colon = source[start..].find(':').unwrap() + start;
-        let open = source[colon..].find('[').unwrap() + colon;
-        let close = source[open..].find(']').unwrap() + open;
-        source[open + 1..close]
+        let expr = source[start..].split(';').next().unwrap();
+        let expr = expr.split_once(':').unwrap().1;
+        // Classic stands first where it has a list of its own.
+        let open = if classic {
+            expr.find('[').unwrap()
+        } else {
+            expr.rfind('[').unwrap()
+        };
+        let close = expr[open..].find(']').unwrap() + open;
+        expr[open + 1..close]
             .split(',')
             .map(str::trim)
             .filter(|part| part.starts_with('#'))
@@ -319,13 +336,14 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
     let kit_theme = std::fs::read_to_string(cino_ui::ui_dir().join("theme.slint"))
         .expect("cino-ui theme.slint in the pinned package");
     let kit_theme = kit_theme.as_str();
-    let udm_accents = accents(state);
-    let kit_accents = accents(kit_theme);
+    let udm_accents = accents(state, false);
+    let kit_accents = accents(kit_theme, false);
+    let classic_accents = accents(kit_theme, true);
     assert_eq!(udm_accents.len(), 5);
     assert_eq!(kit_accents.len(), 5);
+    assert_eq!(classic_accents.len(), 5);
     let (err_dark, err_light) = error_pair(state);
-    let window = theme_pair(kit_theme, "window-bg");
-    let group = theme_pair(kit_theme, "group");
+    let own_err = theme_pair(kit_theme, "danger-text", true);
     let sidebar = ((255u8, 255u8, 255u8, 26u8), (0u8, 0u8, 0u8, 13u8));
 
     struct Row {
@@ -339,9 +357,16 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
     }
 
     let mut rows = Vec::new();
-    for dark in [true, false] {
+    for (dark, classic) in [(true, false), (false, false), (true, true), (false, true)] {
+        let window = theme_pair(kit_theme, "window-bg", classic);
+        let group = theme_pair(kit_theme, "group", classic);
         let theme_index = if dark { 0 } else { 1 };
-        let err = if dark { err_dark } else { err_light };
+        let own = [own_err.0, own_err.1][theme_index];
+        let err = match (classic, dark) {
+            (true, _) => (own.0, own.1, own.2),
+            (_, true) => err_dark,
+            _ => err_light,
+        };
         let err_rgba = (err.0, err.1, err.2, 255);
         let win = [window.0, window.1][theme_index];
         let win = (win.0, win.1, win.2);
@@ -349,7 +374,12 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
         let grp = (grp_raw.0, grp_raw.1, grp_raw.2);
         let side = [sidebar.0, sidebar.1][theme_index];
         let selected_alpha = if dark { 0.18 } else { 0.12 };
-        for (accent_source, list) in [("udm-settings", &udm_accents), ("kit-table", &kit_accents)] {
+        let lists = if classic {
+            vec![("classic", &classic_accents)]
+        } else {
+            vec![("udm-settings", &udm_accents), ("kit-table", &kit_accents)]
+        };
+        for (accent_source, list) in lists {
             for accent in list {
                 let accent_rgb = (accent.0, accent.1, accent.2);
                 let selected = over(*accent, grp, Some(selected_alpha));
@@ -418,7 +448,7 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
     let old_dark = (255, 138, 128);
     let mut worst_old = f64::MAX;
     for accent in udm_accents.iter().chain(kit_accents.iter()) {
-        let grp_raw = group.0;
+        let grp_raw = theme_pair(kit_theme, "group", false).0;
         let grp = (grp_raw.0, grp_raw.1, grp_raw.2);
         let selected = over(*accent, grp, Some(0.18));
         let selected_hover = over(sidebar.0, selected, None);

@@ -63,6 +63,9 @@ mod flicker_tests;
 #[cfg(test)]
 mod grow_render_tests;
 mod cinder;
+mod classic;
+#[cfg(test)]
+mod classic_tests;
 mod glyphs;
 mod i18n;
 mod integration_boot;

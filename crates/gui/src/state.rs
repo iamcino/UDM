@@ -196,6 +196,7 @@ pub struct Gui {
     pub(crate) unpacker: RefCell<crate::unpack::Unpacker>,
     pub(crate) taskbar: RefCell<crate::taskbar::Button>,
     pub(crate) land: RefCell<crate::land::Land>,
+    pub(crate) speeds: RefCell<crate::classic::Speeds>,
     /// Clicks on notifications, from the COM thread.
     pub(crate) toast_clicks: std::sync::mpsc::Receiver<crate::toast::Click>,
     /// Browser integration (items 1-3): the data root the browser
@@ -446,6 +447,7 @@ pub fn setup(
         unpacker: RefCell::default(),
         taskbar: RefCell::default(),
         land: RefCell::default(),
+        speeds: RefCell::default(),
         toast_clicks: crate::toast::listen(),
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
@@ -734,6 +736,7 @@ pub fn setup(
     crate::carry_on::wire(ui, &g);
     crate::net_page::wire(ui, &g);
     crate::land::wire(ui, &g);
+    crate::classic::wire(ui);
     ui.on_menu_command(move |id| {
         if let Some(command) = Command::from_id(id.as_str()) {
             invoke_command(&g, command);
@@ -2417,8 +2420,19 @@ fn category_glyph(id: &str) -> &'static str {
 
 /// All categories, one row per effective rule, then Finished and Unfinished.
 /// Built-in ids go through the translator. A custom id is shown as itself.
-fn publish_category_nav(g: &Gui, ui: &AppWindow, rules: &[CategoryRule], counts: &CategoryCounts) {
+fn publish_category_nav(
+    g: &Gui,
+    ui: &AppWindow,
+    rules: &[CategoryRule],
+    counts: &CategoryCounts,
+    classic: bool,
+) {
     let vietnamese = ui.get_language_index() == 1;
+    let page = ui.global::<crate::ClassicPage>();
+    page.set_total(badge_text(counts.total).into());
+    page.set_unfinished(badge_text(counts.unfinished).into());
+    page.set_finished(badge_text(counts.finished).into());
+    ui.set_category_title(category_item_label(&ui.get_category(), vietnamese).into());
     let mut rows = Vec::with_capacity(rules.len() + 3);
     rows.push(CategoryNav {
         id: SharedString::from(""),
@@ -2428,7 +2442,13 @@ fn publish_category_nav(g: &Gui, ui: &AppWindow, rules: &[CategoryRule], counts:
         kind: 0,
     });
     for rule in rules {
-        let count = counts.finished_by_id.get(&rule.id).copied().unwrap_or(0);
+        // Classic lists every file of a kind, the Completed page only its own.
+        let by_id = if classic {
+            &counts.by_id
+        } else {
+            &counts.finished_by_id
+        };
+        let count = by_id.get(&rule.id).copied().unwrap_or(0);
         rows.push(CategoryNav {
             id: SharedString::from(rule.id.as_str()),
             label: SharedString::from(category_item_label(&rule.id, vietnamese)),
@@ -2851,6 +2871,7 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
     // --- rows: status axis AND category axis AND toolbar search.
     // One walk classifies each filename at most once and tallies every
     // category badge. Counts are global; the search text does not narrow them.
+    let classic = ui.get_theme_family() == crate::classic::FAMILY;
     let library = ui.get_library();
     let category = ui.get_category().to_string();
     let filter = ui.get_filter().to_lowercase();
@@ -2872,7 +2893,7 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
     };
     // Badge totals from this same walk. Search does not narrow them.
     let counts = listed.counts;
-    publish_category_nav(g, &ui, &rules, &counts);
+    publish_category_nav(g, &ui, &rules, &counts, classic);
     publish_category_rules(g, &ui, &rules);
     let mut visible: Vec<&TaskSnapshot> = listed
         .visible
@@ -2884,7 +2905,8 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
     // preserved byte-for-byte. Engine admission order and the store are never
     // touched; selection below is by id, so it survives the reorder.
     let mut by_day = false;
-    if library == LIBRARY_NOW {
+    let sorted = g.ui_prefs.borrow().sort.is_some();
+    if library == LIBRARY_NOW || classic && !sorted {
         // What is done goes last, the latest first.
         visible.sort_by_key(|s| {
             let done = s.state == TaskState::Completed;
@@ -2928,6 +2950,8 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
         ),
     );
     crate::land::publish(g, &ui, &snapshots);
+    let chosen = selected.iter().next().copied();
+    crate::classic::publish(g, &ui, &snapshots, chosen.filter(|_| selected.len() == 1));
     let mut heading = String::new();
     let mut rows: Vec<TaskRow> = visible
         .iter()
@@ -2953,7 +2977,16 @@ pub(crate) fn refresh(g: &Rc<Gui>) {
             } else if library == LIBRARY_NOW {
                 row.created_text = short_time(s.created_at, today).into();
             }
-            if section != heading {
+            if classic {
+                row.time_text = match s.state {
+                    TaskState::Completed => short_time(finish_time(s), today),
+                    TaskState::Downloading if s.speed_bps > 1.0 && s.eta_secs.is_finite() => {
+                        util::human_eta(s.eta_secs)
+                    }
+                    _ => String::new(),
+                }
+                .into();
+            } else if section != heading {
                 row.section = section.as_str().into();
                 heading = section;
             }
@@ -3339,6 +3372,32 @@ fn clock_text(millis: i64) -> String {
     text.split_once(' ').map_or(text.clone(), |(_, time)| time.into())
 }
 
+/// "2026-12-29 10:52", without the seconds that `format_timestamp` may have.
+pub(crate) fn moment_text(millis: i64) -> String {
+    short_moment(&util::format_timestamp(millis))
+}
+
+fn short_moment(text: &str) -> String {
+    text.match_indices(':')
+        .nth(1)
+        .map_or(text, |(at, _)| &text[..at])
+        .to_string()
+}
+
+/// Classic lists everything, the finished or the rest; the other themes have
+/// the Downloading page and the Completed one. A change of theme never leaves
+/// a list that the new one has no name for.
+fn settle_library(ui: &AppWindow) {
+    let classic = ui.get_theme_family() == crate::classic::FAMILY;
+    let library = ui.get_library();
+    if classic && library == LIBRARY_NOW {
+        ui.set_library(LIBRARY_ALL);
+    } else if !classic && matches!(library, LIBRARY_ALL | LIBRARY_UNFINISHED) {
+        ui.set_library(LIBRARY_NOW);
+        ui.set_category("".into());
+    }
+}
+
 /// The time for something of today, the day for anything older.
 fn short_time(millis: i64, today: i64) -> String {
     if local_day(millis) == today {
@@ -3522,7 +3581,7 @@ fn focus_filter(g: &Rc<Gui>) {
     ui.invoke_focus_filter();
 }
 
-fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
+pub(crate) fn row_from(s: &TaskSnapshot, vietnamese: bool, selected: bool) -> TaskRow {
     let downloading = s.state == TaskState::Downloading;
     let (transport, transport_label) = transport_labels(s, vietnamese);
     let speed = if s.verify_bps > 0.0 {
@@ -5114,6 +5173,7 @@ fn wire_appearance_changed(ui: &AppWindow, gui: &Rc<Gui>) {
         let Some(ui) = g.ui.upgrade() else { return };
         crate::look::resolve(&ui);
         ui.invoke_apply_native_theme();
+        settle_library(&ui);
         // The native tray menu follows the OS, not the app; keep it in
         // step with the effective theme (0.2.3, U9). Every theme funnel
         // in this file repeats this line after apply_native_theme.
@@ -5215,6 +5275,8 @@ fn resolve_auto_theme(ui: &AppWindow, settings: &Settings) {
     let _ = resolve_auto_theme_with(ui, settings, os_prefers_dark());
 }
 
+const ACCENTS: [&str; 5] = ["blue", "green", "orange", "pink", "purple"];
+
 fn read_appearance(ui: &AppWindow, settings: &mut Settings) {
     settings.theme = match ui.get_theme_pref() {
         1 => "light",
@@ -5231,14 +5293,18 @@ fn read_appearance(ui: &AppWindow, settings: &mut Settings) {
         "en"
     }
     .into();
-    settings.accent = if events.get_auto_accent() {
-        crate::look::AUTO
-    } else {
-        ["blue", "green", "orange", "pink", "purple"]
-            .get(ui.get_accent_index() as usize)
-            .unwrap_or(&"blue")
+    let classic = ui.get_theme_family() == crate::classic::FAMILY;
+    let (mut own, mut its) = (ui.get_accent_index(), ui.get_other_accent());
+    if classic {
+        std::mem::swap(&mut own, &mut its);
     }
-    .to_string();
+    let name = |index: i32| ACCENTS.get(index as usize).unwrap_or(&"blue").to_string();
+    settings.classic_accent = name(its);
+    settings.accent = if events.get_auto_accent() {
+        crate::look::AUTO.into()
+    } else {
+        name(own)
+    };
     settings.theme_name = usagi::config::THEME_NAMES
         .get(ui.get_theme_family() as usize)
         .unwrap_or(&usagi::config::THEME_NAMES[0])
@@ -5265,12 +5331,13 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
         ui.set_theme_index(if os_prefers_dark() { 0 } else { 1 });
     }
     ui.set_language_index(if s.language == "vi" { 1 } else { 0 });
-    ui.set_accent_index(
-        ["blue", "green", "orange", "pink", "purple"]
-            .iter()
-            .position(|a| *a == s.accent)
-            .unwrap_or(0) as i32,
-    );
+    let place = |name: &str| ACCENTS.iter().position(|a| *a == name).unwrap_or(0) as i32;
+    let (mut worn, mut other) = (place(&s.accent), place(&s.classic_accent));
+    if s.theme_name == usagi::config::THEME_NAMES[crate::classic::FAMILY as usize] {
+        std::mem::swap(&mut worn, &mut other);
+    }
+    ui.set_accent_index(worn);
+    ui.set_other_accent(other);
     ui.set_theme_family(
         usagi::config::THEME_NAMES
             .iter()
@@ -5278,6 +5345,7 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
             .unwrap_or(0) as i32,
     );
     crate::look::set_os_look(ui, cino_ui::prefs::os_look());
+    settle_library(ui);
     crate::look::push_choices(ui, s);
     crate::look::resolve(ui);
     ui.invoke_apply_native_theme();
@@ -5826,6 +5894,7 @@ pub(crate) fn gui_for_test_with_ui(
         unpacker: RefCell::default(),
         taskbar: RefCell::default(),
         land: RefCell::default(),
+        speeds: RefCell::default(),
         toast_clicks: std::sync::mpsc::channel().1,
         paths: engine.paths().clone(),
         browser_broken: RefCell::new(Vec::new()),
@@ -10553,6 +10622,48 @@ mod completion_open_tests {
             (saved.language.as_str(), saved.accent.as_str()),
             ("vi", "green")
         );
+    }
+
+    #[test]
+    fn classic_has_its_own_accent_and_lists() {
+        let f = a1_render_tests::fixture();
+        wire_appearance_changed(&f.ui, &f.g);
+        let mut settings = f.g.engine.settings();
+        settings.accent = "green".into();
+        settings.classic_accent = "purple".into();
+        settings.theme_name = "classic".into();
+        f.g.engine.update_settings(settings.clone()).unwrap();
+        push_settings_to_ui(&f.ui, &settings, None);
+        assert_eq!((f.ui.get_accent_index(), f.ui.get_other_accent()), (4, 1));
+        assert_eq!(f.ui.get_library(), LIBRARY_ALL);
+        refresh(&f.g);
+        let page = f.ui.global::<crate::ClassicPage>();
+        assert_eq!(page.get_total(), f.ids.len().to_string());
+
+        // Another accent is the one of Classic only.
+        f.ui.set_accent_index(3);
+        f.ui.invoke_appearance_changed();
+        let saved = f.g.engine.settings();
+        assert_eq!(
+            (saved.accent.as_str(), saved.classic_accent.as_str()),
+            ("green", "pink")
+        );
+
+        // One file fills the panel, none or two empty it.
+        for (chosen, shown) in [(1, true), (2, false), (0, false), (1, true)] {
+            f.g.selection.borrow_mut().selected = f.ids.iter().take(chosen).copied().collect();
+            refresh(&f.g);
+            assert_eq!(page.get_shown(), shown, "{chosen}");
+        }
+        assert!(!page.get_file().name.is_empty() && !page.get_folder().is_empty());
+
+        // The other themes have no such list.
+        f.ui.set_library(LIBRARY_UNFINISHED);
+        settings = f.g.engine.settings();
+        settings.theme_name = "paper".into();
+        push_settings_to_ui(&f.ui, &settings, None);
+        assert_eq!(f.ui.get_library(), LIBRARY_NOW);
+        assert_eq!((f.ui.get_accent_index(), f.ui.get_other_accent()), (1, 3));
     }
 
     #[test]

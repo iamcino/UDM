@@ -128,7 +128,7 @@ fn svg(drawing: &Drawing, seed: usize, look: Look, dark: bool, accent: Rgb) -> S
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">"#,
     );
     match look {
-        Look::Plain => {
+        Look::Plain | Look::Classic => {
             let [r, g, b] = accent;
             let accent = format!("#{r:02x}{g:02x}{b:02x}");
             let colour = own.unwrap_or(&accent);
@@ -372,6 +372,7 @@ impl Look {
             4 => Self::Ink,
             5 => Self::Wool,
             6 => Self::Lacquer,
+            7 => Self::Classic,
             _ => Self::Plain,
         }
     }
