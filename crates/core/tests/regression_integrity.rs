@@ -14,6 +14,10 @@ use usagi::{
     store::{RepresentationBound, SegmentState, Store, TaskRecord, TaskState},
 };
 
+/// Each step writes the task list through to the disk, and on a shared Windows
+/// runner that alone has taken 15 seconds. Only a real hang lasts this long.
+const PATIENCE: Duration = Duration::from_secs(60);
+
 fn engine(root: &Path) -> Engine {
     let paths = Paths {
         root: root.into(),
@@ -40,7 +44,7 @@ fn engine(root: &Path) -> Engine {
 }
 
 fn wait(engine: &Engine, id: u64) -> usagi::engine::TaskSnapshot {
-    let deadline = Instant::now() + Duration::from_secs(15);
+    let deadline = Instant::now() + PATIENCE;
     loop {
         let task = engine.task(id).unwrap();
         if task.state.is_terminal() {
@@ -62,7 +66,7 @@ fn server(
     let status = status.to_string();
     let handle = thread::spawn(move || {
         listener.set_nonblocking(true).unwrap();
-        let deadline = Instant::now() + Duration::from_secs(15);
+        let deadline = Instant::now() + PATIENCE;
         for index in 0..2 {
             let mut stream = loop {
                 match listener.accept() {
@@ -178,7 +182,7 @@ fn regression_range_ignored_falls_back_to_single_connection_and_completes() {
     );
     let server = thread::spawn(move || {
         listener.set_nonblocking(true).unwrap();
-        let deadline = Instant::now() + Duration::from_secs(15);
+        let deadline = Instant::now() + PATIENCE;
         let mut _head_count = 0;
         let mut get_count = 0;
         while get_count < 2 {
@@ -337,7 +341,7 @@ fn regression_zero_retry_budget_still_performs_range_fallback() {
     let url = format!("http://{}/file.bin", listener.local_addr().unwrap());
     let server = thread::spawn(move || {
         listener.set_nonblocking(true).unwrap();
-        let deadline = Instant::now() + Duration::from_secs(15);
+        let deadline = Instant::now() + PATIENCE;
         let mut get_count = 0;
         while get_count < 2 {
             let mut stream = loop {
