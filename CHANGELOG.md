@@ -2,6 +2,20 @@
 
 All notable changes to UDM are listed here. Vietnamese: [CHANGELOG.vi.md](CHANGELOG.vi.md).
 
+## 0.17.0
+
+### Changed
+
+- New theme **Classic**, light and dark: kinds of file on the left, the list in the middle, the chosen file on the right. Choose it in Settings, under Appearance.
+- When a download fails, UDM says why in plain words and what you can do.
+
+### Fixed
+
+- Resuming works with more servers. Before, a paused download from some of them started over.
+- Servers that allow only one connection no longer make a download fail.
+- A download stopped by a full disk goes on by itself once there is room.
+- A connection lost in the middle of a file no longer ends the download; UDM waits for the network and goes on.
+
 ## 0.16.1
 
 ### Fixed

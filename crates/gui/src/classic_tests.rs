@@ -234,12 +234,7 @@ fn rig(language: i32, theme: i32) -> Rig {
 }
 
 impl Rig {
-    fn draw(&self, name: &str) -> Vec<Rgb8Pixel> {
-        let folder = std::env::var_os("UDM_CLASSIC_RENDER_DIR").map(PathBuf::from);
-        let scale = folder
-            .as_ref()
-            .and_then(|_| std::env::var("UDM_CLASSIC_SCALE").ok()?.parse().ok())
-            .unwrap_or(1);
+    fn draw_at(&self, scale: u32) -> (u32, u32, Vec<Rgb8Pixel>) {
         self.window.dispatch_event(WindowEvent::ScaleFactorChanged {
             scale_factor: scale as f32,
         });
@@ -253,6 +248,16 @@ impl Rig {
             });
             crate::state::test_platform::settle_animations();
         }
+        (w, h, pixels)
+    }
+
+    fn draw(&self, name: &str) -> Vec<Rgb8Pixel> {
+        let folder = std::env::var_os("UDM_CLASSIC_RENDER_DIR").map(PathBuf::from);
+        let scale = folder
+            .as_ref()
+            .and_then(|_| std::env::var("UDM_CLASSIC_SCALE").ok()?.parse().ok())
+            .unwrap_or(1);
+        let (w, h, pixels) = self.draw_at(scale);
         if let Some(folder) = folder {
             std::fs::create_dir_all(&folder).unwrap();
             let bytes: Vec<u8> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
@@ -313,6 +318,69 @@ fn the_classic_page_draws() {
         r.draw(&format!("{name}-settings"));
         r.ui.set_view(4);
         r.draw(&format!("{name}-queues"));
+    }
+}
+
+/// The pictures of the README, with the names the others have.
+#[test]
+fn landing_classic_pictures() {
+    let Some(dir) = std::env::var_os("UDM_LANDING_RENDER_DIR").map(PathBuf::from) else {
+        return;
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    for (language, l) in [(0, "en"), (1, "vi")] {
+        let vi = language == 1;
+        let num = |s: &str| if vi { s.replace('.', ",") } else { s.into() };
+        for (theme, t) in [(0, "dark"), (1, "light")] {
+            let r = rig(language, theme);
+            r.ui.set_update_available(false);
+            let sizes = [
+                "6.2 GiB", "4.3 GiB", "910 MiB", "86 MiB", "348 MiB", "940 MiB", "2.4 MiB",
+                "18 MiB", "0.6 MiB",
+            ];
+            let names = [
+                "ubuntu-26.04-desktop-amd64.iso",
+                "New Year at home.mp4",
+                "VSCodeUserSetup-x64.exe",
+                "Lecture 12.pdf",
+                "Concert recording.flac",
+                "Mountain trip.zip",
+                "Rental agreement.docx",
+                "Spring poster.jpg",
+                "Guest list.xlsx",
+            ];
+            let mut rows = files();
+            for (row, (size, name)) in rows.iter_mut().zip(sizes.iter().zip(names)) {
+                row.total_text = num(size).into();
+                row.received_text = num("3.8 GiB").into();
+                if row.state == "downloading" {
+                    row.speed_text = num("18.4 MiB/s").into();
+                }
+                if !vi {
+                    row.name = name.into();
+                    row.host = row.host.replace("lop.", "school.").into();
+                    row.time_text = row.time_text.replace("28/12", "Dec 28").into();
+                    if row.state == "failed" {
+                        row.error_text = "Connection lost".into();
+                    }
+                }
+            }
+            let mut status = r.ui.get_status();
+            status.disk_free_text = num("517.0 GiB").into();
+            r.ui.set_status(status);
+            let page = r.ui.global::<ClassicPage>();
+            page.set_file(rows[0].clone());
+            page.set_summary(crate::classic::summary(3, 28.7 * 1_048_576.0, vi).into());
+            if !vi {
+                page.set_at_once("Up to 3 files at a time".into());
+                page.set_folder("D:\\Downloads".into());
+            }
+            r.ui.set_tasks(ModelRc::new(VecModel::from(rows)));
+            let (w, h, pixels) = r.draw_at(2);
+            let bytes: Vec<u8> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+            let file = dir.join(format!("theme-classic-{t}-{l}.png"));
+            image::save_buffer(file, &bytes, w, h, image::ColorType::Rgb8).unwrap();
+        }
     }
 }
 

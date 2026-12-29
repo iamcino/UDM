@@ -178,7 +178,7 @@ pub fn publish(g: &Rc<Gui>, ui: &crate::AppWindow, tasks: &[TaskSnapshot], chose
 }
 
 /// "3 files downloading, 28 MB/s" under the title of the list.
-fn summary(files: usize, speed: f64, vi: bool) -> String {
+pub(crate) fn summary(files: usize, speed: f64, vi: bool) -> String {
     let speed = crate::num::human_speed(speed);
     match (files, vi) {
         (0, true) => "Không có tệp nào đang tải".into(),
