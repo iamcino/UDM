@@ -280,16 +280,9 @@ impl ProbeInfo {
             .max(1) as u32
     }
 
-    /// Strong ETag for `If-Range`, or nothing.
-    ///
-    /// A weak tag is not a validator this engine will send. `Last-Modified`
-    /// is not either: the field stays on the probe as a hint and is never
-    /// copied into this return value.
+    /// What to send as `If-Range`, or nothing: see [`net::validator`].
     pub fn validator(&self) -> Option<String> {
-        self.etag
-            .as_deref()
-            .and_then(net::strong_etag)
-            .map(str::to_string)
+        net::validator(&self.headers)
     }
 
     pub(crate) fn from_headers(
@@ -1611,7 +1604,7 @@ mod tests {
     }
 
     #[test]
-    fn if_range_validator_is_a_strong_etag_or_nothing() {
+    fn a_weak_etag_and_a_date_of_unknown_age_are_no_validator() {
         let mut headers = HeaderMap::new();
         headers.insert(http::header::ETAG, "W/\"abc\"".parse().unwrap());
         headers.insert(

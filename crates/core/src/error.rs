@@ -11,8 +11,7 @@ use std::time::Duration;
 pub const RATE_LIMIT_RETRIES: u32 = 10;
 
 /// The app translates this text.
-const DISK_FULL: &str =
-    "the disk is full; free some space and resume, what was already downloaded is kept";
+const DISK_FULL: &str = "the disk is full; free some space, what was already downloaded is kept";
 
 /// Convenience alias.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
@@ -81,6 +80,10 @@ pub enum Error {
 
     #[error("no data received for {secs}s")]
     Stall { secs: u64 },
+
+    /// The answer stopped before the bytes it promised.
+    #[error("{0}")]
+    EndedEarly(String),
 
     #[error("operation timed out after {secs}s")]
     Timeout { secs: u64 },
@@ -164,6 +167,7 @@ impl Error {
                 | Error::Timeout { .. }
                 | Error::BudgetClientReopen
                 | Error::Http3(_)
+                | Error::EndedEarly(_)
                 | Error::Io(_)
                 | Error::IoPath { .. }
         ) || match self {
@@ -197,6 +201,22 @@ impl Error {
                 | Error::Finalize(_)
                 | Error::Unsupported(_)
         ) || matches!(self, Error::HttpStatus { status, .. } if (400..500).contains(status) && !matches!(status, 408 | 425 | 429))
+    }
+
+    /// Statuses servers give to one connection too many.
+    pub(crate) fn is_crowded(&self) -> bool {
+        matches!(
+            self,
+            Error::HttpStatus {
+                status: 403 | 503 | 509,
+                ..
+            }
+        )
+    }
+
+    pub(crate) fn is_disk_full(&self) -> bool {
+        matches!(self, Error::Io(source) | Error::IoPath { source, .. }
+            if source.kind() == std::io::ErrorKind::StorageFull)
     }
 
     /// Statuses a signed or session link answers with once it has expired.
@@ -257,10 +277,8 @@ impl Error {
     /// One-line description suitable for the UI's status column.
     pub fn short(&self) -> String {
         // Windows says it in its own words and with a code.
-        if let Error::Io(source) | Error::IoPath { source, .. } = self {
-            if source.kind() == std::io::ErrorKind::StorageFull {
-                return DISK_FULL.into();
-            }
+        if self.is_disk_full() {
+            return DISK_FULL.into();
         }
         let s = self.to_string();
         s.chars().take(160).collect()

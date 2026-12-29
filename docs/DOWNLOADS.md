@@ -21,7 +21,7 @@ To choose the name, folder, category or number of connections, leave the box emp
 
 What has arrived is kept in `<name>.udm.part` in the download folder. UDM continues only when the server confirms it is still the same file. If the server can't, UDM starts again from the beginning.
 
-When the network fails, UDM waits for it and goes on by itself, for up to 12 hours. A link that never answered is given up after a few minutes.
+When the network fails, UDM waits for it and goes on by itself, for up to 12 hours. A link that never answered is given up after a few minutes. When the disk is full, free some space and the download goes on by itself.
 
 If UDM closed or the PC restarted while files were downloading, UDM asks at the next start whether to continue. To continue without being asked, turn on **Continue downloads when UDM opens** in **Settings > Downloads**.
 

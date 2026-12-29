@@ -510,6 +510,47 @@ pub fn backoff(attempt: u32, base: Duration, cap: Duration) -> Duration {
 /// task for hours.
 pub const RETRY_AFTER_CAP: Duration = Duration::from_secs(300);
 
+/// Free and total bytes of the volume that holds the folder `path`. Free means
+/// free to this user.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub fn volume_space(path: &Path) -> Option<(u64, u64)> {
+    use std::os::windows::ffi::OsStrExt;
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    let (mut free, mut total) = (0u64, 0u64);
+    // SAFETY: `wide` ends with a zero, and both results outlive the call.
+    let ok = unsafe {
+        windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
+            wide.as_ptr(),
+            &mut free,
+            &mut total,
+            std::ptr::null_mut(),
+        )
+    };
+    (ok != 0).then_some((free, total))
+}
+
+#[cfg(unix)]
+#[allow(unsafe_code)]
+pub fn volume_space(path: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::ffi::OsStrExt;
+    let path = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
+    // SAFETY: zeroes are a valid `statvfs`, and `path` ends with a zero.
+    let (ok, st) = unsafe {
+        let mut st: libc::statvfs = std::mem::zeroed();
+        (libc::statvfs(path.as_ptr(), &mut st), st)
+    };
+    (ok == 0).then(|| {
+        let block = st.f_frsize as u64;
+        (st.f_bavail as u64 * block, st.f_blocks as u64 * block)
+    })
+}
+
+#[cfg(not(any(windows, unix)))]
+pub fn volume_space(_path: &Path) -> Option<(u64, u64)> {
+    None
+}
+
 /// Parse a `Retry-After` header value (RFC 9110): delta-seconds or an
 /// HTTP-date (IMF-fixdate). `now_unix` is the current Unix time in
 /// seconds, passed in so the parse is testable. The result is floored
@@ -528,7 +569,7 @@ pub fn parse_retry_after(value: &str, now_unix: u64) -> Option<Duration> {
 /// Unix epoch seconds for an IMF-fixdate (`Sun, 06 Nov 1994 08:49:37
 /// GMT`). The weekday name is not checked against the date; the
 /// numeric fields carry the instant.
-fn parse_imf_fixdate(value: &str) -> Option<u64> {
+pub(crate) fn parse_imf_fixdate(value: &str) -> Option<u64> {
     let mut parts = value.split_whitespace();
     let _weekday = parts.next()?;
     let day: u64 = parts.next()?.parse().ok()?;
@@ -678,10 +719,7 @@ mod tests {
 
     #[test]
     fn sanitize_filename_replaces_control_characters() {
-        assert_eq!(
-            sanitize_filename("a\u{0001}b\u{007f}c.txt"),
-            "a_b_c.txt"
-        );
+        assert_eq!(sanitize_filename("a\u{0001}b\u{007f}c.txt"), "a_b_c.txt");
     }
 
     #[test]

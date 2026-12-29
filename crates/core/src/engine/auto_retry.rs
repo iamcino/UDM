@@ -9,6 +9,9 @@
 //! intervals, and at once when the internet comes back. A link that never
 //! gave a byte while the internet works stays `Failed` after the quick ones.
 //!
+//! A task that filled the disk waits for room: it is tried once the rest of
+//! the file fits.
+//!
 //! Every other failure class (auth, checksum, storage, permanent) is left
 //! `Failed`: retrying cannot fix those.
 //!
@@ -63,13 +66,19 @@ struct Track {
     received: u64,
     /// When the next automatic retry is due.
     due: Option<Instant>,
+    /// It waits for room on the disk.
+    full: bool,
 }
+
+/// How often a full disk is asked for its room.
+const ROOM: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Default)]
 pub struct AutoRetry {
     tasks: HashMap<u64, Track>,
     /// The last clear answer to "is the internet there".
     online: Option<bool>,
+    room_asked: Option<Instant>,
 }
 
 impl AutoRetry {
@@ -94,7 +103,9 @@ impl AutoRetry {
             since: now,
             received,
             due: None,
+            full: false,
         });
+        track.full = false;
         if received > track.received {
             track.used = 0;
             track.since = now;
@@ -108,6 +119,41 @@ impl AutoRetry {
         }
         track.due = Some(now + pause(track.used));
         Some(track.used + 1)
+    }
+
+    /// The disk has no room for the rest of a task with `received` bytes.
+    pub fn wait_for_room(&mut self, id: u64, received: u64) {
+        let track = Track {
+            used: 0,
+            since: crate::util::now_mono(),
+            received,
+            due: None,
+            full: true,
+        };
+        self.tasks.insert(id, track);
+    }
+
+    /// Tasks whose disk is to be asked at `now`.
+    pub fn rooms_to_ask(&mut self, now: Instant) -> Vec<u64> {
+        let early = |at: Instant| now.saturating_duration_since(at) < ROOM;
+        if self.room_asked.is_some_and(early) {
+            return Vec::new();
+        }
+        let full: Vec<u64> = self
+            .tasks
+            .iter()
+            .filter_map(|(id, track)| track.full.then_some(*id))
+            .collect();
+        self.room_asked = (!full.is_empty()).then_some(now);
+        full
+    }
+
+    /// The rest of the task fits now.
+    pub fn has_room(&mut self, id: u64, now: Instant) {
+        if let Some(track) = self.tasks.get_mut(&id) {
+            track.full = false;
+            track.due = Some(now);
+        }
     }
 
     /// What the system says about the internet. When it comes back, every
@@ -146,6 +192,7 @@ impl AutoRetry {
     pub fn disarm_all(&mut self) {
         for track in self.tasks.values_mut() {
             track.due = None;
+            track.full = false;
         }
     }
 
@@ -217,6 +264,23 @@ mod tests {
             None
         );
         assert!(r.take_due(now + AUTO_RETRY_DELAY).is_empty());
+    }
+
+    #[test]
+    fn a_full_disk_is_asked_now_and_then_until_it_has_room() {
+        let mut r = AutoRetry::default();
+        let now = Instant::now();
+        r.wait_for_room(5, 100);
+        assert!(!r.is_pending(5));
+        assert_eq!(r.rooms_to_ask(now), vec![5]);
+        assert!(r.rooms_to_ask(now + ROOM / 2).is_empty());
+        assert_eq!(r.rooms_to_ask(now + ROOM), vec![5]);
+        r.has_room(5, now + ROOM);
+        assert_eq!(r.take_due(now + ROOM), vec![(5, 1)]);
+        assert!(r.rooms_to_ask(now + ROOM * 3).is_empty());
+        r.wait_for_room(5, 100);
+        r.forget(5);
+        assert!(r.rooms_to_ask(now + ROOM * 5).is_empty());
     }
 
     #[test]

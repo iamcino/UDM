@@ -763,6 +763,8 @@ pub(crate) struct SharedState {
     pub(super) cleanup: Mutex<CleanupState>,
     /// Automatic retries after a network failure (`Settings::auto_retry`).
     pub(super) auto_retry: Mutex<auto_retry::AutoRetry>,
+    /// Free bytes that a test wants every disk to have.
+    pretended_room: Mutex<Option<u64>>,
     managed: managed::Managed,
     queue_runs: queue_run::QueueRuns,
 }
@@ -778,8 +780,24 @@ impl std::fmt::Debug for SharedState {
 impl SharedState {
     /// A task was just published `Failed`: arm an automatic retry when the
     /// failure is a network one and the setting is on.
-    pub(super) fn arm_auto_retry(&self, id: u64, class: retry::FailureClass, received: u64) {
+    pub(super) fn arm_auto_retry(&self, cell: &TaskCell, error: &Error) {
+        let id = cell.id;
+        let received = cell.received.load(Ordering::Relaxed);
         let enabled = self.settings.read().auto_retry;
+        if enabled && error.is_disk_full() && self.has_room(cell) == Some(false) {
+            self.auto_retry.lock().wait_for_room(id, received);
+            self.log(
+                LogLevel::Info,
+                format!("#{id} goes on by itself once the disk has room"),
+            );
+            return;
+        }
+        let class = match error {
+            // This server's certificate was fine a moment ago: more likely a
+            // network that wants a sign-in first than a server to distrust.
+            Error::Tls(_) if received > 0 => retry::FailureClass::Transport,
+            _ => retry::FailureClass::of(error),
+        };
         let armed = self
             .auto_retry
             .lock()
@@ -793,6 +811,22 @@ impl SharedState {
                 ),
             );
         }
+    }
+
+    /// Whether the rest of a file fits where its partial is.
+    fn has_room(&self, cell: &TaskCell) -> Option<bool> {
+        /// Left over for everything else on the disk, the task list included.
+        const SPARE: u64 = 64 * 1024 * 1024;
+        let (part, total) = {
+            let record = cell.record.read();
+            (record.part_path(), record.total_size.unwrap_or(0))
+        };
+        let free = match *self.pretended_room.lock() {
+            Some(free) => free,
+            None => util::volume_space(part.parent()?)?.0,
+        };
+        let rest = total.saturating_sub(cell.received.load(Ordering::Relaxed));
+        Some(free >= rest.saturating_add(SPARE))
     }
 
     pub(super) fn auto_retry_in(&self, id: u64) -> Option<Duration> {
@@ -1702,6 +1736,7 @@ impl EngineBuilder {
             persistence: Mutex::new(()),
             cleanup: Mutex::new(CleanupState::new()),
             auto_retry: Mutex::new(auto_retry::AutoRetry::default()),
+            pretended_room: Mutex::new(None),
             worker_fault: Mutex::new(None),
             worker_faults_fired: AtomicU32::new(0),
             managed,
@@ -2122,6 +2157,12 @@ impl Engine {
         self.require(id)?;
         let _ = self.cmd.send(Command::Pause(id));
         Ok(())
+    }
+
+    /// For tests: every disk has this much room.
+    #[doc(hidden)]
+    pub fn pretend_room(&self, free: Option<u64>) {
+        *self.state.pretended_room.lock() = free;
     }
 
     pub fn resume(&self, id: u64) -> Result<()> {
@@ -2627,6 +2668,12 @@ fn auto_retry_tick(state: &Arc<SharedState>, now: Instant) {
         if !state.settings.read().auto_retry {
             retry.disarm_all();
             return;
+        }
+        for id in retry.rooms_to_ask(now) {
+            let room = state.cell(id).and_then(|cell| state.has_room(&cell));
+            if room != Some(false) {
+                retry.has_room(id, now);
+            }
         }
         // Asked only while something waits, or to learn that it can.
         if retry.is_tracking() {

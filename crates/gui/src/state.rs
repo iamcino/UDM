@@ -3179,7 +3179,7 @@ pub(crate) fn error_text(s: &TaskSnapshot, vietnamese: bool) -> String {
     let reason = if vietnamese {
         crate::i18n::reason(error, |key| crate::i18n::vi(key).to_string())
     } else {
-        error.to_string()
+        crate::why::plain(error, str::to_string).unwrap_or_else(|| error.to_string())
     };
     match s.retry_in {
         Some(wait) => format!("{} \u{b7} {reason}", retry_text(wait, vietnamese)),
@@ -3746,45 +3746,8 @@ pub(crate) fn glyph_for(name: &str) -> &'static str {
 
 /// (free bytes, total bytes) of the volume that holds `path`; (0, 0) if the
 /// OS call fails, which the UI renders as "measuring…".
-#[cfg(windows)]
 pub(crate) fn disk_stats(path: &std::path::Path) -> (u64, u64) {
-    use std::os::windows::ffi::OsStrExt;
-    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
-    let (mut free_to_caller, mut total, mut total_free) = (0u64, 0u64, 0u64);
-    let ok = unsafe {
-        windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
-            wide.as_ptr(),
-            &mut free_to_caller,
-            &mut total,
-            &mut total_free,
-        )
-    };
-    if ok == 0 {
-        (0, 0)
-    } else {
-        (total_free, total)
-    }
-}
-
-#[cfg(unix)]
-pub(crate) fn disk_stats(path: &std::path::Path) -> (u64, u64) {
-    use std::os::unix::ffi::OsStrExt;
-    let Ok(c) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
-        return (0, 0);
-    };
-    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
-    if unsafe { libc::statvfs(c.as_ptr(), &mut st) } != 0 {
-        return (0, 0);
-    }
-    (
-        st.f_bavail as u64 * st.f_frsize as u64,
-        st.f_blocks as u64 * st.f_frsize as u64,
-    )
-}
-
-#[cfg(not(any(windows, unix)))]
-pub(crate) fn disk_stats(_path: &std::path::Path) -> (u64, u64) {
-    (0, 0)
+    usagi::util::volume_space(path).unwrap_or((0, 0))
 }
 
 // ------------------------------------------------------------------ actions

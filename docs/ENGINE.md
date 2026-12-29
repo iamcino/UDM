@@ -116,17 +116,22 @@ used; it does not prove a particular physical connection count.
 Reuse of saved coverage needs a `RepresentationBound`. The binding includes:
 
 - the exact final URL;
-- a strong ETag, preserved verbatim;
+- a strong ETag, or the Last-Modified date where there is none, verbatim;
 - total size when known;
 - the current header scope (`HEADER_SCOPE_NONE`), with acceptable `Vary`
   semantics and identity content coding.
 
-A weak ETag is not promoted to a strong one. Last-Modified remains metadata
-and is **never** used as the `If-Range` validator. A new probe must match the
-binding, and each bound GET response is checked again for final URL, ETag,
-length and header scope before its bytes can extend coverage.
+A weak ETag is not promoted to a strong one. A Last-Modified date binds, and
+is sent as `If-Range`, only when the answer carries a `Date` at least a minute
+later, which is when RFC 9110 (8.8.2.2) calls it strong. `Vary` may name
+`Accept-Encoding` and the CORS request fields, which Usagi never sends. A new
+probe must match the binding, and each bound GET response is checked again for
+final URL, ETag or date, length and header scope before its bytes can extend
+coverage. One answer may name another version: the first one, when it brings
+the whole file and nothing is here yet. The task then keeps that version, so
+servers behind one name that name the same file differently still finish.
 
-Without a strong ETag, a known total, range support, identity coding and a
+Without a binding, a known total, range support, identity coding and a
 clean Vary still plan `segments_planned` segments. A `Content-Range` total
 that is not the probed total fails that segment and the restart is stored
 as one stream (`segments_planned = 1`); the mismatched bytes are not
@@ -214,7 +219,7 @@ waiting in it.
 Downloads often end up on a signed address that stops working after a while.
 When such an address answers 401, 403, 404 or 410, Usagi asks the original link
 for a fresh one. If the original link has expired too, **Replace link** gives
-the task a new one. Either way the strong ETag and the size must still match
+the task a new one. Either way the ETag or date and the size must still match
 before saved bytes are reused; a different file is refused and the partial kept.
 
 On resume, Usagi probes again and compares the representation before
@@ -270,7 +275,12 @@ In the app a task whose attempts are spent is tried again by
 intervals of up to 5 minutes for as long as 12 hours without a new byte.
 The long wait needs something to wait for: bytes already here, or Windows
 saying that the internet is out. When Windows says it is back, every waiting
-task is tried at once.
+task is tried at once. A task that filled the disk is tried again when the
+rest of the file and 64 MiB fit.
+
+A server may allow one address only so many connections and answer the rest
+with 403, 503 or 509. Those ranges wait until a connection that works has
+ended, so the file still arrives, over fewer connections.
 
 Generation fencing ensures late worker success/failure cannot overwrite a
 new attempt's state. UI actions use engine capabilities rather than guessing

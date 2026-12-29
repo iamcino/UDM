@@ -59,8 +59,8 @@ pub fn etag(headers: &HeaderMap) -> Option<String> {
     header_str(headers, &ETAG)
 }
 
-/// `Last-Modified` verbatim. It stays a stored hint. It is not an `If-Range`
-/// validator: a clock value is not a representation identity.
+/// `Last-Modified` verbatim. Without a strong ETag it can still tell two
+/// versions apart; see [`validator`].
 pub fn last_modified(headers: &HeaderMap) -> Option<String> {
     header_str(headers, &LAST_MODIFIED)
 }
@@ -92,6 +92,29 @@ pub fn strong_etag(raw: &str) -> Option<&str> {
     }
 }
 
+/// What names this version of the file in `If-Range`, and in what a task keeps
+/// between two runs: the strong ETag, or else the date of the file. A date
+/// counts when the answer is at least a minute younger (RFC 9110, 8.8.2.2):
+/// the file could change twice within the second that a fresh date names.
+pub fn validator(headers: &HeaderMap) -> Option<String> {
+    if let Some(strong) = etag(headers).as_deref().and_then(strong_etag) {
+        return Some(strong.to_string());
+    }
+    let changed = last_modified(headers)?;
+    let seconds = |text: &str| crate::util::parse_imf_fixdate(text);
+    let answered = seconds(&header_str(headers, &http::header::DATE)?)?;
+    (seconds(&changed)?.checked_add(60)? <= answered).then_some(changed)
+}
+
+/// Whether an answer with these headers is of the version that `kept` names.
+pub fn is_version(kept: &str, etag: Option<&str>, last_modified: Option<&str>) -> bool {
+    let observed = match crate::util::parse_imf_fixdate(kept) {
+        Some(_) => last_modified.map(str::trim),
+        None => etag.and_then(strong_etag),
+    };
+    observed == Some(kept)
+}
+
 /// `Content-Encoding` absent, empty, or only `identity` (possibly repeated).
 /// Any other coding, including `gzip` beside `identity`, is not identity.
 pub fn content_coding_is_identity(value: Option<&str>) -> bool {
@@ -104,8 +127,9 @@ pub fn content_coding_is_identity(value: Option<&str>) -> bool {
     }
 }
 
-/// `Vary` absent, empty, or listing only `Accept-Encoding` may bind with
-/// header scope `none`. Any other field, or `*`, may not.
+/// `Vary` absent, empty, or listing only `Accept-Encoding` and what a page
+/// asks with (CORS, which this engine never sends) may bind with header scope
+/// `none`. Any other field, or `*`, may not.
 pub fn vary_allows_none_scope(value: Option<&str>) -> bool {
     match value {
         None => true,
@@ -113,7 +137,16 @@ pub fn vary_allows_none_scope(value: Option<&str>) -> bool {
             .split(',')
             .map(str::trim)
             .filter(|part| !part.is_empty())
-            .all(|part| part.eq_ignore_ascii_case("accept-encoding")),
+            .all(|part| {
+                [
+                    "accept-encoding",
+                    "origin",
+                    "access-control-request-headers",
+                    "access-control-request-method",
+                ]
+                .iter()
+                .any(|field| part.eq_ignore_ascii_case(field))
+            }),
     }
 }
 
@@ -233,6 +266,31 @@ mod tests {
     }
 
     #[test]
+    fn a_date_names_a_version_only_when_it_is_old_enough() {
+        let old = "Mon, 28 Dec 2026 07:59:00 GMT";
+        let fresh = "Mon, 28 Dec 2026 07:59:01 GMT";
+        let now = ("date", "Mon, 28 Dec 2026 08:00:00 GMT");
+        let of = |date| {
+            validator(&headers(&[
+                now,
+                ("last-modified", date),
+                ("etag", "W/\"a\""),
+            ]))
+        };
+        assert_eq!(of(old).as_deref(), Some(old));
+        assert_eq!(of(fresh), None);
+        assert_eq!(validator(&headers(&[("last-modified", old)])), None);
+        let both = headers(&[now, ("last-modified", old), ("etag", "\"a\"")]);
+        assert_eq!(validator(&both).as_deref(), Some("\"a\""));
+
+        assert!(is_version(old, Some("\"b\""), Some(old)));
+        assert!(!is_version(old, None, Some(fresh)));
+        assert!(!is_version(old, None, None));
+        assert!(is_version("\"a\"", Some("\"a\""), None));
+        assert!(!is_version("\"a\"", Some("W/\"a\""), Some(old)));
+    }
+
+    #[test]
     fn identity_coding_and_vary_scope() {
         assert!(content_coding_is_identity(None));
         assert!(content_coding_is_identity(Some("identity")));
@@ -244,6 +302,9 @@ mod tests {
         assert!(vary_allows_none_scope(Some("Accept-Encoding")));
         assert!(vary_allows_none_scope(Some(
             "accept-encoding, Accept-Encoding"
+        )));
+        assert!(vary_allows_none_scope(Some(
+            "Origin, Access-Control-Request-Method"
         )));
         assert!(!vary_allows_none_scope(Some("*")));
         assert!(!vary_allows_none_scope(Some("Accept-Encoding, User-Agent")));

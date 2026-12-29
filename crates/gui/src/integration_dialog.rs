@@ -2061,7 +2061,8 @@ fn append_probe_error(line: String, view: SizeView, error: Option<&str>) -> Stri
 }
 
 fn size_line_with_error(g: &Gui, view: SizeView, error: Option<&str>) -> String {
-    append_probe_error(size_line(g, view), view, error)
+    let why = error.map(|error| crate::i18n::reason(error, |key| tr(g, key)));
+    append_probe_error(size_line(g, view), view, why.as_deref())
 }
 
 fn copy_url(g: &Gui) {
