@@ -2,6 +2,20 @@
 
 Các thay đổi đáng chú ý của UDM. Tiếng Anh: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.17.0
+
+### Thay đổi
+
+- Theme mới **Classic**, có bản sáng và bản tối: loại tệp bên trái, danh sách ở giữa, tệp đang chọn bên phải. Chọn trong Cài đặt, mục Giao diện.
+- Khi tải lỗi, UDM nói rõ lý do bằng lời dễ hiểu và cách xử lý.
+
+### Sửa lỗi
+
+- Tải tiếp được với nhiều máy chủ hơn. Trước đây, với một số máy chủ, tạm dừng rồi tải tiếp thì phải tải lại từ đầu.
+- Máy chủ chỉ cho một kết nối không còn làm lượt tải báo lỗi.
+- Lượt tải dừng vì đầy ổ đĩa sẽ tự tải tiếp khi có đủ chỗ trống.
+- Mất kết nối giữa chừng không còn làm hỏng lượt tải, UDM đợi có mạng rồi tải tiếp.
+
 ## 0.16.1
 
 ### Sửa lỗi

@@ -61,6 +61,12 @@ Every running file is a band in the landscape, as thick as the file is fast. The
 </tr>
 </table>
 
+## Classic
+
+For a plain window: kinds of file on the left, the list in the middle, the chosen file on the right.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-classic-dark-en.png"><img src="docs/screenshots/theme-classic-light-en.png" alt="Classic"></picture>
+
 ## Get started
 
 1. Download `UDM-<version>-setup.exe` from [GitHub](https://github.com/iamcino/udm/releases/latest) or [GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe) and run it. To use UDM without installing, take `portable.zip`.

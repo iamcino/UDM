@@ -61,6 +61,12 @@ Mỗi tệp đang tải là một dải trong phong cảnh, dày theo tốc đ�
 </tr>
 </table>
 
+## Classic
+
+Dành cho ai thích cửa sổ quen thuộc: loại tệp bên trái, danh sách ở giữa, tệp đang chọn bên phải.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/theme-classic-dark-vi.png"><img src="docs/screenshots/theme-classic-light-vi.png" alt="Classic"></picture>
+
 ## Bắt đầu
 
 1. Tải `UDM-<phiên bản>-setup.exe` từ [GitHub](https://github.com/iamcino/udm/releases/latest) hoặc [GitLab](https://gitlab.com/cino-group/udm/-/releases/permalink/latest/downloads/UDM-setup.exe) rồi chạy. Không muốn cài thì lấy bản `portable.zip`.
