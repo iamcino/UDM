@@ -88,7 +88,8 @@ fn every_choice_is_a_theme_of_udm() {
         "cinder",
     ];
     assert_eq!(names, want);
-    for (family, name) in usagi::config::THEME_NAMES.iter().enumerate() {
+    // The last one, Classic, is no material and is not offered here.
+    for (family, name) in usagi::config::THEME_NAMES[..7].iter().enumerate() {
         assert_eq!(super::theme_name(super::kind_of(family as i32)), *name);
     }
 }

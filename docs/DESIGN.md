@@ -122,6 +122,22 @@ The tray shows the rabbit of the theme. The icon of the program itself, on the
 taskbar, in Explorer, in notices and in setup, is always the Cinder rabbit. See
 [assets/logo](../crates/gui/assets/logo/README.md).
 
+### Classic
+
+The one theme without a material, for people who want a plain good tool. It
+takes its finish from the kit (`Theme.classic`) and has a layout of its own in
+`ui/views/classic.slint`: a side list with the kinds of file, the table, and a
+panel with the chosen file. The table is the same `DownloadsView`, so keys,
+selection and the right-click menu do not differ. `src/classic.rs` fills the
+panel, and draws files as files from `assets/files`.
+
+- It keeps an accent of its own (`classic_accent`), blue at first.
+- The button for a waiting update stands at the foot of the side list.
+- With large text the size leaves the table; the panel still has it.
+- A contrast theme takes the finish away and leaves the layout.
+- Setup wears Porcelain for it, because the rabbit there works a material.
+- The extension has no Classic yet and shows Porcelain.
+
 Header and rows read one column struct and one alignment table, so they
 cannot drift. Icon-only controls always carry a tooltip. A row has one
 delete, **Move to Recycle Bin**; **Remove from List** keeps the file and

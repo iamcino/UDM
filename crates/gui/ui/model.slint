@@ -33,6 +33,7 @@ export struct TaskRow {
     section: string,      // heading above this row ("Done today", a date), or empty
     band: int,            // 1 and up: it has a band in the speed landscape
     band-color: color,
+    time-text: string,    // Classic: what is left, or when it was done
 }
 
 // A1 menu-bar enablement. Every field is projected by the same Rust action

@@ -1,0 +1,770 @@
+// The Classic theme: a side list, the table and a panel with the chosen file,
+// the way good desktop tools have looked for thirty years. The table is
+// DownloadsView; the parts around it and the cells of its rows are here.
+
+import { Theme, Fluent, Icon, IconData, IconTile, UpdateButton, ClassicKey, Motion } from "@cino-ui";
+import { UdmState } from "../state.slint";
+import { I18n } from "../i18n.slint";
+import { UdmMark } from "../brand.slint";
+import { TaskRow, CategoryNav } from "../model.slint";
+import { ClassicPage } from "../classic_state.slint";
+import { ActionButton, ToolbarField, CinoScrollView } from "../widgets.slint";
+import { CaptionParts } from "../shell.slint";
+
+// White glyphs of the tiles, on a 20-unit grid.
+global Marks {
+    out property <IconData> tray: { glyph: "M5.2 3h9.6a1.2 1.2 0 0 1 1.2.9L17.5 10h-4a1 1 0 0 0-1 .8 2.55 2.55 0 0 1-5 0 1 1 0 0 0-1-.8h-4L4 3.9A1.2 1.2 0 0 1 5.2 3ZM2.5 11.5h3.7a4 4 0 0 0 7.6 0h3.7v4A1.5 1.5 0 0 1 16 17H4a1.5 1.5 0 0 1-1.5-1.5Z" };
+    out property <IconData> note: { glyph: "M7 4.6a1 1 0 0 1 .8-1l7-1.4a1 1 0 0 1 1.2 1V13.2a2.6 2.2 0 1 1-1.6-2V6.2L8.6 7.4v7.8a2.6 2.2 0 1 1-1.6-2Z" };
+    out property <IconData> film: { glyph: "M4.5 3.5h11A1.5 1.5 0 0 1 17 5v10a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 15V5a1.5 1.5 0 0 1 1.5-1.5ZM8.2 6.8v6.4l5-3.2Z" };
+    out property <IconData> photo: { glyph: "M4.5 3.5h11A1.5 1.5 0 0 1 17 5v10a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 15V5a1.5 1.5 0 0 1 1.5-1.5ZM13.5 5.8a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8ZM5 14.5h10l-3-3.6-1.7 1.7L7.8 9Z" };
+    out property <IconData> box: { glyph: "M10 2.2 16.8 5.4 10 8.7 3.2 5.4ZM2.6 6.8l6.7 3.2v7.7L3.3 14.9a1.2 1.2 0 0 1-.7-1.1ZM17.4 6.8v7a1.2 1.2 0 0 1-.7 1.1l-6 2.8V10Z" };
+    out property <IconData> disc: { glyph: "M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15ZM10 7.6a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8Z" };
+    out property <IconData> zip: { glyph: "M4 3h12a1 1 0 0 1 1 1v2.5a.5.5 0 0 1-.5.5h-13a.5.5 0 0 1-.5-.5V4a1 1 0 0 1 1-1ZM3.8 8.2h12.4v7.3a1.5 1.5 0 0 1-1.5 1.5H5.3a1.5 1.5 0 0 1-1.5-1.5ZM8 10.2v1.6h4v-1.6Z" };
+
+    public pure function of(id: string) -> IconData {
+        if (id == "music") { return root.note; }
+        if (id == "videos") { return root.film; }
+        if (id == "images") { return root.photo; }
+        if (id == "archives") { return root.zip; }
+        if (id == "programs") { return root.box; }
+        if (id == "disk-images") { return root.disc; }
+        if (id == "documents") { return Fluent.document-filled; }
+        return Fluent.folder-filled;
+    }
+    public pure function tone(id: string) -> color {
+        if (id == "music") { return #c93c78; }
+        if (id == "videos") { return #a04ac0; }
+        if (id == "images") { return #20808a; }
+        if (id == "archives") { return #8c6a2f; }
+        if (id == "programs") { return #5a63c8; }
+        if (id == "disk-images") { return #4a7488; }
+        if (id == "documents") { return #b5670f; }
+        return #6f727e;
+    }
+}
+
+component Heading inherits Text {
+    color: Theme.label2;
+    font-size: 12px * UdmState.text-scale;
+    font-weight: 600;
+    vertical-alignment: center;
+    height: 26px + Theme.line-grow;
+    x: 8px;
+    overflow: elide;
+}
+
+component SideRow inherits Rectangle {
+    in property <IconData> icon;
+    in property <color> tone;
+    // Without a tile the glyph stands in the colour of words.
+    in property <bool> plain;
+    in property <string> label;
+    in property <string> count;
+    in property <bool> current;
+    callback clicked();
+    height: 30px + Theme.line-grow;
+    border-radius: Theme.r-control;
+    background: root.current ? Theme.sidebar-sel : touch.has-hover ? Theme.sidebar-sel.with-alpha(0.6 * Theme.sidebar-sel.alpha) : transparent;
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: UdmState.accent-ring;
+    accessible-role: tab;
+    accessible-label: root.count == "" ? root.label : root.label + ", " + root.count;
+    accessible-item-selected: root.current;
+    accessible-action-default => { root.clicked(); }
+    if !root.plain: IconTile {
+        x: 8px;
+        y: (parent.height - self.height) / 2;
+        size: 20px;
+        icon: root.icon;
+        tone: root.tone;
+    }
+    if root.plain: Icon {
+        x: 9px;
+        y: (parent.height - self.height) / 2;
+        width: 18px;
+        height: 18px;
+        icon: root.icon;
+        color: Theme.label2;
+    }
+    Text {
+        x: 37px;
+        width: parent.width - self.x - (root.count == "" ? 8px : number.width + 16px);
+        height: 100%;
+        text: root.label;
+        color: Theme.label;
+        font-size: 13px * UdmState.text-scale;
+        font-weight: root.current ? 500 : 400;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    number := Text {
+        x: parent.width - self.width - 8px;
+        width: self.preferred-width;
+        height: 100%;
+        text: root.count;
+        color: root.current ? Theme.label : Theme.label2;
+        font-size: 12px * UdmState.text-scale;
+        vertical-alignment: center;
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component ClassicSide inherits Rectangle {
+    in property <int> view;
+    in property <int> library;
+    in-out property <string> category;
+    in property <[CategoryNav]> category-nav;
+    in property <string> waiting;
+    in property <string> free-text;
+    in property <float> disk-fraction;
+    in property <string> update;
+    callback go(int, int);
+    callback install-update();
+    background: Theme.sidebar-bg;
+    clip: true;
+    Rectangle { x: parent.width - 1px; width: 1px; background: Theme.sidebar-edge; }
+    VerticalLayout {
+        padding-left: 10px;
+        padding-bottom: 10px;
+        // The scroll bar has the margin for itself.
+        CinoScrollView {
+            gutter: 10px;
+            vertical-stretch: 1;
+            min-height: 0px;
+            VerticalLayout {
+                alignment: start;
+                Heading { text: I18n.tr("Download list"); }
+                SideRow {
+                    icon: Marks.tray; tone: #4b74c9; label: I18n.tr("All"); count: ClassicPage.total;
+                    current: root.view == 0 && root.category == "" && (root.library == 0 || root.library == 5);
+                    clicked => { root.go(0, 0); }
+                }
+                SideRow {
+                    icon: Fluent.download-filled; tone: #1a6fd0; label: I18n.tr("Downloading"); count: ClassicPage.unfinished;
+                    current: root.view == 0 && root.category == "" && root.library == 4;
+                    clicked => { root.go(0, 4); }
+                }
+                SideRow {
+                    icon: Fluent.checkmark-filled; tone: #2a8a4e; label: I18n.tr("Completed"); count: ClassicPage.finished;
+                    current: root.view == 0 && root.category == "" && root.library == 2;
+                    clicked => { root.go(0, 2); }
+                }
+                SideRow {
+                    icon: Fluent.list-filled; tone: #6f727e; label: I18n.tr("Queues"); count: root.waiting;
+                    current: root.view == 4;
+                    clicked => { root.go(4, root.library); }
+                }
+                Rectangle { height: 8px; }
+                Heading { text: I18n.tr("File types"); }
+                // The first is "All"; kinds 1 and 2 are statuses.
+                for item in root.category-nav: Rectangle {
+                    property <bool> wanted: item.kind == 0 && item.id != "";
+                    height: self.wanted ? 30px + Theme.line-grow : 0px;
+                    if self.wanted: SideRow {
+                        width: 100%;
+                        icon: Marks.of(item.id);
+                        tone: Marks.tone(item.id);
+                        label: item.label;
+                        count: item.badge;
+                        current: root.view == 0 && root.category == item.id;
+                        clicked => { root.go(0, 0); root.category = item.id; }
+                    }
+                }
+            }
+        }
+        if root.update != "": VerticalLayout {
+            vertical-stretch: 0;
+            padding: 2px;
+            padding-right: 12px;
+            padding-top: 10px;
+            UpdateButton {
+                version: root.update;
+                update => { root.install-update(); }
+            }
+        }
+        VerticalLayout {
+            vertical-stretch: 0;
+            padding: 8px;
+            padding-right: 18px;
+            padding-top: 12px;
+            padding-bottom: 10px;
+            spacing: 6px;
+            Text {
+                vertical-stretch: 0;
+                text: root.free-text == "" ? "" : I18n.tr("Free space") + ": " + root.free-text;
+                color: Theme.label2;
+                font-size: 12px * UdmState.text-scale;
+                overflow: elide;
+            }
+            Rectangle {
+                height: 5px;
+                border-radius: 2.5px;
+                background: Theme.label.with-alpha(0.14);
+                clip: true;
+                Rectangle {
+                    x: 0px;
+                    width: parent.width * clamp(root.disk-fraction, 0, 1);
+                    border-radius: 2.5px;
+                    background: root.disk-fraction > 0.9 ? UdmState.warn : Theme.dark ? #9a9aa3 : #7d7d87;
+                }
+            }
+        }
+        HorizontalLayout {
+            vertical-stretch: 0;
+            padding-right: 10px;
+            SideRow {
+                plain: true;
+                icon: Fluent.settings;
+                label: I18n.tr("Settings");
+                clicked => { root.go(2, root.library); }
+            }
+        }
+    }
+}
+
+// Three keys in one: go on, pause, take off the list.
+component JoinedKey inherits Rectangle {
+    in property <IconData> icon;
+    in property <string> tip;
+    in property <bool> live;
+    in property <bool> first;
+    callback clicked();
+    width: 34px;
+    accessible-role: button;
+    accessible-label: root.tip;
+    accessible-enabled: root.live;
+    accessible-action-default => { if (root.live) { root.clicked(); } }
+    Rectangle {
+        x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
+        border-radius: Theme.r-control - 1px;
+        background: !root.live ? transparent : touch.pressed ? Theme.label.with-alpha(0.12) : touch.has-hover ? Theme.label.with-alpha(0.06) : transparent;
+        border-width: fs.has-focus ? 2px : 0px;
+        border-color: UdmState.accent-ring;
+    }
+    if !root.first: Rectangle { x: 0px; y: 1px; width: 1px; height: parent.height - 2px; background: Theme.separator; }
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 17px;
+        height: 17px;
+        icon: root.icon;
+        color: root.live ? Theme.label2 : Theme.high-contrast ? Theme.contrast-colors.gray-text : Theme.label2.with-alpha(0.38);
+    }
+    fs := FocusScope {
+        enabled: root.live;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea { enabled: root.live; clicked => { root.clicked(); } }
+    Tooltip { text: @markdown("\{root.tip}"); }
+}
+
+// The strip over the page: the name of the app over the side list, then the
+// title of the list and what can be done.
+export component ClassicBar inherits Rectangle {
+    in property <int> view;
+    in property <string> title;
+    in property <length> side;
+    in property <length> panel;
+    // Room of the window's own buttons at the right.
+    in property <length> buttons;
+    in property <int> filter-focus-token;
+    in-out property <string> filter;
+    in property <bool> can-go;
+    in property <bool> goes-again;
+    in property <bool> can-pause;
+    in property <bool> can-remove;
+    callback add();
+    callback go-on();
+    callback pause();
+    callback remove();
+    out property <bool> holds-focus: false;
+    out property <CaptionParts> parts: {
+        left: 0,
+        left-end: 0,
+        right-end: root.view == 0 ? (root.width - right.x - right.width) / 1px : 0,
+        right: root.view == 0 ? (root.width - right.x) / 1px : 0,
+    };
+    // Under the drag strip, so that the title does not stand in the way.
+    UdmMark { x: 15px; y: 11px; width: 24px; height: 24px; accessible-role: image; accessible-label: "UDM"; }
+    Text {
+        x: 47px;
+        y: 0px;
+        height: parent.height;
+        text: "UDM";
+        color: Theme.label;
+        font-size: 14px * UdmState.text-scale;
+        font-weight: 600;
+        vertical-alignment: center;
+    }
+    if root.view == 0: VerticalLayout {
+        x: root.side + 18px;
+        y: 0px;
+        width: max(0px, right.x - self.x - 10px);
+        height: parent.height;
+        alignment: center;
+        Text {
+            text: root.title;
+            color: Theme.label;
+            font-size: 14px * UdmState.text-scale;
+            font-weight: 600;
+            overflow: elide;
+        }
+        // The strip keeps its height, so large text has room for one line.
+        if UdmState.text-scale < 1.2: Text {
+            text: ClassicPage.summary;
+            color: Theme.label2;
+            font-size: 12px * UdmState.text-scale;
+            overflow: elide;
+        }
+    }
+    Rectangle {
+        x: root.side;
+        y: parent.height - 1px;
+        width: parent.width - root.side - root.panel;
+        height: 1px;
+        background: Theme.separator;
+        visible: root.view == 0;
+    }
+    right := HorizontalLayout {
+        x: root.width - max(root.panel, root.buttons) - 12px - self.width;
+        y: (root.height - self.height) / 2;
+        width: self.preferred-width;
+        height: 28px + Theme.line-grow;
+        spacing: 8px;
+        if root.view == 0: ActionButton {
+            compact: true;
+            primary: true;
+            icon: Fluent.add;
+            label: I18n.tr("Add");
+            clicked => { root.add(); }
+        }
+        if root.view == 0: Rectangle {
+            width: 102px;
+            ClassicKey { width: 100%; height: 100%; visible: Theme.crafted; }
+            Rectangle {
+                visible: !Theme.crafted;
+                border-width: 1px;
+                border-color: Theme.separator;
+                border-radius: Theme.r-control;
+            }
+            HorizontalLayout {
+                JoinedKey {
+                    first: true;
+                    icon: root.goes-again ? Fluent.sync : Fluent.play;
+                    tip: root.goes-again ? I18n.tr("Retry") : I18n.tr("Resume");
+                    live: root.can-go;
+                    clicked => { root.go-on(); }
+                }
+                JoinedKey { icon: Fluent.pause; tip: I18n.tr("Pause"); live: root.can-pause; clicked => { root.pause(); } }
+                JoinedKey { icon: Fluent.delete; tip: I18n.tr("Remove from List"); live: root.can-remove; clicked => { root.remove(); } }
+            }
+        }
+        if root.view == 0: ToolbarField {
+            width: 150px;
+            min-height: 0px;
+            text <=> root.filter;
+            focus-token: root.filter-focus-token;
+            placeholder: I18n.tr("Search");
+            has-lead: true;
+            lead: Fluent.search;
+            dismissed => { root.filter = ""; }
+        }
+        if root.view == 0: JoinedKey {
+            first: true;
+            width: 30px;
+            icon: ClassicPage.panel ? Fluent.info-filled : Fluent.info;
+            tip: ClassicPage.panel ? I18n.tr("Hide details") : I18n.tr("Show details");
+            live: true;
+            clicked => { ClassicPage.panel = !ClassicPage.panel; }
+        }
+    }
+}
+
+export component FilePicture inherits Image {
+    in property <string> code;
+    height: self.width * 60 / 56;
+    source: ClassicPage.picture(root.code, round(root.width / 1phx));
+    image-fit: ImageFit.contain;
+}
+
+export component ClassicTrack inherits Rectangle {
+    in property <float> share;
+    in property <color> fill: Theme.accent-mark;
+    in property <color> track: Theme.label.with-alpha(0.13);
+    height: 5px;
+    border-radius: 2.5px;
+    background: root.track;
+    Rectangle {
+        x: 0px;
+        width: max(root.share > 0 ? 5px : 0px, parent.width * clamp(root.share, 0, 1));
+        border-radius: 2.5px;
+        background: root.fill;
+    }
+}
+
+// The four columns: name, 90 for the size, 150 for how far it is, 80 for the time.
+global Grid {
+    // At the right the scroll bar has 8 of them.
+    out property <length> pad: 18px;
+    // Large text leaves the size to the panel, or no name could be read.
+    out property <bool> sized: UdmState.text-scale < 1.3;
+    out property <length> size: 84px * UdmState.text-scale;
+    out property <length> state: 150px * UdmState.text-scale;
+    out property <length> time: 82px * UdmState.text-scale;
+}
+
+component HeadCell inherits Rectangle {
+    in property <string> label;
+    in property <int> sort;
+    in property <bool> right;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        alignment: root.right ? LayoutAlignment.end : LayoutAlignment.start;
+        spacing: 3px;
+        Text {
+            text: root.label;
+            color: root.sort != 0 || touch.has-hover ? Theme.label : Theme.label2;
+            font-size: 12px * UdmState.text-scale;
+            font-weight: root.sort != 0 ? 500 : 400;
+            vertical-alignment: center;
+        }
+        if root.sort != 0: VerticalLayout {
+            alignment: center;
+            Icon { width: 12px; height: 12px; icon: root.sort == 1 ? Fluent.chevron-up : Fluent.chevron-down; color: Theme.label; }
+        }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) { root.clicked(); return accept; }
+            return reject;
+        }
+        Rectangle { visible: fs.has-focus; border-width: 2px; border-radius: 4px; border-color: UdmState.accent-ring; }
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component ClassicHead inherits Rectangle {
+    in property <int> name-sort;
+    in property <int> size-sort;
+    in property <int> state-sort;
+    in property <int> time-sort;
+    callback sort(string);
+    HorizontalLayout {
+        padding-left: Grid.pad;
+        padding-right: Grid.pad - 8px;
+        spacing: 14px;
+        HeadCell { horizontal-stretch: 1; label: I18n.tr("Name"); sort: root.name-sort; clicked => { root.sort("name"); } }
+        if Grid.sized: HeadCell { width: Grid.size; right: true; label: I18n.tr("Size"); sort: root.size-sort; clicked => { root.sort("size"); } }
+        HeadCell { width: Grid.state; label: I18n.tr("Progress"); sort: root.state-sort; clicked => { root.sort("state"); } }
+        HeadCell { width: Grid.time; right: true; label: I18n.tr("Time"); sort: root.time-sort; clicked => { root.sort("created"); } }
+    }
+    Rectangle { x: 0px; y: parent.height - 1px; width: parent.width + 8px; height: 1px; background: Theme.separator; }
+}
+
+export component ClassicCells inherits Rectangle {
+    in property <TaskRow> data;
+    in property <bool> hot;
+    property <bool> on: root.data.selected;
+    property <color> ink: root.on ? Theme.on-accent : Theme.label;
+    property <color> ink2: root.on ? Theme.on-accent : Theme.label2;
+    property <bool> way: root.data.state == "downloading" || root.data.state == "paused" || root.data.state == "queued"
+        || root.data.state == "probing" || root.data.state == "verifying";
+    Rectangle {
+        x: 8px;
+        width: parent.width - 8px;
+        border-radius: Theme.r-control;
+        background: root.on ? Theme.accent-fill : root.hot ? Theme.label.with-alpha(0.05) : transparent;
+    }
+    HorizontalLayout {
+        padding-left: Grid.pad;
+        padding-right: Grid.pad - 8px;
+        spacing: 14px;
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            min-width: 60px;
+            spacing: 10px;
+            VerticalLayout {
+                alignment: center;
+                FilePicture { width: 28px; code: root.data.glyph; }
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                spacing: 1px;
+                Rectangle {
+                    height: name.preferred-height;
+                    name := Text {
+                        width: 100%;
+                        text: root.data.name;
+                        color: root.ink;
+                        font-size: 13px * UdmState.text-scale;
+                        font-weight: 500;
+                        overflow: elide;
+                    }
+                    if name.preferred-width > self.width: Tooltip { text: @markdown("\{root.data.name}"); }
+                }
+                Rectangle {
+                    height: under.preferred-height;
+                    under := Text {
+                        width: 100%;
+                        text: root.data.error-text != "" ? root.data.error-text : root.data.host;
+                        color: root.data.error-text != "" && !root.on ? UdmState.err : root.ink2;
+                        font-size: 12px * UdmState.text-scale;
+                        overflow: elide;
+                    }
+                    if root.data.error-text != "": Tooltip { text: @markdown("\{root.data.error-text}"); }
+                }
+            }
+        }
+        if Grid.sized: Text {
+            width: Grid.size;
+            text: root.data.total-text;
+            color: root.ink2;
+            font-size: 13px * UdmState.text-scale;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Rectangle {
+            width: Grid.state;
+            accessible-role: text;
+            accessible-label: I18n.tr(root.data.state-label);
+            if root.way && root.data.percent >= 0: HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    ClassicTrack {
+                        share: root.data.percent;
+                        fill: root.on ? Theme.on-accent : root.data.state == "downloading" ? Theme.accent-mark : Theme.label3;
+                        track: root.on ? Theme.on-accent.with-alpha(0.32) : Theme.label.with-alpha(0.13);
+                    }
+                }
+                Text {
+                    width: 36px * UdmState.text-scale;
+                    text: floor(clamp(root.data.percent, 0, 1) * 100) + "%";
+                    color: root.ink;
+                    font-size: 13px * UdmState.text-scale;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
+            }
+            if !root.way || root.data.percent < 0: HorizontalLayout {
+                alignment: start;
+                spacing: 5px;
+                if !root.way: VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        width: 15px;
+                        height: 15px;
+                        icon: root.data.state == "completed" ? Fluent.checkmark : Fluent.error-circle;
+                        color: root.data.state == "failed" && !root.on ? UdmState.err : root.ink2;
+                    }
+                }
+                Text {
+                    max-width: Grid.state - 20px;
+                    text: I18n.tr(root.data.state-label);
+                    color: root.data.state == "failed" && !root.on ? UdmState.err : root.ink2;
+                    font-size: 13px * UdmState.text-scale;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+        Text {
+            width: Grid.time;
+            // A file that waits says so here: its bar only tells how far it is.
+            text: root.data.time-text != "" ? root.data.time-text
+                : root.way && root.data.percent >= 0 && root.data.state != "downloading" ? I18n.tr(root.data.state-label) : "";
+            color: root.ink2;
+            font-size: 13px * UdmState.text-scale;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+component Fact inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> value;
+    spacing: 10px;
+    Text {
+        width: 72px * UdmState.text-scale;
+        text: root.name;
+        color: Theme.label2;
+        font-size: 12px * UdmState.text-scale;
+        horizontal-alignment: right;
+    }
+    Text {
+        horizontal-stretch: 1;
+        min-width: 0px;
+        text: root.value;
+        color: Theme.label;
+        font-size: 12px * UdmState.text-scale;
+        wrap: TextWrap.word-wrap;
+    }
+}
+
+// The chosen file, closely.
+export component ClassicPanel inherits Rectangle {
+    in property <int> selected-count;
+    in property <string> selected-text;
+    in property <bool> can-go;
+    in property <bool> can-pause;
+    in property <int> recyclable-count;
+    callback open-file(float);
+    callback open-folder(float);
+    callback pause(float);
+    callback resume(float);
+    callback retry(float);
+    callback show-details();
+    callback bulk-resume();
+    callback bulk-pause();
+    callback bulk-recycle();
+    clip: true;
+
+    if root.selected-count != 1 || !ClassicPage.shown: VerticalLayout {
+        padding: 18px;
+        alignment: center;
+        spacing: 12px;
+        Text {
+            text: root.selected-count > 1 ? root.selected-text : I18n.tr("Choose a file to see its details.");
+            color: root.selected-count > 1 ? Theme.label : Theme.label2;
+            font-size: 13px * UdmState.text-scale;
+            font-weight: root.selected-count > 1 ? 600 : 400;
+            horizontal-alignment: center;
+            wrap: TextWrap.word-wrap;
+        }
+        if root.selected-count > 1 && root.can-go: ActionButton { secondary: true; label: I18n.tr("Resume"); clicked => { root.bulk-resume(); } }
+        if root.selected-count > 1 && root.can-pause: ActionButton { secondary: true; label: I18n.tr("Pause"); clicked => { root.bulk-pause(); } }
+        if root.selected-count > 1 && root.recyclable-count > 0: ActionButton { secondary: true; label: I18n.tr("Move to Recycle Bin"); clicked => { root.bulk-recycle(); } }
+    }
+    if root.selected-count == 1 && ClassicPage.shown: VerticalLayout {
+        padding-left: 18px;
+        padding-top: 8px;
+        padding-bottom: 16px;
+        spacing: 12px;
+        CinoScrollView {
+            gutter: 18px;
+            vertical-stretch: 1;
+            min-height: 0px;
+            VerticalLayout {
+                alignment: start;
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 84px;
+                        height: 90px;
+                        FilePicture { width: 84px; code: ClassicPage.file.glyph; }
+                    }
+                }
+                Rectangle { height: 10px; }
+                Text {
+                    text: ClassicPage.file.name;
+                    color: Theme.label;
+                    font-size: 14px * UdmState.text-scale;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    wrap: TextWrap.word-wrap;
+                }
+                Rectangle { height: 3px; }
+                Text {
+                    text: ClassicPage.file.total-text;
+                    color: Theme.label2;
+                    font-size: 13px * UdmState.text-scale;
+                    horizontal-alignment: center;
+                }
+                if ClassicPage.live: VerticalLayout {
+                    padding-top: 14px;
+                    spacing: 8px;
+                    Rectangle {
+                        height: 74px;
+                        border-radius: Theme.r-control;
+                        background: Theme.field-bg;
+                        border-width: 1px;
+                        border-color: Theme.separator;
+                        clip: true;
+                        if ClassicPage.line != "": Path {
+                            width: 100%;
+                            height: 100%;
+                            viewbox-width: 226;
+                            viewbox-height: 74;
+                            commands: ClassicPage.area;
+                            fill: @linear-gradient(180deg, Theme.accent-mark.with-alpha(0.34) 0%, Theme.accent-mark.with-alpha(0.04) 100%);
+                        }
+                        if ClassicPage.line != "": Path {
+                            width: 100%;
+                            height: 100%;
+                            viewbox-width: 226;
+                            viewbox-height: 74;
+                            commands: ClassicPage.line;
+                            stroke: Theme.accent-mark;
+                            stroke-width: 1.6px;
+                        }
+                        Text {
+                            x: 9px;
+                            y: 6px;
+                            text: ClassicPage.file.state == "downloading" && ClassicPage.file.speed-text != "" ? ClassicPage.file.speed-text : I18n.tr(ClassicPage.file.state-label);
+                            color: Theme.label;
+                            font-size: 12px * UdmState.text-scale;
+                            font-weight: 500;
+                        }
+                    }
+                    if ClassicPage.parts.length > 1: HorizontalLayout {
+                        spacing: 3px;
+                        for share in ClassicPage.parts: ClassicTrack { horizontal-stretch: 1; share: share; }
+                    }
+                }
+                Rectangle { height: 12px; }
+                VerticalLayout {
+                    spacing: 8px;
+                    if ClassicPage.live: Fact {
+                        name: I18n.tr("Received");
+                        value: ClassicPage.file.received-text + (ClassicPage.file.percent >= 0 ? " (" + floor(clamp(ClassicPage.file.percent, 0, 1) * 100) + "%)" : "");
+                    }
+                    if ClassicPage.live && ClassicPage.requests > 0: Fact {
+                        name: I18n.tr("Connections");
+                        value: ClassicPage.requests + (ClassicPage.file.transport != "?" ? ", " + ClassicPage.file.transport-label : "");
+                    }
+                    if ClassicPage.file.error-text != "": Fact { name: I18n.tr("Problem"); value: ClassicPage.file.error-text; }
+                    Fact { name: I18n.tr("Source"); value: ClassicPage.file.host; }
+                    Fact { name: I18n.tr("Saved in"); value: ClassicPage.folder; }
+                    Fact { name: ClassicPage.file.state == "completed" ? I18n.tr("Finished") : I18n.tr("Started"); value: ClassicPage.at; }
+                    if ClassicPage.file.hash-text != "": Fact { name: "SHA"; value: ClassicPage.file.hash-text; }
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-right: 18px;
+            spacing: 8px;
+            ActionButton {
+                horizontal-stretch: 1;
+                secondary: true;
+                label: ClassicPage.file.can-open-folder ? I18n.tr("Folder") : I18n.tr("Details");
+                clicked => {
+                    if (ClassicPage.file.can-open-folder) { root.open-folder(ClassicPage.file.id); } else { root.show-details(); }
+                }
+            }
+            if ClassicPage.file.can-open-file: ActionButton { horizontal-stretch: 1; primary: true; label: I18n.tr("Open"); clicked => { root.open-file(ClassicPage.file.id); } }
+            if ClassicPage.file.can-pause: ActionButton { horizontal-stretch: 1; secondary: true; label: I18n.tr("Pause"); clicked => { root.pause(ClassicPage.file.id); } }
+            if ClassicPage.file.can-resume && !ClassicPage.file.can-retry: ActionButton { horizontal-stretch: 1; secondary: true; label: I18n.tr("Resume"); clicked => { root.resume(ClassicPage.file.id); } }
+            if ClassicPage.file.can-retry: ActionButton { horizontal-stretch: 1; secondary: true; label: I18n.tr("Retry"); clicked => { root.retry(ClassicPage.file.id); } }
+        }
+    }
+}

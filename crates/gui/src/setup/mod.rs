@@ -154,6 +154,13 @@ fn dress(
     vietnamese: bool,
     offer_season: bool,
 ) -> stage::Stage {
+    // The rabbit works a material here, and Classic has none: white and blue is
+    // the nearest.
+    let family = if family == crate::classic::FAMILY {
+        1
+    } else {
+        family
+    };
     cino_ui::bind_materials!(ui.global::<Material>());
     let material = ui.global::<Material>();
     let accent = ui.global::<Theme>().get_accent();

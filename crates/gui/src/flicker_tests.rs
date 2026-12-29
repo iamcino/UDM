@@ -120,6 +120,8 @@ fn restore_pulse_renders_identical_pixels_main() {
 fn restore_pulse_renders_identical_pixels_detail() {
     install();
     let ui = DetailWindow::new().unwrap();
+    // Without a size the bar runs to and fro with the clock.
+    ui.set_percent_value(40.0);
     let window = crate::state::test_platform::latest_window();
     ui.show().unwrap();
     for theme in [0, 1] {

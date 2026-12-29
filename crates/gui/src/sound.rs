@@ -27,10 +27,11 @@ pub fn touches() -> bool {
 
 /// The number of a theme in the kit's `Material.kind`, as in `UdmState.wear`.
 fn kind_of(theme: i32) -> i32 {
-    if theme == 0 {
-        6
-    } else {
-        (theme - 1).clamp(0, 5)
+    match theme {
+        0 => 6,
+        // Classic is no material; porcelain has the plainest click.
+        crate::classic::FAMILY => 0,
+        _ => (theme - 1).clamp(0, 5),
     }
 }
 

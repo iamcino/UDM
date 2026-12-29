@@ -16,6 +16,8 @@ import { ActionButton, Pill, ContextMenuItem, CinoScrollView, SquircleButton, Ti
 import { LandHero } from "../land.slint";
 import { LandPage } from "../land_state.slint";
 import { CategoryIcons } from "../glyphs.slint";
+import { ClassicCells, ClassicHead } from "classic.slint";
+import { ClassicPage } from "../classic_state.slint";
 import { ListView } from "std-widgets.slint";
 
 // Where each column starts and how wide it is. Computed once in
@@ -182,7 +184,7 @@ component RowCard inherits Rectangle {
         || delete-b.hovered || more-b.hovered || dismiss-b.hovered || check-touch.has-hover;
     // Canvas: the file tile leads the row; its checkbox takes the tile's
     // place while the row is hovered or anything is selected.
-    property <bool> show-check: !root.data.can-dismiss
+    property <bool> show-check: !UdmState.classic && !root.data.can-dismiss
         && (root.row-hot || root.data.selected || root.any-selected);
 
     property <bool> moving: root.data.state == "downloading" || root.data.state == "probing"
@@ -217,7 +219,7 @@ component RowCard inherits Rectangle {
         root.data.hash-text);
 
     width: root.row-width;
-    height: root.compact ? UdmState.row-height-compact : UdmState.row-height;
+    height: UdmState.classic ? 44px + 2 * Theme.line-grow : root.compact ? UdmState.row-height-compact : UdmState.row-height;
     background: transparent;
     // Flat list: rows share the table card and are parted by a hairline.
     // Selection is a soft fill with a short inset accent bar (the sidebar's
@@ -225,9 +227,10 @@ component RowCard inherits Rectangle {
     Rectangle {
         x: 12px; y: parent.height - 1px; width: max(0px, parent.width - 24px); height: 1px;
         background: Theme.separator;
-        visible: !root.last && !root.data.selected && !root.row-hot;
+        visible: !UdmState.classic && !root.last && !root.data.selected && !root.row-hot;
     }
     Rectangle {
+        visible: !UdmState.classic;
         x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
         border-radius: UdmState.radius-row;
         clip: true;
@@ -365,6 +368,8 @@ component RowCard inherits Rectangle {
         }
     }
 
+    if UdmState.classic: ClassicCells { width: 100%; height: 100%; data: root.data; hot: root.row-hot; }
+
     // Selection checkbox. Notices are not tasks, so theirs stays hidden. The
     // whole lead band is the target, not just the 16px box.
     CheckMark {
@@ -381,7 +386,8 @@ component RowCard inherits Rectangle {
         x: 0px;
         width: 60px;
         height: 100%;
-        enabled: !root.data.can-dismiss;
+        visible: !UdmState.classic;
+        enabled: !UdmState.classic && !root.data.can-dismiss;
         mouse-cursor: pointer;
         clicked => {
             root.request-focus();
@@ -390,7 +396,7 @@ component RowCard inherits Rectangle {
     }
 
     // The band of this file in the landscape has the same colour.
-    if root.data.band > 0: Rectangle {
+    if root.data.band > 0 && !UdmState.classic: Rectangle {
         x: 9px;
         y: (parent.height - self.height) / 2;
         width: 10px;
@@ -402,7 +408,7 @@ component RowCard inherits Rectangle {
     }
     // A tile in the dye of its kind; one-colour materials have plain ground.
     Rectangle {
-        visible: !root.show-check;
+        visible: !UdmState.classic && !root.show-check;
         x: 23px;
         y: (parent.height - self.height) / 2;
         width: 30px;
@@ -423,7 +429,7 @@ component RowCard inherits Rectangle {
         x: root.cols.name-x + UdmState.cell-inset;
         width: max(0px, root.cols.name-w - 2 * UdmState.cell-inset);
         height: 100%;
-        visible: root.cols.name-w > 0px;
+        visible: !UdmState.classic && root.cols.name-w > 0px;
         clip: true;
         VerticalLayout {
             width: 100%;
@@ -483,7 +489,7 @@ component RowCard inherits Rectangle {
         x: root.cols.size-x + UdmState.cell-inset;
         width: max(0px, root.cols.size-w - 2 * UdmState.cell-inset);
         height: 100%;
-        visible: root.cols.size-w > 0px;
+        visible: !UdmState.classic && root.cols.size-w > 0px;
         clip: true;
         VerticalLayout {
             width: 100%;
@@ -512,7 +518,7 @@ component RowCard inherits Rectangle {
         x: root.cols.status-x + UdmState.cell-inset;
         width: max(0px, root.cols.status-w - 2 * UdmState.cell-inset);
         height: 100%;
-        visible: root.cols.status-w > 0px;
+        visible: !UdmState.classic && root.cols.status-w > 0px;
         clip: true;
         accessible-role: text;
         accessible-label: I18n.tr(root.data.state-label);
@@ -596,7 +602,7 @@ component RowCard inherits Rectangle {
         x: root.cols.added-x + UdmState.cell-inset;
         width: max(0px, root.cols.added-w - 2 * UdmState.cell-inset);
         height: 100%;
-        visible: root.cols.added-w > 0px;
+        visible: !UdmState.classic && root.cols.added-w > 0px;
         clip: true;
         if root.home && root.data.state == "downloading": VerticalLayout {
             width: 100%;
@@ -634,6 +640,7 @@ component RowCard inherits Rectangle {
     // (finished files) or More. Cancel, Open Folder and the rest live in
     // More and the right-click menu, with the same callbacks.
     Rectangle {
+        visible: !UdmState.classic;
         x: root.cols.actions-x;
         y: (parent.height - self.height) / 2;
         width: root.cols.actions-w - UdmState.cell-inset;
@@ -711,6 +718,11 @@ export component DownloadsView inherits Rectangle {
     // Rows picked after the question was asked are not what it named.
     changed selected-count => { root.bulk-remove-armed = false; }
     property <bool> armed-recycle: false;
+    // Asks before the chosen files go, off the list or into the Recycle Bin.
+    public function ask(recycle: bool) {
+        root.armed-recycle = recycle;
+        root.bulk-remove-armed = true;
+    }
     in-out property <string> add-urls;
     in property <string> filter;
     // The Downloading page; the other one is Completed.
@@ -836,10 +848,11 @@ export component DownloadsView inherits Rectangle {
         size-folded: root.size-folded,
         added-folded: root.added-folded,
     };
-    property <length> table-width: root.cols.actions-x + root.cols.actions-w;
+    property <length> table-width: UdmState.classic ? 0px : root.cols.actions-x + root.cols.actions-w;
 
-    property <length> head: root.home ? 0px : 36px;
-    property <length> active-row-height: root.height < 300px ? UdmState.row-height-compact : UdmState.row-height;
+    property <length> head: UdmState.classic ? 30px + Theme.line-grow : root.home ? 0px : 36px;
+    property <length> foot: UdmState.classic ? (root.bulk-remove-armed ? 40px : 30px) + Theme.line-grow : 0px;
+    property <length> active-row-height: UdmState.classic ? 44px + 2 * Theme.line-grow : root.height < 300px ? UdmState.row-height-compact : UdmState.row-height;
     out property <int> visible-row-count: max(1, floor(max(scroll.visible-height - root.head, 0px) / root.active-row-height));
     out property <bool> needs-scroll-clamp: scroll.viewport-x > 0px
         || scroll.viewport-x < scroll.visible-width - scroll.viewport-width
@@ -856,7 +869,7 @@ export component DownloadsView inherits Rectangle {
         width: 100%;
         height: 100%;
 
-        if root.home: LandHero {
+        if root.home && !UdmState.classic: LandHero {
             // A long list gets the room, and the landscape lies lower.
             tall: clamp(root.page-height - root.tasks.length * UdmState.row-height - 48px, min(168px, root.hero-height), root.hero-height);
             add-urls <=> root.add-urls;
@@ -869,7 +882,7 @@ export component DownloadsView inherits Rectangle {
             clear-finished => { root.clear-finished(); }
             menu-command(id) => { root.menu-command(id); }
         }
-        if !root.home: HorizontalLayout {
+        if !root.home && !UdmState.classic: HorizontalLayout {
             height: 52px + Theme.line-grow;
             padding-left: 24px;
             padding-right: 24px;
@@ -913,10 +926,11 @@ export component DownloadsView inherits Rectangle {
         Rectangle {
             vertical-stretch: 1;
             min-height: 0px;
-            background: UdmState.card;
+            background: UdmState.classic ? transparent : UdmState.card;
             border-width: list-scope.has-focus && list-scope.key-focus ? 2px : 0px;
             border-color: UdmState.accent-ring;
             Rectangle {
+                visible: !UdmState.classic;
                 y: 0px;
                 height: 1px;
                 background: Theme.separator;
@@ -983,10 +997,12 @@ export component DownloadsView inherits Rectangle {
             }
 
             scroll := CinoScrollView {
-                x: 16px; y: root.home ? 6px : 2px;
-                width: parent.width - 20px;
+                gutter: UdmState.classic ? 8px : 12px;
+                x: UdmState.classic ? 0px : 16px;
+                y: UdmState.classic ? 0px : root.home ? 6px : 2px;
+                width: parent.width - (UdmState.classic ? 0px : 20px);
                 // The bar with the actions never covers the last row.
-                height: max(0px, parent.height - 8px - (root.selected-count > 0 ? root.bar-button + 28px : 0px));
+                height: max(0px, parent.height - (UdmState.classic ? root.foot : 8px) - (!UdmState.classic && root.selected-count > 0 ? root.bar-button + 28px : 0px));
         viewport-width: max(self.visible-width, root.table-width);
         viewport-height: self.visible-height;
 
@@ -995,7 +1011,17 @@ export component DownloadsView inherits Rectangle {
             height: scroll.visible-height;
 
             // Header bar container: covers entire scroll viewport width so background never ends abruptly
-            if !root.home: Rectangle {
+            if UdmState.classic: ClassicHead {
+                x: 0px; y: 0px;
+                width: scroll.visible-width;
+                height: root.head;
+                name-sort: root.name-sort;
+                size-sort: root.size-sort;
+                state-sort: root.status-sort;
+                time-sort: root.added-sort;
+                sort(id) => { root.sort-column(id); }
+            }
+            if !root.home && !UdmState.classic: Rectangle {
                 x: 0px; y: 0px;
                 width: max(scroll.viewport-width, root.table-width);
                 height: 34px;
@@ -1151,8 +1177,9 @@ export component DownloadsView inherits Rectangle {
             }
 
             if root.tasks.length == 0: Text {
-                x: 8px; y: root.head + 20px;
+                x: UdmState.classic ? 18px : 8px; y: root.head + 20px;
                 text: root.filter != "" ? I18n.tr("Nothing matches the search.")
+                    : UdmState.classic ? I18n.tr("Nothing here yet. Press Add, or paste a link with Ctrl+V.")
                     : root.home ? I18n.tr("Paste a link above, and the file starts right away.")
                     : I18n.tr("Finished files are kept here.");
                 color: Theme.label2; font-size: 13px * UdmState.text-scale;
@@ -1164,7 +1191,59 @@ export component DownloadsView inherits Rectangle {
 
     // What can be done with the chosen files. It comes up with the choice and
     // asks in place before anything is removed.
-    if root.selected-count > 0: Rectangle {
+    if UdmState.classic: Rectangle {
+        y: parent.height - self.height;
+        height: root.foot;
+        Rectangle { y: 0px; height: 1px; background: Theme.separator; }
+        HorizontalLayout {
+            padding-left: 18px;
+            padding-right: 18px;
+            spacing: 8px;
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: root.bulk-remove-armed
+                    ? (root.armed-recycle ? I18n.tr("Move to Recycle Bin") : I18n.tr("Remove from List"))
+                        + ": " + (root.armed-recycle ? root.recyclable-count : root.selected-count) + "?"
+                    : root.selected-count > 1 ? root.selected-text
+                    : root.tasks.length + " " + (root.tasks.length == 1 ? I18n.tr("file") : I18n.tr("files"));
+                color: root.bulk-remove-armed ? UdmState.err : Theme.label2;
+                font-size: 12px * UdmState.text-scale;
+                font-weight: root.bulk-remove-armed ? 600 : 400;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if !root.bulk-remove-armed: Text {
+                text: ClassicPage.at-once;
+                color: Theme.label2;
+                font-size: 12px * UdmState.text-scale;
+                vertical-alignment: center;
+            }
+            if root.bulk-remove-armed: VerticalLayout {
+                alignment: center;
+                ActionButton {
+                    compact: true;
+                    secondary: true;
+                    label: I18n.tr("Keep");
+                    clicked => { root.bulk-remove-armed = false; }
+                }
+            }
+            if root.bulk-remove-armed: VerticalLayout {
+                alignment: center;
+                ActionButton {
+                    compact: true;
+                    primary: true;
+                    label: I18n.tr("Confirm");
+                    clicked => {
+                        root.bulk-remove-armed = false;
+                        if (root.armed-recycle) { root.bulk-recycle(); }
+                        else { root.bulk-remove(); }
+                    }
+                }
+            }
+        }
+    }
+    if root.selected-count > 0 && !UdmState.classic: Rectangle {
         property <bool> asking: root.bulk-remove-armed;
         x: (parent.width - self.width) / 2;
         y: parent.height - self.height - 14px;

@@ -1,0 +1,28 @@
+// What the Classic page shows beside the list: figures and pictures from
+// src/classic.rs. The list itself is the one of every theme.
+import { TaskRow } from "model.slint";
+
+export global ClassicPage {
+    // The theme is worn, also under a Windows contrast theme.
+    in property <string> summary;
+    in property <string> at-once;
+    in property <string> total;
+    in property <string> unfinished;
+    in property <string> finished;
+    // The panel at the right is open.
+    in-out property <bool> panel: true;
+    // Exactly one file is chosen, and this is it.
+    in property <bool> shown;
+    in property <TaskRow> file;
+    in property <bool> live;
+    // The speed of the last seconds, in a box of 226 by 74.
+    in property <string> line;
+    in property <string> area;
+    // How far each connection is, 0 to 1.
+    in property <[float]> parts;
+    in property <int> requests;
+    in property <string> folder;
+    in property <string> at;
+    // A file as a picture: the code in TaskRow.glyph, and its width in pixels.
+    pure callback picture(string, int) -> image;
+}

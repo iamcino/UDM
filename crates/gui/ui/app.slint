@@ -2,7 +2,7 @@ import { Glyphs } from "glyphs.slint";
 import { CaptionParts, CaptionRow } from "shell.slint";
 export { LandPage } from "land_state.slint";
 import { I18n } from "i18n.slint";
-import { Theme, Lang, Icon, Cino, IconData, ResizeFrame, DropLayer, WindowFrame, AppLayout, SidebarItem, AppearanceEvents } from "@cino-ui";
+import { Theme, Lang, Icon, Cino, IconData, Fluent, ResizeFrame, DropLayer, WindowFrame, AppLayout, SidebarItem, AppearanceEvents } from "@cino-ui";
 export { Theme, Material, Drops, WindowFrame, ContrastColors, AppearanceEvents } from "@cino-ui";
 export { UdmState } from "state.slint";
 export { Glyphs }
@@ -29,6 +29,9 @@ export { AfterDonePage }
 import { CarryOnPage, CarryOnBar } from "carry_on.slint";
 export { CarryOnPage }
 import { SiteDialog } from "site_dialog.slint";
+import { ClassicPage } from "classic_state.slint";
+export { ClassicPage }
+import { ClassicBar, ClassicSide, ClassicPanel } from "views/classic.slint";
 export { NetPage, SiteRow } from "net_state.slint";
 import { PopupWindow } from "popup.slint";
 export { PopupWindow }
@@ -112,7 +115,11 @@ export component AppWindow inherits Window {
     callback chrome-drag();
     callback chrome-resize(int);
     // Read on every tick, so src/caption.rs never works with an old layout.
-    out property <CaptionParts> caption-parts: caption.parts;
+    out property <CaptionParts> caption-parts: UdmState.classic ? classic-bar.parts : caption.parts;
+    in-out property <int> other-accent;
+    // Classic has a side list instead of tabs, and a panel with the chosen file.
+    property <length> side-w: root.railed ? 220px : UdmState.classic ? 198px : 0px;
+    property <length> panel-w: UdmState.classic && root.view == 0 && ClassicPage.panel ? 262px : 0px;
     property <bool> railed: root.view == 2 || root.view == 3;
     // G3 startup option: the toggle mirrors the actual HKCU Run entry;
     // the warning flags a Temp/Downloads executable location.
@@ -161,6 +168,7 @@ export component AppWindow inherits Window {
     in-out property <int> library: 5;
     // category axis: empty = every category. ANDs with library and the search box.
     in-out property <string> category: "";
+    in property <string> category-title;
     in property <[CategoryNav]> category-nav;
     // substring filter on the file name, applied in Rust
     in-out property <string> filter;
@@ -222,7 +230,7 @@ export component AppWindow inherits Window {
     // The tabs outlive the switch, so a keyboard user who opened one stays on
     // it instead of starting over.
     changed view => {
-        if (root.view != 0 && !caption.holds-focus) { shell-scope.focus(); }
+        if (root.view != 0 && !UdmState.classic && !caption.holds-focus) { shell-scope.focus(); }
         downloads.reset-scroll();
         settings-view.reset-scroll();
     }
@@ -445,13 +453,20 @@ export component AppWindow inherits Window {
         background: root.repaint-pulse ? UdmState.repaint-pulse-bg : UdmState.ground;
         WindowGround { width: 100%; height: 100%; quiet: root.view != 0; }
     }
+    if root.panel-w > 0px: Rectangle {
+        x: root.width - self.width;
+        width: root.panel-w;
+        height: 100%;
+        background: Theme.sidebar-bg;
+        Rectangle { x: 0px; width: 1px; background: Theme.separator; }
+    }
     AppLayout {
         width: 100%;
         height: 100%;
         frame: root.frame;
         title: "";
         // Only the plain themes give the rail a ground of its own.
-        sidebar-width: root.railed && !UdmState.material ? 220px : 0px;
+        sidebar-width: UdmState.material ? 0px : root.side-w;
         show-maximize: true;
         maximized: root.window-maximized;
         close => { root.chrome-close(); }
@@ -473,6 +488,25 @@ export component AppWindow inherits Window {
             min-height: 0px;
             vertical-stretch: 1;
 
+            if UdmState.classic && !root.railed: ClassicSide {
+                width: root.side-w;
+                height: 100%;
+                view: root.view;
+                library: root.library;
+                category <=> root.category;
+                category-nav: root.category-nav;
+                waiting: root.queue-waiting > 0 ? root.queue-waiting : "";
+                free-text: root.status.disk-free-text;
+                disk-fraction: root.status.disk-fraction;
+                update: root.update-available ? root.update-version : "";
+                install-update => { root.update-apply-clicked(); }
+                go(view, library) => {
+                    root.library = library;
+                    root.category = "";
+                    root.view = view;
+                }
+            }
+
             // -------------------------------------- pages of Settings, and About
             if root.railed: Rectangle {
                 width: 220px;
@@ -493,6 +527,11 @@ export component AppWindow inherits Window {
                     width: parent.width - 24px;
                     spacing: 2px;
                     alignment: start;
+                    if UdmState.classic: SidebarItem {
+                        icon: Fluent.back;
+                        text: I18n.tr("Download list");
+                        clicked => { root.view = 0; }
+                    }
                     // The heading starts where the drawings of the icons do, not their boxes.
                     HorizontalLayout {
                         padding-left: 14.5px;
@@ -541,7 +580,7 @@ export component AppWindow inherits Window {
                 // absolutely off the row width, and the layout's implicit
                 // min-width propagation would otherwise keep this pane at its
                 // preferred (too wide) size and clip the right-hand columns.
-                width: root.width - (root.railed ? 220px : 0px);
+                width: root.width - root.side-w - root.panel-w;
                 height: 100%;
 
                 VerticalLayout {
@@ -561,7 +600,7 @@ export component AppWindow inherits Window {
                             recyclable-count: root.recyclable-count;
                             add-urls <=> root.add-urls;
                             filter: root.filter;
-                            home: root.library != 2;
+                            home: root.library != 2 && !UdmState.classic;
                             hero-height: root.height < 640px ? 200px : 264px;
                             page-height: root.height - 44px;
                             category-nav: root.category-nav;
@@ -678,6 +717,7 @@ export component AppWindow inherits Window {
                             speed-limit-index <=> root.set-speed-limit-index;
                             startup-location-warn: root.set-startup-location-warn;
                             accent-index <=> root.accent-index;
+                            other-accent <=> root.other-accent;
                             theme-family <=> root.theme-family;
                             language-index <=> root.language-index;                            appearance-changed => { root.appearance-changed(); }
                             download-dir <=> root.set-download-dir;
@@ -767,6 +807,26 @@ export component AppWindow inherits Window {
 
                 }
             }
+
+            // The chosen file. Its ground goes up behind the window's own buttons.
+            if root.panel-w > 0px: ClassicPanel {
+                width: root.panel-w;
+                height: 100%;
+                selected-count: root.selected-count;
+                selected-text: root.selected-count + " " + I18n.tr("selected") + " · " + root.selected-size;
+                can-go: root.can-strip-resume;
+                can-pause: root.can-strip-pause;
+                recyclable-count: root.recyclable-count;
+                open-file(id) => { root.open-file(id); }
+                open-folder(id) => { root.open-folder(id); }
+                pause(id) => { root.pause(id); }
+                resume(id) => { root.resume(id); }
+                retry(id) => { root.retry(id); }
+                show-details => { root.menu-command("show-details"); }
+                bulk-resume => { root.bulk-resume(); }
+                bulk-pause => { root.bulk-pause(); }
+                bulk-recycle => { downloads.ask(true); }
+            }
         }
 
         if CarryOnPage.count > 0 && root.view == 0: CarryOnBar { width: 100%; }
@@ -804,7 +864,29 @@ export component AppWindow inherits Window {
         focus-on-click: false;
         focus-on-tab-navigation: false;
         capture-key-pressed(event) => { root.shell-key(event) }
+        classic-bar := ClassicBar {
+            width: 100%;
+            height: 100%;
+            visible: UdmState.classic;
+            view: root.view;
+            side: root.side-w;
+            panel: root.panel-w;
+            buttons: 3 * root.frame.button-width;
+            title: root.category != "" ? root.category-title
+                : root.library == 2 ? I18n.tr("Completed") : root.library == 4 ? I18n.tr("Downloading") : I18n.tr("All");
+            filter <=> root.filter;
+            filter-focus-token: root.filter-focus-token;
+            goes-again: root.can-strip-retry;
+            can-go: root.can-strip-resume;
+            can-pause: root.can-strip-pause;
+            can-remove: root.can-strip-remove;
+            add => { root.quick-add-requested(); }
+            go-on => { if (root.selected-count > 1) { root.bulk-resume(); } else { root.strip-resume(); } }
+            pause => { if (root.selected-count > 1) { root.bulk-pause(); } else { root.strip-pause(); } }
+            remove => { if (root.selected-count > 1) { downloads.ask(false); } else { root.strip-remove(); } }
+        }
         caption := CaptionRow {
+            visible: !UdmState.classic;
             width: 100%;
             height: 100%;
             view: root.view;

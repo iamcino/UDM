@@ -200,6 +200,16 @@ fn stand_rabbit(tile: &mut [u8], size: usize, theme: i32, light: bool) -> Option
         Look::Plain => Look::Cinder,
         look => look,
     };
+    // Classic is a tile of its own.
+    if look == Look::Classic {
+        let own = crate::logo::draw(look, !light, size as u32)?;
+        tile.fill(0);
+        for (to, from) in tile.chunks_exact_mut(4).zip(own.pixels()) {
+            let c = from.demultiply();
+            to.copy_from_slice(&[c.red(), c.green(), c.blue(), c.alpha()]);
+        }
+        return Some(());
+    }
     // An even rest puts the rabbit in the middle, as in tools/make_icons.py.
     let rest = (size as f32 * 0.08).round() as usize;
     let own = size - 2 * rest;
@@ -1712,6 +1722,7 @@ mod tray_art_tests {
             on(4),
             on(5),
             on(6),
+            on(7),
             TrayLook {
                 accent: Some(PINK),
                 ..Default::default()

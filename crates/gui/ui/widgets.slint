@@ -7,7 +7,7 @@
 //   * one accent colour; buttons are quiet until hovered
 //   * controls are compact: 28-30px tall, 7px radius
 
-import { Theme, Icon, IconData, Cino, NumberBox, TextField, FocusRing, SmoothRect, InputModality, ResizeFrame, TitleBar, WindowFrame, KeyFace, Material, MaterialGround, MaterialSurface, MaterialPart, Motion } from "@cino-ui";
+import { Theme, ClassicKey, Icon, IconData, Cino, NumberBox, TextField, FocusRing, SmoothRect, InputModality, ResizeFrame, TitleBar, WindowFrame, KeyFace, Material, MaterialGround, MaterialSurface, MaterialPart, Motion } from "@cino-ui";
 import { UdmState } from "state.slint";
 import { UdmMark } from "brand.slint";
 
@@ -20,7 +20,15 @@ export component ThemeKey {
     in property <length> touch-x: root.width / 2;
     in property <length> touch-y: root.height / 2;
     changed down => { if (root.down) { Material.touched(0); } }
-    KeyFace {
+    if Theme.crafted: ClassicKey {
+        width: 100%;
+        height: 100%;
+        solid: root.on;
+        down: root.down;
+        hover: root.hover;
+        radius: Theme.r-control;
+    }
+    if !Theme.crafted: KeyFace {
         width: 100%;
         height: 100%;
         on: root.on;
@@ -146,7 +154,7 @@ export component ActionButton inherits Rectangle {
     // with one squeezes its visible neighbours.
     min-width: !root.shown ? 0px : max(0px, self.preferred-width - (root.compact ? 20px : 28px));
     height: root.compact ? UdmState.compact-height : UdmState.control-height;
-    property <bool> faced: UdmState.material && root.is-enabled && (root.primary || root.secondary || root.outlined);
+    property <bool> faced: (UdmState.material || Theme.crafted) && root.is-enabled && (root.primary || root.secondary || root.outlined);
     property <color> label-ink: !root.is-enabled
         ? (Theme.high-contrast ? Theme.contrast-colors.gray-text : (root.primary ? Theme.label : root.tint))
         : root.primary ? UdmState.accent-fg
@@ -167,7 +175,7 @@ export component ActionButton inherits Rectangle {
         accessible-action-default => { if (root.is-enabled && root.shown) { root.clicked(); } }
         visible: root.shown;
         background: !root.is-enabled || root.faced ? transparent
-            : root.primary ? (touch.has-hover && !touch.pressed ? UdmState.accent-hover : Theme.accent)
+            : root.primary ? (Theme.high-contrast ? Theme.accent-fill : touch.has-hover && !touch.pressed ? UdmState.accent-hover : Theme.accent)
             : root.secondary ? (touch.pressed || touch.has-hover ? UdmState.well.darker(10%) : UdmState.well)
             : touch.pressed ? (root.outlined ? Theme.accent.with-alpha(0.24) : UdmState.well)
             : touch.has-hover ? (root.outlined ? Theme.accent.with-alpha(0.14) : UdmState.well)
@@ -318,7 +326,7 @@ export component SquircleButton inherits Rectangle {
     width: root.extent;
     height: root.extent;
     // A key comes up under the pointer.
-    property <bool> faced: UdmState.material && root.live && touch.has-hover;
+    property <bool> faced: (UdmState.material || Theme.crafted) && root.live && touch.has-hover;
     // The look is one level down: with a fade or an animation on its root,
     // Slint copies the whole component into every place that uses it.
     face := Rectangle {
