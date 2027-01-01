@@ -57,7 +57,7 @@ export component DropTargetWindow inherits Window {
     callback chrome-resize(int);
 
     public function apply-appearance() {
-        UdmState.wear(root.theme-family, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 4)]);
+        UdmState.wear(root.theme-family, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 5)]);
         Lang.english = root.language-index == 0;
         Palette.color-scheme = root.theme-index == 1 ? ColorScheme.light : ColorScheme.dark;
     }
@@ -111,7 +111,7 @@ export component DropTargetWindow inherits Window {
                         vertical-stretch: 1;
                         border-radius: 12px;
                         border-width: !root.empty && field.has-focus ? 2px : 1px;
-                        border-color: !root.empty && field.has-focus ? Theme.accent
+                        border-color: !root.empty && field.has-focus ? UdmState.accent-edge
                             : zone-fs.has-focus ? UdmState.accent-ring : UdmState.field-border;
                         background: root.empty ? root.zone-floor : UdmState.input-bg;
 

@@ -26,7 +26,7 @@ component PatternField inherits Rectangle {
     background: UdmState.field;
     border-radius: Theme.r-control;
     border-width: 1px;
-    border-color: input.has-focus ? Theme.accent : Theme.separator;
+    border-color: input.has-focus ? UdmState.accent-edge : Theme.separator;
     HorizontalLayout {
         padding-left: 10px; padding-right: 10px; spacing: 8px;
         VerticalLayout { horizontal-stretch: 0; alignment: center; Icon { width: 16px; height: 16px; icon: Glyphs.link; color: Theme.label; } }
@@ -68,7 +68,7 @@ component Stepper inherits Rectangle {
     background: UdmState.field;
     border-radius: Theme.r-control;
     border-width: 1px;
-    border-color: input.has-focus ? Theme.accent : Theme.separator;
+    border-color: input.has-focus ? UdmState.accent-edge : Theme.separator;
     function step(delta: int) {
         if (root.text == "") {
             root.text = max(root.minimum, (root.placeholder.is-float() ? root.placeholder.to-float() : 0) + delta);
@@ -195,7 +195,7 @@ export component BatchWindow inherits Window {
     callback chrome-resize(int);
 
     public function apply-appearance() {
-        UdmState.wear(root.theme-family, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 4)]);
+        UdmState.wear(root.theme-family, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 5)]);
         Lang.english = root.language-index == 0;
     }
 

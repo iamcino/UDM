@@ -229,7 +229,7 @@ export component DetailWindow inherits Window {
     callback chrome-resize(int);
 
     public function apply-appearance() {
-        UdmState.wear(root.theme-family, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 4)]);
+        UdmState.wear(root.theme-family, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 5)]);
         Lang.english = root.language-index == 0;
     }
 
@@ -374,7 +374,7 @@ export component DetailWindow inherits Window {
                             image-fit: ImageFit.fill;
                             source: LandPage.parts(root.bar-parts, (root.width - 40px) / 1px, 24, 1px / 1phx,
                                 UdmState.material ? UdmState.theme-family : -1, Theme.dark,
-                                root.failed ? UdmState.err : root.tone == 4 ? UdmState.warn : Material.words, Material.words);
+                                root.failed ? UdmState.err : root.tone == 4 ? UdmState.warn : UdmState.classic ? Theme.accent-mark : Material.words, Material.words);
                             accessible-role: progress-indicator;
                             accessible-label: root.filename-text;
                             accessible-value-minimum: 0;

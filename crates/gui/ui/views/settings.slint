@@ -813,8 +813,8 @@ export component SettingsView inherits Rectangle {
                         SetCard {
                             ThemeTiles {
                                 current: root.theme-family;
-                                cinder-tone: root.theme-family == 7 ? UdmState.accents[clamp(root.other-accent, 0, 4)] : UdmState.tile-accent;
-                                classic-tone: [#1a66e0, #1a7741, #b54a08, #c62a62, #8044cf][clamp(root.theme-family == 7 ? root.accent-index : root.other-accent, 0, 4)];
+                                cinder-tone: root.theme-family == 7 ? UdmState.accents[clamp(root.other-accent, 0, 5)] : UdmState.tile-accent;
+                                classic-tone: [#1a66e0, #1a7741, #b54a08, #c62a62, #8044cf, #85ced1][clamp(root.theme-family == 7 ? root.accent-index : root.other-accent, 0, 5)];
                                 picked(i) => {
                                     // Classic and the coal have an accent each.
                                     if ((i == 7) != (root.theme-family == 7)) {
@@ -860,7 +860,8 @@ export component SettingsView inherits Rectangle {
                                         root.accent-index = c == root.shades[1] ? 1
                                             : c == root.shades[2] ? 2
                                             : c == root.shades[3] ? 3
-                                            : c == root.shades[4] ? 4 : 0;
+                                            : c == root.shades[4] ? 4
+                                            : root.shades.length > 5 && c == root.shades[5] ? 5 : 0;
                                         root.appearance-changed();
                                     }
                                 }

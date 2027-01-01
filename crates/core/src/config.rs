@@ -296,8 +296,8 @@ pub struct Settings {
     /// Desktop accent: auto (the one Windows uses), blue, green, orange,
     /// pink, or purple.
     pub accent: String,
-    /// The same choice while the Classic theme is worn, which starts out blue.
-    /// `accent` on "auto" goes for both.
+    /// The same choice while the Classic theme is worn: aqua at first, azure,
+    /// green, orange, pink or purple. `accent` on "auto" goes for both.
     pub classic_accent: String,
     /// tracing level written to the local log file.
     pub log_level: String,
@@ -426,7 +426,7 @@ impl Default for Settings {
             frosted: false,
             language: "en".to_string(),
             accent: "orange".to_string(),
-            classic_accent: "blue".to_string(),
+            classic_accent: "aqua".to_string(),
             log_level: "info".to_string(),
             integration_lease_secs: Some(60),
             recent_download_dirs: Vec::new(),
@@ -482,9 +482,11 @@ impl Settings {
         }
         if !matches!(
             self.classic_accent.as_str(),
-            "blue" | "green" | "orange" | "pink" | "purple"
+            "aqua" | "azure" | "green" | "orange" | "pink" | "purple"
         ) {
-            self.classic_accent = "blue".into();
+            // "blue" too: 0.17.0 started with it and saved it for everyone,
+            // chosen or not. Blue that is chosen is saved as "azure".
+            self.classic_accent = "aqua".into();
         }
         if !SOUND_CHOICES.contains(&self.sounds.as_str()) {
             self.sounds = SOUND_CHOICES[1].into();
@@ -693,7 +695,9 @@ impl Settings {
             "theme_name" => self.theme_name = value.to_string(),
             "language" => self.language = value.to_string(),
             "accent" => self.accent = value.to_string(),
-            "classic_accent" => self.classic_accent = value.to_string(),
+            "classic_accent" => {
+                self.classic_accent = if value == "blue" { "azure" } else { value }.to_string()
+            }
             "sounds" => self.sounds = value.to_string(),
             "log_level" => self.log_level = value.to_string(),
             other => {
@@ -1171,11 +1175,25 @@ mod tests {
         s.theme_name = "classic".into();
         s.classic_accent = "nothing".into();
         s.sanitize();
-        assert_eq!((s.theme_name.as_str(), s.classic_accent.as_str()), ("classic", "blue"));
+        assert_eq!((s.theme_name.as_str(), s.classic_accent.as_str()), ("classic", "aqua"));
         let sent = appearance_snapshot(&s);
         assert_eq!(sent["material"], "porcelain");
         assert_eq!(sent["accent"], "blue");
         assert!(sent.get("classic_accent").is_none());
+    }
+
+    #[test]
+    fn the_first_blue_of_classic_becomes_aqua_and_a_chosen_one_stays() {
+        let mut s = Settings::default();
+        assert_eq!(s.classic_accent, "aqua");
+        for (saved, kept) in [("blue", "aqua"), ("green", "green"), ("azure", "azure")] {
+            s.classic_accent = saved.into();
+            s.sanitize();
+            assert_eq!(s.classic_accent, kept);
+        }
+        s.apply_pair("classic_accent", "blue").unwrap();
+        s.sanitize();
+        assert_eq!(s.classic_accent, "azure");
     }
 
     #[test]

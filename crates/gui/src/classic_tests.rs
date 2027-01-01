@@ -160,7 +160,7 @@ fn rig(language: i32, theme: i32) -> Rig {
     let files = files();
     fill(&ui, language, theme, files.clone());
     ui.set_theme_family(crate::classic::FAMILY);
-    ui.set_accent_index(0);
+    ui.set_accent_index(5);
     ui.invoke_apply_native_theme();
     crate::glyphs::dress(&ui.global(), &ui.global(), &ui.global(), &ui.global());
     crate::land::wire_pictures(&ui.global());
@@ -300,19 +300,38 @@ fn the_classic_page_draws() {
         assert!(pixels.iter().any(|p| *p != first), "{name}: empty");
         // Words in a colour that can be read, not the bright fill of a mark.
         let state = r.ui.global::<crate::UdmState>();
-        let ground = r.ui.global::<Theme>().get_window_bg();
+        let theme = r.ui.global::<Theme>();
+        let ground = theme.get_window_bg();
+        let light = |c: slint::Color| {
+            let part = |v: u8| (f32::from(v) / 255.0).powf(2.2);
+            0.2126 * part(c.red()) + 0.7152 * part(c.green()) + 0.0722 * part(c.blue()) + 0.05
+        };
+        let apart = |a, b| {
+            let (a, b) = (light(a), light(b));
+            a.max(b) / a.min(b)
+        };
         for ink in [
             state.get_ok(),
             state.get_warn(),
             state.get_err(),
             state.get_accent_hi(),
         ] {
-            let light = |c: slint::Color| {
-                let part = |v: u8| (f32::from(v) / 255.0).powf(2.2);
-                0.2126 * part(c.red()) + 0.7152 * part(c.green()) + 0.0722 * part(c.blue()) + 0.05
-            };
-            let (a, b) = (light(ink), light(ground));
-            assert!(a.max(b) / a.min(b) > 4.5, "{name}: {ink:?}");
+            assert!(apart(ink, ground) > 4.5, "{name}: {ink:?}");
+        }
+        // Each accent: words on its fill and in it, and its mark on the sheet.
+        for index in 0..6 {
+            r.ui.set_accent_index(index);
+            r.ui.invoke_apply_native_theme();
+            let fill = theme.get_accent_fill();
+            assert!(apart(fill, theme.get_on_accent()) > 4.5, "{name} {index}");
+            assert!(apart(state.get_accent_hi(), ground) > 4.5, "{name} {index}");
+            assert!(
+                apart(theme.get_accent_mark(), ground) > 3.0,
+                "{name} {index}"
+            );
+            if index == 5 {
+                assert_eq!((fill.red(), fill.green(), fill.blue()), (0x85, 0xce, 0xd1));
+            }
         }
         r.ui.set_view(2);
         r.draw(&format!("{name}-settings"));

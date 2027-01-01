@@ -148,9 +148,15 @@ fn window_themes_render_dump() {
         return;
     };
     install();
+    let only = std::env::var("UDM_THEME_RENDER_ONLY").ok();
     for family in 0..usagi::config::THEME_NAMES.len() as i32 {
+        if only.as_ref().is_some_and(|n| *n != family.to_string()) {
+            continue;
+        }
         for theme in [0, 1] {
             let mode = if theme == 1 { "sang" } else { "toi" };
+            // Classic as it starts: aqua.
+            let accent = if family == 7 { 5 } else { 0 };
             macro_rules! shoot {
                 ($ui:ident, $name:literal, $wear:ident, $width:expr, $height:expr) => {{
                     $ui.set_theme_family(family);
@@ -176,6 +182,7 @@ fn window_themes_render_dump() {
             ui.set_status_text("Đang tải".into());
             let parts = [(250, 250), (250, 210), (250, 120), (250, 180), (250, 20), (250, 90), (250, 0), (250, 140)];
             ui.set_parts(crate::land::parts_text(&parts).as_str().into());
+            ui.set_accent_index(accent);
             shoot!(ui, "chi-tiet", invoke_apply_appearance, 560, ui.get_fit_height().round());
 
             let ui = build_detail(1, theme);
@@ -194,6 +201,7 @@ fn window_themes_render_dump() {
             ui.set_can_cancel(false);
             ui.set_can_open_file(true);
             ui.set_done(true);
+            ui.set_accent_index(accent);
             shoot!(ui, "chi-tiet-xong", invoke_apply_appearance, 560, ui.get_fit_height().round());
 
             let ui = build_quickadd(1, theme);
@@ -207,6 +215,7 @@ fn window_themes_render_dump() {
             ui.set_preview_resolved(true);
             ui.set_preview_size_text("6,20 GiB".into());
             ui.set_preview_resumable(true);
+            ui.set_accent_index(accent);
             shoot!(ui, "them", invoke_apply_appearance, 560, 584);
 
             let ui = build_integration(1, theme, false, false);
@@ -215,6 +224,7 @@ fn window_themes_render_dump() {
             ui.set_countdown_text("Còn 0:47".into());
             ui.set_size_text("6,20 GiB".into());
             ui.set_category_labels(labels(&["Đĩa ảnh"]));
+            ui.set_accent_index(accent);
             shoot!(ui, "trinh-duyet", invoke_apply_appearance, 560, 504);
 
             let ui = crate::DropTargetWindow::new().unwrap();
@@ -222,6 +232,7 @@ fn window_themes_render_dump() {
             ui.set_language_index(1);
             ui.set_theme_index(theme);
             ui.show().unwrap();
+            ui.set_accent_index(accent);
             shoot!(ui, "tha", invoke_apply_appearance, 560, 400);
 
             let ui = crate::BatchWindow::new().unwrap();
@@ -234,6 +245,7 @@ fn window_themes_render_dump() {
             ui.set_total(50);
             ui.set_can_submit(true);
             ui.show().unwrap();
+            ui.set_accent_index(accent);
             shoot!(ui, "hang-loat", invoke_apply_appearance, 680, 660);
 
             let ui = crate::PopupWindow::new().unwrap();
@@ -263,6 +275,11 @@ fn window_themes_render_dump() {
             ui.set_available_width(460.0);
             ui.set_available_height(800.0);
             ui.show().unwrap();
+            // The tray window takes the accent of the main one.
+            if family == 7 {
+                let aqua = slint::Color::from_rgb_u8(0x85, 0xce, 0xd1);
+                ui.global::<crate::Theme>().set_accent(aqua);
+            }
             shoot!(ui, "khay", invoke_apply_theme, 460, 320);
         }
     }

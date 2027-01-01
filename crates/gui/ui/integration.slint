@@ -83,7 +83,7 @@ component NameTextField inherits Rectangle {
     border-radius: Theme.r-control;
     background: input.has-focus || hover.has-hover ? UdmState.well : transparent;
     border-width: 1px;
-    border-color: input.has-focus ? Theme.accent : hover.has-hover ? Theme.separator : transparent;
+    border-color: input.has-focus ? UdmState.accent-edge : hover.has-hover ? Theme.separator : transparent;
     hover := TouchArea { mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
     if root.text == "": Text {
         x: 8px;
@@ -192,7 +192,7 @@ export component IntegrationWindow inherits Window {
     callback chrome-resize(int);
 
     public function apply-appearance() {
-        UdmState.wear(root.theme-family, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 4)]);
+        UdmState.wear(root.theme-family, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 5)]);
         Lang.english = root.language-index == 0;
     }
 

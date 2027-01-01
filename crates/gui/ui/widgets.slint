@@ -444,7 +444,7 @@ export component CheckMark inherits Rectangle {
     border-radius: 4px;
     border-width: root.focused ? 2px : root.checked || root.partial ? 0px : 1px;
     border-color: root.focused ? UdmState.accent-ring : Theme.label2;
-    background: root.checked || root.partial ? (UdmState.cinder ? Material.fill : Theme.accent) : transparent;
+    background: root.checked || root.partial ? (UdmState.cinder ? Material.fill : Theme.crafted ? Theme.accent-track : Theme.accent) : transparent;
     if root.checked || root.partial: Icon {
         x: 1px;
         y: 1px;
@@ -452,7 +452,7 @@ export component CheckMark inherits Rectangle {
         height: 14px;
         stroke-width: 2.4px;
         icon: root.partial ? Cino.minus : Cino.check;
-        color: UdmState.accent-fg;
+        color: Theme.crafted ? #ffffff : UdmState.accent-fg;
     }
 }
 
@@ -738,7 +738,7 @@ export component GlyphTextField inherits Rectangle {
     background: Theme.high-contrast ? Theme.window-bg : UdmState.field;
     border-radius: Theme.r-control;
     border-width: 1px;
-    border-color: input.has-focus ? Theme.accent : Theme.separator;
+    border-color: input.has-focus ? UdmState.accent-edge : Theme.separator;
     HorizontalLayout {
         padding-left: 10px;
         padding-right: 10px;
@@ -810,7 +810,7 @@ export component SecretField inherits Rectangle {
         height: parent.height;
         radius: Theme.r-control;
         fill: UdmState.field;
-        stroke: input.has-focus ? Theme.accent-fill : Theme.separator;
+        stroke: input.has-focus ? UdmState.accent-edge : Theme.separator;
         stroke-width: 1px;
     }
     FocusRing { focused: input.has-focus; x: -4px; y: -4px; width: parent.width + 8px; height: parent.height + 8px; }

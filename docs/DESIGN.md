@@ -131,7 +131,7 @@ panel with the chosen file. The table is the same `DownloadsView`, so keys,
 selection and the right-click menu do not differ. `src/classic.rs` fills the
 panel, and draws files as files from `assets/files`.
 
-- It keeps an accent of its own (`classic_accent`), blue at first.
+- It keeps an accent of its own (`classic_accent`), aqua at first. Aqua is light, so it carries dark words. A blue picked by hand is saved as `azure`, because 0.17.0 wrote `blue` for everybody. Cinder keeps its five fires.
 - The button for a waiting update stands at the foot of the side list.
 - With large text the size leaves the table; the panel still has it.
 - A contrast theme takes the finish away and leaves the layout.

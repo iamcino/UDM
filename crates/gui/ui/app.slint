@@ -154,7 +154,7 @@ export component AppWindow inherits Window {
         UdmState.wear(root.theme-family, root.theme-index == 0,
             AppearanceEvents.auto-accent && AppearanceEvents.has-os-accent
                 ? AppearanceEvents.os-accent
-                : UdmState.accents[clamp(root.accent-index, 0, 4)]);
+                : UdmState.accents[clamp(root.accent-index, 0, 5)]);
         Lang.english = root.language-index == 0;
         root.native-color-scheme = root.theme-pref == 2 ? ColorScheme.unknown
             : root.theme-index == 1 ? ColorScheme.light : ColorScheme.dark;

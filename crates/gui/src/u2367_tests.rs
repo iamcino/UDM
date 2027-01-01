@@ -339,9 +339,9 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
     let udm_accents = accents(state, false);
     let kit_accents = accents(kit_theme, false);
     let classic_accents = accents(kit_theme, true);
-    assert_eq!(udm_accents.len(), 5);
-    assert_eq!(kit_accents.len(), 5);
-    assert_eq!(classic_accents.len(), 5);
+    assert_eq!(udm_accents.len(), 6);
+    assert_eq!(kit_accents.len(), 6);
+    assert_eq!(classic_accents.len(), 6);
     let (err_dark, err_light) = error_pair(state);
     let own_err = theme_pair(kit_theme, "danger-text", true);
     let sidebar = ((255u8, 255u8, 255u8, 26u8), (0u8, 0u8, 0u8, 13u8));
@@ -375,9 +375,13 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
         let side = [sidebar.0, sidebar.1][theme_index];
         let selected_alpha = if dark { 0.18 } else { 0.12 };
         let lists = if classic {
-            vec![("classic", &classic_accents)]
+            vec![("classic", &classic_accents[..])]
         } else {
-            vec![("udm-settings", &udm_accents), ("kit-table", &kit_accents)]
+            // The sixth, aqua, is offered in Classic only.
+            vec![
+                ("udm-settings", &udm_accents[..5]),
+                ("kit-table", &kit_accents[..5]),
+            ]
         };
         for (accent_source, list) in lists {
             for accent in list {
@@ -404,6 +408,11 @@ fn error_text_meets_contrast_on_every_surface_and_accent() {
                     ("QuickAdd/Batch/DropTarget window body", win),
                 ];
                 for (surface, bg) in surfaces {
+                    // A selected row of Classic is the full accent and its error
+                    // stands in the words of the accent: `classic_tests`.
+                    if classic && surface.contains("selected") && !surface.contains("unselected") {
+                        continue;
+                    }
                     rows.push(Row {
                         theme: if dark { "dark" } else { "light" },
                         accent_source,

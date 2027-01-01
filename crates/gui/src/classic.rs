@@ -239,6 +239,21 @@ pub fn sample(width: u32, height: u32, scale: f32, dark: bool, accent: [u8; 3]) 
     let pick = |light: &'static str, night: &'static str| if dark { night } else { light };
     let [r, g, b] = accent;
     let accent = format!("#{r:02x}{g:02x}{b:02x}");
+    // As in the kit: dark marks on a light accent, and a deeper shade of it
+    // for the bars on white.
+    let light = [(r, 0.299), (g, 0.587), (b, 0.114)];
+    let light = light.iter().map(|(c, k)| f32::from(*c) * k).sum::<f32>() > 165.0;
+    let (on, on_track) = if light {
+        ("#15292a", "#15292a55")
+    } else {
+        ("#ffffff", "#ffffff66")
+    };
+    let bar = if light && !dark {
+        let deep = |c: u8| (f32::from(c) * 0.64) as u8;
+        format!("#{:02x}{:02x}{:02x}", deep(r), deep(g), deep(b))
+    } else {
+        accent.clone()
+    };
     let (side, panel) = (w * 0.24, w * 0.76);
     let mut out = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}"><path d="M0 0h{w}v{h}H0Z" fill="{}"/><path d="M0 0h{side}v{h}H0ZM{panel} 0h{w}v{h}H{panel}Z" fill="{}"/><path d="M{side} 0v{h}M{panel} 0v{h}" stroke="{}"/>"##,
@@ -268,11 +283,11 @@ pub fn sample(width: u32, height: u32, scale: f32, dark: bool, accent: [u8; 3]) 
         let y = 14.5 + i as f32 * 15.0;
         let chosen = i == 0;
         let track = if chosen {
-            "#ffffff66"
+            on_track
         } else {
             pick("#e2e2e7", "#3c3c42")
         };
-        let fill = if chosen { "#ffffff" } else { accent.as_str() };
+        let fill = if chosen { on } else { bar.as_str() };
         let x = side + 11.0;
         let long = mid - 22.0;
         out += &format!(

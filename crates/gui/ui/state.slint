@@ -42,13 +42,14 @@ export global UdmState {
         Theme.accent = family == 0 ? Material.flame-fill(Material.burning)
             : dark ? root.material-night[clamp(family - 1, 0, 5)] : root.material-light[clamp(family - 1, 0, 5)];
     }
-    // The five accents have a Classic shade each; the one of Windows stays.
+    // Each accent has a Classic shade; the one of Windows stays.
     pure function classic-accent(accent: color) -> color {
         return accent == root.accents[0] ? Theme.accents[0]
             : accent == root.accents[1] ? Theme.accents[1]
             : accent == root.accents[2] ? Theme.accents[2]
             : accent == root.accents[3] ? Theme.accents[3]
-            : accent == root.accents[4] ? Theme.accents[4] : accent;
+            : accent == root.accents[4] ? Theme.accents[4]
+            : accent == root.accents[5] ? Theme.accents[5] : accent;
     }
     // Windows is asked for no animations ("Animation effects" is off).
     public function calm(on: bool) { Motion.reduced = on; }
@@ -82,8 +83,8 @@ export global UdmState {
     out property <float> text-scale: clamp(Theme.text-scale, 1.0, 2.25);
     // The five fires there are: gas, copper, coal, strontium, potassium. The
     // same as the light set of the kit's Cinder. The red is saved as "pink", which
-    // it was before.
-    out property <[color]> accents: [#1c48b8, #0d7048, #b8380a, #a8141a, #6a35a8];
+    // it was before. The sixth, aqua, is for Classic only: no flame burns so.
+    out property <[color]> accents: [#1c48b8, #0d7048, #b8380a, #a8141a, #6a35a8, #85ced1];
     // Equal-stop gradient renders the same pixels as the solid fill but is a
     // different brush, so flipping it dirties the whole surface (full software
     // repaint) with no visible color change; never use brighter()/darker()
@@ -160,6 +161,9 @@ export global UdmState {
     // blue to 4.22:1 and on orange to 4.40:1.
     out property <color> accent-hover: Theme.high-contrast ? Theme.accent-fill
         : Theme.accent.mix(accent-fg == #ffffff ? #000000 : #ffffff, 0.88);
+    // The edge of a field in use. Classic has one that shows on white, also
+    // with a light accent.
+    out property <color> accent-edge: root.classic ? Theme.accent-ring : Theme.accent;
     out property <color> accent-border: accent-hi.with-alpha(0.45);
     // Focus rings and the active-nav mark: the raw accent is 2.1 to 2.7:1 on
     // dark surfaces, accent-hi is 4.9:1 or better on every one of them.

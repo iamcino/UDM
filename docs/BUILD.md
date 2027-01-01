@@ -16,7 +16,7 @@ browser store. For running the results, see
 | Engine/CLI development on Linux or macOS | Rust and the platform linker; GUI builds also need the platform's Slint/winit system dependencies |
 
 The workspace uses Rust edition 2021. `rust-toolchain.toml` pins Rust
-**1.101.0** (with rustfmt and clippy). `Cargo.toml` declares **1.95** as the
+**1.101.0** (with rustfmt and clippy). `Cargo.toml` declares **1.101** as the
 minimum `rust-version`. Use the checked-in `Cargo.lock` for reproducible
 dependency selection. Product builds do not require nightly Rust.
 

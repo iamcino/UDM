@@ -5275,7 +5275,10 @@ fn resolve_auto_theme(ui: &AppWindow, settings: &Settings) {
     let _ = resolve_auto_theme_with(ui, settings, os_prefers_dark());
 }
 
-const ACCENTS: [&str; 5] = ["blue", "green", "orange", "pink", "purple"];
+/// By the index of the kit's `Theme.accents`. Aqua is one of Classic's only.
+const ACCENTS: [&str; 6] = ["blue", "green", "orange", "pink", "purple", "aqua"];
+/// Classic's blue has a name of its own, see `Settings::sanitize`.
+const CLASSIC_BLUE: &str = "azure";
 
 fn read_appearance(ui: &AppWindow, settings: &mut Settings) {
     settings.theme = match ui.get_theme_pref() {
@@ -5299,7 +5302,10 @@ fn read_appearance(ui: &AppWindow, settings: &mut Settings) {
         std::mem::swap(&mut own, &mut its);
     }
     let name = |index: i32| ACCENTS.get(index as usize).unwrap_or(&"blue").to_string();
-    settings.classic_accent = name(its);
+    settings.classic_accent = match its {
+        0 => CLASSIC_BLUE.into(),
+        _ => name(its),
+    };
     settings.accent = if events.get_auto_accent() {
         crate::look::AUTO.into()
     } else {
@@ -5332,7 +5338,7 @@ pub fn push_settings_to_ui(ui: &AppWindow, s: &Settings, update_layout: Option<&
     }
     ui.set_language_index(if s.language == "vi" { 1 } else { 0 });
     let place = |name: &str| ACCENTS.iter().position(|a| *a == name).unwrap_or(0) as i32;
-    let (mut worn, mut other) = (place(&s.accent), place(&s.classic_accent));
+    let (mut worn, mut other) = (place(&s.accent), place(&s.classic_accent)); // azure: 0
     if s.theme_name == usagi::config::THEME_NAMES[crate::classic::FAMILY as usize] {
         std::mem::swap(&mut worn, &mut other);
     }
@@ -10648,6 +10654,15 @@ mod completion_open_tests {
             (saved.accent.as_str(), saved.classic_accent.as_str()),
             ("green", "pink")
         );
+        for (index, name) in [(0, "azure"), (5, "aqua")] {
+            f.ui.set_accent_index(index);
+            f.ui.invoke_appearance_changed();
+            assert_eq!(f.g.engine.settings().classic_accent, name);
+            push_settings_to_ui(&f.ui, &f.g.engine.settings(), None);
+            assert_eq!(f.ui.get_accent_index(), index);
+        }
+        f.ui.set_accent_index(3);
+        f.ui.invoke_appearance_changed();
 
         // One file fills the panel, none or two empty it.
         for (chosen, shown) in [(1, true), (2, false), (0, false), (1, true)] {

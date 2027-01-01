@@ -146,7 +146,7 @@ export component QuickAddWindow inherits Window {
     callback open-advanced;
 
     public function apply-appearance() {
-        UdmState.wear(root.theme-family, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 4)]);
+        UdmState.wear(root.theme-family, root.theme-index == 0, UdmState.accents[clamp(root.accent-index, 0, 5)]);
         Lang.english = root.language-index == 0;
     }
 
