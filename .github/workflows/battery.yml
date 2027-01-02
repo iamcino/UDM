@@ -35,7 +35,7 @@ jobs:
     name: b3 measurement battery + full transport suites
     # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror
     if: ${{ !github.event.repository.private }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, whale]
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -57,7 +57,7 @@ jobs:
     # Land-gate evidence: the 11 measurement-cost tests skipped in per-push
     # CI run here without --skip flags. Ignored transport bulk stays in the battery job.
     if: ${{ !github.event.repository.private && inputs.full_suite }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, whale]
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4

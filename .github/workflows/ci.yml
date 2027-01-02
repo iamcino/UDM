@@ -32,7 +32,7 @@ jobs:
   # paths and internal machine names (Cino 2026-12-18).
   junk-guard:
     name: Junk and leak guard
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, whale]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -70,7 +70,7 @@ jobs:
     name: Release tooling tests
     needs: changes
     if: ${{ needs.changes.outputs.tooling == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, whale]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -114,7 +114,7 @@ jobs:
     name: Extension tests (Node)
     needs: changes
     if: ${{ needs.changes.outputs.extension == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, whale]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -131,7 +131,7 @@ jobs:
     name: Author guard (main pushes)
     # skipped in the private repository (udm-private has no Actions minutes); runs on the public mirror
     if: ${{ !github.event.repository.private && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, whale]
     timeout-minutes: 30
     continue-on-error: false
     steps:
@@ -194,7 +194,7 @@ jobs:
   author-guard-pr:
     name: Author guard (PR range)
     if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && github.base_ref == 'main' }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, whale]
     timeout-minutes: 30
     continue-on-error: false
     steps:
@@ -223,7 +223,7 @@ jobs:
   changes:
     name: What to run
     if: ${{ !github.event.repository.private && github.event.pull_request.draft != true }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, whale]
     timeout-minutes: 10
     permissions:
       contents: read
@@ -289,7 +289,7 @@ jobs:
     name: Transport suites
     needs: changes
     if: ${{ needs.changes.outputs.transport == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, whale]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
